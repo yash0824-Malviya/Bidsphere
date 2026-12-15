@@ -38,3 +38,4 @@ tmp/
 dist/
 uploads/
 node_modules/
+.env.production
