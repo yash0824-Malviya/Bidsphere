@@ -11,4 +11,8 @@ try {
   const records=await erp.listClmErp(type);
   console.log(JSON.stringify({doctype:type,fields:fields.length,records:records.length,missingEditableFields:missing}));
  }
+<<<<<<< HEAD
 } finally {await server.close();}
+=======
+} finally {await server.close();}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

@@ -10,7 +10,7 @@
  */
 
 import {
-  resolveReorderStockStatus,
+  getStockStatus,
   type WarehouseReorderStockStatus,
 } from "./reorderPlanning";
 
@@ -26,9 +26,7 @@ export function nonNegativeQty(value: unknown): number {
 /**
  * Map ERPNext on-hand stock into UI quantities.
  *
- * availableQty = ERPNext actual stock (clamped ≥ 0)
- * reservedQty is displayed separately and MUST NOT reduce Available below zero
- * for inventory display (shortage is a separate MR concept).
+ * availableQty = max(0, currentStock - reservedQty)
  */
 export function computeBinAvailability(
   actualQty?: unknown,
@@ -44,9 +42,33 @@ export function computeBinAvailability(
   const rawActualQty = Number.isFinite(rawActual) ? rawActual : 0;
   const currentStock = nonNegativeQty(actualQty);
   const reserved = nonNegativeQty(reservedQty);
-  // Available = ERPNext actual stock (not actual - reserved, not stock - requested).
-  const availableQty = currentStock;
+  const availableQty = Math.max(0, currentStock - reserved);
   return { currentStock, reservedQty: reserved, availableQty, rawActualQty };
+}
+
+/** True when reserved_qty exceeds current on-hand stock (over-reserved). */
+export function isOverReservedStock(
+  currentStock: unknown,
+  reservedQty: unknown,
+): boolean {
+  return nonNegativeQty(reservedQty) > nonNegativeQty(currentStock);
+}
+
+/** Guard for reservation creation: ensures reserveQty <= availableQty. */
+export function assertReservationWithinAvailableQty(
+  reserveQty: unknown,
+  availableQty: unknown,
+): void {
+  const req = nonNegativeQty(reserveQty);
+  const avail = nonNegativeQty(availableQty);
+  if (req <= 0) {
+    throw new Error("Reserve quantity must be greater than zero.");
+  }
+  if (req > avail) {
+    throw new Error(
+      `Cannot reserve ${req}: only ${avail} available in stock.`,
+    );
+  }
 }
 
 /** shortageQty = max(0, requestedQty - availableQty) */
@@ -69,14 +91,35 @@ export function computeRemainingAfterIssue(
 }
 
 /**
- * Inventory status from Current Stock (+ optional reorder level).
- * - Current == 0 → Out of Stock (red)
- * - 0 < Current <= reorder → Reorder Required (orange)
- * - Current > reorder (or no reorder) → In Stock (green)
+ * Inventory status from Available Qty:
+ * - available <= 0      → Out of Stock (red)
+ * - 0 < available < 20  → Low Stock (amber)
+ * - available >= 20     → In Stock (green)
  */
 export function resolveInventoryStockStatus(
-  currentStock: unknown,
-  reorderLevel: unknown = 0,
+  availableQty: unknown,
+  _reorderLevel: unknown = 0,
 ): InventoryStockStatus {
-  return resolveReorderStockStatus(currentStock, reorderLevel);
+  return getStockStatus(availableQty);
+}
+
+/** Shared Stock Overview KPI summary derived from `available_qty` + `getStockStatus`. */
+export function computeStockOverviewKpis<
+  T extends { available_qty: number },
+>(rows: readonly T[]): {
+  totalAvailableQty: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+} {
+  let totalAvailableQty = 0;
+  let lowStockCount = 0;
+  let outOfStockCount = 0;
+  for (const row of rows) {
+    const avail = nonNegativeQty(row.available_qty);
+    totalAvailableQty += avail;
+    const status = getStockStatus(avail);
+    if (status === "Low Stock") lowStockCount += 1;
+    else if (status === "Out of Stock") outOfStockCount += 1;
+  }
+  return { totalAvailableQty, lowStockCount, outOfStockCount };
 }

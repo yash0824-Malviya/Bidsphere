@@ -17,6 +17,11 @@ import {
 } from "lucide-react";
 
 import {
+<<<<<<< HEAD
+  extractLinkedShortfallPurchaseMrName,
+  extractSourceDepartmentMrName,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   getLinkedRfqName,
   getMaterialRequestMode,
   getMaterialRequestProcurementType,
@@ -92,6 +97,8 @@ interface GroupedMrRow {
   isNewToday: boolean;
   isOverdue: boolean;
   shortageItems: ShortageItem[];
+  linkedPurchaseMr?: string;
+  linkedSourceMr?: string;
 }
 
 type QuickFilter = "all" | "today" | "pending" | "in_progress" | "overdue" | "completed";
@@ -205,6 +212,12 @@ function buildGroupedMrRows(
       isNewToday,
       isOverdue,
       shortageItems,
+      linkedPurchaseMr:
+        mr.custom_linked_purchase_mr ||
+        extractLinkedShortfallPurchaseMrName(mr),
+      linkedSourceMr:
+        mr.custom_linked_source_mr ||
+        extractSourceDepartmentMrName(mr),
     };
   });
 }
@@ -456,7 +469,11 @@ export default function MaterialRequestProcurementPage() {
   const COLS = 8;
 
   return (
+<<<<<<< HEAD
+    <div className="w-full max-w-full space-y-4 pb-28 sm:pb-32">
+=======
     <div className="w-full max-w-full space-y-4">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -605,6 +622,62 @@ export default function MaterialRequestProcurementPage() {
 
       {/* Quick Filter Bar & Sort Controls */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+<<<<<<< HEAD
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mr-0.5">
+            Filter:
+          </span>
+          {([
+            { id: "all" as const, label: "All", count: kpiCounts.total, icon: null, iconTone: "" },
+            { id: "today" as const, label: "New Today", count: kpiCounts.today, icon: Sparkles, iconTone: "text-blue-500" },
+            { id: "pending" as const, label: "Awaiting RFQ", count: kpiCounts.pending, icon: Clock, iconTone: "text-amber-500" },
+            { id: "in_progress" as const, label: "RFQ Created", count: kpiCounts.inProgress, icon: FileSearch, iconTone: "text-indigo-500" },
+            { id: "overdue" as const, label: "Overdue", count: kpiCounts.overdue, icon: AlertTriangle, iconTone: "text-rose-500", isDanger: true },
+            ...(kpiCounts.completed > 0
+              ? [{ id: "completed" as const, label: "Completed", count: kpiCounts.completed, icon: CheckCircle2, iconTone: "text-emerald-500" }]
+              : []),
+          ] as const).map((chip) => {
+            const isActive = quickFilter === chip.id;
+            const Icon = chip.icon;
+            const isDanger = "isDanger" in chip && chip.isDanger;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setQuickFilter(chip.id)}
+                className={`group inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                  isActive
+                    ? isDanger
+                      ? "bg-rose-600 text-white shadow-sm ring-1 ring-rose-600 font-semibold"
+                      : "bg-[#1554D1] text-white shadow-sm ring-1 ring-[#1554D1] font-semibold"
+                    : isDanger
+                    ? "bg-white text-rose-700 border border-rose-200 hover:border-rose-300 hover:bg-rose-50/70 shadow-2xs"
+                    : "bg-white text-neutral-700 border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 shadow-2xs"
+                }`}
+              >
+                {Icon && (
+                  <Icon
+                    className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                      isActive ? "text-white" : chip.iconTone
+                    }`}
+                  />
+                )}
+                <span>{chip.label}</span>
+                <span
+                  className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums min-w-[20px] ${
+                    isActive
+                      ? "bg-white/20 text-white font-bold"
+                      : isDanger
+                      ? "bg-rose-50 text-rose-700 font-bold"
+                      : "bg-neutral-100 text-neutral-600 group-hover:bg-neutral-200/80"
+                  }`}
+                >
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
+=======
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mr-1">
             Filter:
@@ -682,6 +755,7 @@ export default function MaterialRequestProcurementPage() {
               Completed ({kpiCounts.completed})
             </button>
           )}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         </div>
 
         {/* Sort dropdown */}
@@ -693,7 +767,11 @@ export default function MaterialRequestProcurementPage() {
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
+<<<<<<< HEAD
+            className="select-field text-xs py-1.5 px-3 h-8 w-auto rounded-lg border-neutral-200 bg-white shadow-2xs"
+=======
             className="select-field text-xs py-1 px-2.5 h-8 w-auto rounded-lg border-neutral-200 bg-white"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             aria-label="Sort Material Requests"
           >
             <option value="default">Prioritize Actionable & Overdue</option>
@@ -726,6 +804,31 @@ export default function MaterialRequestProcurementPage() {
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[1080px] divide-y divide-neutral-200 text-left text-xs sm:text-sm">
             <colgroup>
+<<<<<<< HEAD
+              <col className="w-[22%] min-w-[220px]" /> {/* MR Number */}
+              <col className="w-[9%] min-w-[95px]" />   {/* Type */}
+              <col className="w-[9%] min-w-[95px]" />   {/* Source */}
+              <col className="w-[8%] min-w-[85px]" />   {/* Priority */}
+              <col className="w-[13%] min-w-[135px]" /> {/* Required Date */}
+              <col className="w-[11%] min-w-[115px]" /> {/* Forwarded On */}
+              <col className="w-[14%] min-w-[150px]" /> {/* Status */}
+              <col className="w-[14%] min-w-[170px]" /> {/* Actions */}
+            </colgroup>
+            <thead className="sticky top-0 z-10 bg-neutral-50 text-[11px] font-bold uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
+              <tr>
+                <th className="px-4 py-3 text-left">MR Number</th>
+                <th className="px-3 py-3 text-left">Type</th>
+                <th className="px-3 py-3 text-left">Source</th>
+                <th className="px-3 py-3 text-left">Priority</th>
+                <th className="px-3 py-3 text-left">Required Date</th>
+                <th className="px-3 py-3 text-left">Forwarded On</th>
+                <th className="px-3 py-3 text-left">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-neutral-200 bg-white">
+=======
               <col className="w-[17%] min-w-[175px]" /> {/* MR Number */}
               <col className="w-[8%] min-w-[85px]" />   {/* Type */}
               <col className="w-[8%] min-w-[85px]" />   {/* Source */}
@@ -749,6 +852,7 @@ export default function MaterialRequestProcurementPage() {
             </thead>
 
             <tbody className="divide-y divide-neutral-200">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               {isLoading && mrs.length === 0 ? (
                 <tr>
                   <td colSpan={COLS} className="p-0">
@@ -767,6 +871,18 @@ export default function MaterialRequestProcurementPage() {
                   return (
                     <Fragment key={row.mrNumber}>
                       <tr
+<<<<<<< HEAD
+                        className={`transition-colors ${isExpanded ? "bg-blue-50/40" : "hover:bg-neutral-50/80"}`}
+                      >
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="flex items-start gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => toggle(row.mrNumber)}
+                              className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 transition-colors"
+                              title={isExpanded ? "Collapse shortage items" : "Expand shortage items"}
+                              aria-label={isExpanded ? `Collapse ${row.mrNumber}` : `Expand ${row.mrNumber}`}
+=======
                         className={isExpanded ? "bg-blue-50/40" : "hover:bg-neutral-50/80"}
                       >
                         <td className="px-3.5 py-3 align-middle">
@@ -776,6 +892,7 @@ export default function MaterialRequestProcurementPage() {
                               onClick={() => toggle(row.mrNumber)}
                               className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-100"
                               title={isExpanded ? "Collapse items" : "Expand items"}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                             >
                               {isExpanded ? (
                                 <ChevronDown className="h-3.5 w-3.5" />
@@ -783,6 +900,68 @@ export default function MaterialRequestProcurementPage() {
                                 <ChevronRight className="h-3.5 w-3.5" />
                               )}
                             </button>
+<<<<<<< HEAD
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Link
+                                  to={`/material-requests/${encodeURIComponent(row.mrNumber)}`}
+                                  className="font-mono text-[13px] font-semibold text-primary-600 hover:text-primary-800 hover:underline"
+                                  title={`View Material Request ${row.mrNumber}`}
+                                >
+                                  {row.mrNumber}
+                                </Link>
+                                {row.isNewToday && (
+                                  <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-bold text-blue-700 ring-1 ring-inset ring-blue-200 tracking-wide">
+                                    NEW TODAY
+                                  </span>
+                                )}
+                              </div>
+                              {row.linkedPurchaseMr && row.linkedPurchaseMr !== row.mrNumber && (
+                                <div className="mt-1 flex items-center gap-1 text-[11px]">
+                                  <span className="text-[10px] font-medium text-neutral-400">Linked MR:</span>
+                                  <Link
+                                    to={`/material-requests/${encodeURIComponent(row.linkedPurchaseMr)}`}
+                                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5 transition-colors"
+                                    title={`Linked Shortfall Purchase MR created by Warehouse: ${row.linkedPurchaseMr}`}
+                                  >
+                                    <Layers className="h-2.5 w-2.5 text-amber-600" />
+                                    <span>{row.linkedPurchaseMr}</span>
+                                  </Link>
+                                </div>
+                              )}
+                              {row.linkedSourceMr && row.linkedSourceMr !== row.mrNumber && !row.linkedPurchaseMr && (
+                                <div className="mt-1 flex items-center gap-1 text-[11px]">
+                                  <span className="text-[10px] font-medium text-neutral-400">Source MR:</span>
+                                  <Link
+                                    to={`/material-requests/${encodeURIComponent(row.linkedSourceMr)}`}
+                                    className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded px-1.5 py-0.5 transition-colors"
+                                    title={`Source Department MR: ${row.linkedSourceMr}`}
+                                  >
+                                    <span>{row.linkedSourceMr}</span>
+                                  </Link>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 align-top">
+                          <div className="mt-0.5 whitespace-nowrap">
+                            <ProcurementTypeBadge type={row.procurementType} withIcon={false} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 align-top">
+                          <div className="mt-0.5 whitespace-nowrap">
+                            <RequestModeBadge mode={row.requestMode} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 align-top">
+                          <div className="mt-0.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                PRIORITY_HOT.has(row.priority)
+                                  ? "bg-red-50 text-red-700 font-semibold ring-1 ring-inset ring-red-200"
+                                  : "bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-200"
+=======
                             <Link
                               to={`/material-requests/${encodeURIComponent(row.mrNumber)}`}
                               className="whitespace-nowrap font-mono text-[13px] font-semibold text-primary-600 hover:underline"
@@ -814,24 +993,37 @@ export default function MaterialRequestProcurementPage() {
                                 PRIORITY_HOT.has(row.priority)
                                   ? "bg-red-50 text-red-700 font-semibold"
                                   : "bg-neutral-100 text-neutral-700"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                               }`}
                             >
                               {row.priority}
                             </span>
                           </div>
                         </td>
+<<<<<<< HEAD
+                        <td className="px-3 py-3.5 align-top">
+                          <div className="mt-0.5 flex flex-col items-start gap-1 whitespace-nowrap">
+                            <span
+                              className={`text-xs tabular-nums ${
+                                row.isOverdue ? "font-semibold text-rose-700" : "text-neutral-700"
+=======
                         <td className="px-3 py-3 align-middle">
                           <div className="flex items-center gap-1.5 whitespace-nowrap">
                             <span
                               className={`text-xs tabular-nums ${
                                 row.isOverdue ? "font-semibold text-rose-700" : "text-neutral-600"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                               }`}
                             >
                               {row.requiredDate}
                             </span>
                             {row.isOverdue && (
                               <span
+<<<<<<< HEAD
+                                className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800"
+=======
                                 className="shrink-0 inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                                 title="Overdue (7+ days past required date)"
                               >
                                 <AlertTriangle className="h-2.5 w-2.5 text-rose-700" />
@@ -840,6 +1032,20 @@ export default function MaterialRequestProcurementPage() {
                             )}
                           </div>
                         </td>
+<<<<<<< HEAD
+                        <td className="px-3 py-3.5 align-top">
+                          <div className="mt-0.5">
+                            <span
+                              className="text-xs text-neutral-600 whitespace-nowrap block"
+                              title={row.forwardedOn ? formatDateTime(row.forwardedOn) : undefined}
+                            >
+                              {row.forwardedOn ? formatDate(row.forwardedOn, "d MMM yyyy") : "—"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3.5 align-top">
+                          <div className="mt-0.5 whitespace-nowrap">
+=======
                         <td className="px-3 py-3 align-middle">
                           <span
                             className="text-xs text-neutral-600 whitespace-nowrap block"
@@ -850,18 +1056,28 @@ export default function MaterialRequestProcurementPage() {
                         </td>
                         <td className="px-3.5 py-3 align-middle">
                           <div className="whitespace-nowrap">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                             <StatusBadge
                               status={row.displayStatus.label}
                               tone={row.displayStatus.tone}
                             />
                           </div>
                         </td>
+<<<<<<< HEAD
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="mt-0.5 flex items-center justify-end gap-2 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => setStatusMr(row.mrNumber)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 shadow-2xs transition-colors"
+=======
                         <td className="px-3.5 py-3 align-middle">
                           <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => setStatusMr(row.mrNumber)}
                               className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 shadow-xs"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                               title="View workflow status"
                             >
                               <Activity className="h-3.5 w-3.5" />
@@ -872,7 +1088,11 @@ export default function MaterialRequestProcurementPage() {
                               row.status !== "Cancelled" && (
                                 <Link
                                   to={`/sourcing/rfq/new?mr=${encodeURIComponent(row.mrNumber)}`}
+<<<<<<< HEAD
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 no-underline whitespace-nowrap transition-colors"
+=======
                                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 no-underline whitespace-nowrap"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                                   title="Create RFQ from this Material Request"
                                 >
                                   <Truck className="h-3.5 w-3.5" />

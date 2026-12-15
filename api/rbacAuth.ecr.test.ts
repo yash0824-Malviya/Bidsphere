@@ -89,6 +89,36 @@ describe("server ECR RBAC", () => {
     })).toBeNull();
   });
 
+  it("prioritizes specific functional roles over administrative roles for non-admin accounts", () => {
+    // legal with Legal Reviewer and System Manager resolves to legal, NOT admin
+    expect(resolveServerRole({
+      name: "legal@netlink.com",
+      email: "legal@netlink.com",
+      erpnext_roles: ["Legal Reviewer", "System Manager"],
+    })).toBe("legal");
+
+    // crm with Sales Manager and System Manager resolves to crm_manager, NOT admin
+    expect(resolveServerRole({
+      name: "crm@netlink.com",
+      email: "crm@netlink.com",
+      erpnext_roles: ["Sales Manager", "System Manager"],
+    })).toBe("crm_manager");
+
+    // admin@netlink.com with System Manager resolves to admin
+    expect(resolveServerRole({
+      name: "admin@netlink.com",
+      email: "admin@netlink.com",
+      erpnext_roles: ["System Manager"],
+    })).toBe("admin");
+
+    // Administrator with System Manager resolves to admin
+    expect(resolveServerRole({
+      name: "Administrator",
+      email: "admin@example.com",
+      erpnext_roles: ["System Manager"],
+    })).toBe("admin");
+  });
+
   it("requires matching role and server-loaded status", () => {
     expect(() => assertEcrWorkflowPermission(principal("engineering"), "Approve", "Engineering Review")).not.toThrow();
     expect(() => assertEcrWorkflowPermission(principal("procurement_team"), "Approve", "Procurement Review")).not.toThrow();

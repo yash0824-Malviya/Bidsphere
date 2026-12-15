@@ -12,6 +12,7 @@ interface Props {
    */
   title?: string;
   welcome?: string;
+
   description?: string;
   actions?: ReactNode;
 }

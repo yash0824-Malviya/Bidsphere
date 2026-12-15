@@ -1,9 +1,16 @@
 import { apiGet, apiPost, withoutNetworkRetry } from "./erpnext";
 import { readErpProxyAccessToken, readSupplierAccessToken } from "../utils/accessToken";
+<<<<<<< HEAD
+import type { ClmSignature, ClmSignatureWorkflow, ClmSupplierWorkflow, ClmSla, RfqClmSummary, RfqClmCreateResult, RfqClmDecisionResult } from "../types/clm";
+import { rfqClmRequestWorkflowView } from "../utils/rfqClmWorkflow";
+import type { PurchaseOrder } from "../types/erpnext";
+export type { RfqClmSummary, RfqClmCreateResult, RfqClmDecisionResult } from "../types/clm";
+=======
 import type { ClmSignature, ClmSignatureWorkflow, ClmSupplierWorkflow, ClmSla, RfqClmSummary, RfqClmCreateResult, RfqClmDecisionResult, LegalSignatoryResolution } from "../types/clm";
 import { rfqClmRequestWorkflowView } from "../utils/rfqClmWorkflow";
 import type { PurchaseOrder } from "../types/erpnext";
 export type { RfqClmSummary, RfqClmCreateResult, RfqClmDecisionResult, LegalManagerSignatoryUser, LegalSignatoryResolution } from "../types/clm";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 export type ClmRecord = Record<string, unknown> & { name: string; modified?: string };
 export const CLM_RELATED_DOCTYPES = ["Contract Risk", "Contract Obligation", "Contract Milestone", "Contract Renewal", "Contract Amendment"] as const;
@@ -198,8 +205,12 @@ export async function recordRfqAwardDecision(input: { rfq: string; award_id: str
 export async function submitRfqClmRequest(input: { rfq: string; expected_modified: string; payload: Record<string, unknown> }): Promise<RfqClmCreateResult> {
   if (inSupplierPortal()) throw new Error("Only an authorized Procurement Team user can request CLM from an RFQ Award.");
   if (!input.rfq || !input.expected_modified) throw new Error("Refresh this RFQ before submitting its CLM Request.");
+<<<<<<< HEAD
+  const result = await postRfqClmTransaction<RfqClmCreateResult>({ ...input, decision: "Yes", operation: "request" });
+=======
   const { custom_inteva_signatory: _signatory, ...cleanPayload } = input.payload || {};
   const result = await postRfqClmTransaction<RfqClmCreateResult>({ ...input, payload: cleanPayload, decision: "Yes", operation: "request" });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   return confirmedRfqClmRequest(result, input.rfq);
 }
 function confirmedRfqClmRequest(result: RfqClmCreateResult, rfq: string): RfqClmCreateResult {
@@ -234,10 +245,13 @@ export async function decideRfqContractRequirement(input: { rfq: string; expecte
   if (result?.summary?.rfq?.name !== input.rfq || result.summary.decision !== "No" || result.summary.contract_required !== "No" || result.summary.request || result.summary.contract || result.request || result.contract || result.created !== false) throw new Error("The contract service did not confirm the saved No Contract decision. Refresh this RFQ before retrying.");
   return result;
 }
+<<<<<<< HEAD
+=======
 export async function getDesignatedLegalSignatory(): Promise<LegalSignatoryResolution> {
   const result = unwrap(await clmGet<LegalSignatoryResolution | { data: LegalSignatoryResolution }>({ view: "legal_signatory" }));
   return result;
 }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 export async function lookupClm(doctype: string, query: string): Promise<ClmRecord[]> {
   const result = unwrap(await clmGet<ClmList | { data: ClmList }>({ view: "lookup", doctype, query }));
   return result.records || [];

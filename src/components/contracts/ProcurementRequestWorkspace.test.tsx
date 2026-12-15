@@ -6,7 +6,11 @@ import type { ClmDetail, ClmMetadata, RfqClmSummary } from "../../api/clm";
 const harness = vi.hoisted(() => ({
   capture: false, cursor: 0, changed: false, role: "procurement_team", slots: [] as Array<{ value?: unknown; dependencies?: readonly unknown[] }>, effects: [] as Array<() => unknown>,
   detail: {} as ClmDetail, summary: {} as RfqClmSummary, metadata: {} as ClmMetadata,
+<<<<<<< HEAD
+  save: vi.fn(), getSummary: vi.fn(), prepare: vi.fn(), create: vi.fn(), getDetail: vi.fn(), onSaved: vi.fn(), success: vi.fn(), invalidate: vi.fn(), setQuery: vi.fn(),
+=======
   save: vi.fn(), getSummary: vi.fn(), prepare: vi.fn(), create: vi.fn(), getDetail: vi.fn(), onSaved: vi.fn(), success: vi.fn(), errorToast: vi.fn(), invalidate: vi.fn(), setQuery: vi.fn(),
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }));
 vi.mock("react", async importOriginal => {
   const actual = await importOriginal<typeof import("react")>();
@@ -28,6 +32,18 @@ vi.mock("react", async importOriginal => {
 });
 vi.mock("react-router-dom", () => ({ Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => <a href={to} {...props}>{children}</a> }));
 vi.mock("@tanstack/react-query", () => ({
+<<<<<<< HEAD
+  useQuery: ({ queryKey, enabled }: { queryKey: unknown[]; enabled?: boolean }) => ({ data: queryKey[0] === "clm-lookup" ? [] : queryKey[1] === "metadata" ? harness.metadata : queryKey[1] === "detail" ? enabled ? { record: { name: "CON-1", custom_rfq: "RFQ-99", custom_clm_data: JSON.stringify({ rfq_workflow: { version: 1, phase: "legal_review" } }) } } : undefined : harness.summary, isLoading: false, isError: false, refetch: vi.fn() }),
+  useQueryClient: () => ({ setQueryData: harness.setQuery, invalidateQueries: harness.invalidate }),
+}));
+vi.mock("react-hot-toast", () => ({ default: { success: harness.success } }));
+vi.mock("../../api/legalDocsStorage", () => ({ uploadFileToERPNextDetailed: vi.fn() }));
+vi.mock("../../store/authStore", () => ({ useAuthStore: (select: (state: unknown) => unknown) => select({ user: { role: harness.role } }) }));
+vi.mock("../../api/clm", async importOriginal => ({
+  ...(await importOriginal<typeof import("../../api/clm")>()), saveRfqRequestDraft: harness.save, getRfqClmSummary: harness.getSummary, submitRfqClmRequest: harness.prepare, createRfqContractRequest: harness.create, getClmDetail: harness.getDetail, getClmMetadata: vi.fn(), lookupClm: vi.fn(), clmViewerKey: () => "test-session",
+}));
+import ProcurementRequestWorkspace, { procurementRequestCreateErrors } from "./ProcurementRequestWorkspace";
+=======
   useQuery: ({ queryKey, enabled }: { queryKey: unknown[]; enabled?: boolean }) => ({ data: queryKey[0] === "clm-lookup" ? [] : queryKey[1] === "metadata" ? harness.metadata : queryKey[1] === "detail" ? enabled ? { record: { name: "CON-1", custom_rfq: "RFQ-99", custom_clm_data: JSON.stringify({ rfq_workflow: { version: 1, phase: "legal_review" } }) } } : undefined : queryKey[1] === "legal-signatory" ? harness.summary?.designated_legal_signatory : harness.summary, isLoading: false, isError: false, refetch: vi.fn() }),
   useQueryClient: () => ({ setQueryData: harness.setQuery, invalidateQueries: harness.invalidate }),
 }));
@@ -42,6 +58,7 @@ import ProcurementRequestWorkspace, {
   CONTRACT_TYPE_CONFIG,
   getTermFieldsForType,
 } from "./ProcurementRequestWorkspace";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import ClmFields from "./ClmFields";
 import { RfqSourceDocuments } from "./ClmSourceTraceability";
 
@@ -58,6 +75,15 @@ function render() {
   throw new Error("Workspace did not settle");
 }
 function fields(doctype = "Contract Request", tree = render()) { return elements(tree).find(element => element.type === ClmFields && (element.props as unknown as { doctype: string }).doctype === doctype) as unknown as ReactElement<Parameters<typeof ClmFields>[0]>; }
+<<<<<<< HEAD
+function change(values: Record<string, unknown>, doctype = "Contract Request") { const group = fields(doctype); group.props.onChange({ ...group.props.values, ...values }); }
+function click(label: string, tree = render()) { const button = elements(tree).find(element => element.type === "button" && textOf(element) === label); expect(button, label).toBeDefined(); button!.props.onClick!(); }
+async function settle() { for (let index = 0; index < 35; index++) await Promise.resolve(); }
+const completeTerms = { contract_type: "Supply / Procurement Contract", contract_purpose: "Supply production parts", description: "Supply the awarded production tooling and parts", contract_start_date: "2026-10-01", contract_end_date: "2027-09-30", contract_value: 2500, currency: "USD", estimated_contract_value: 2500 };
+const review = { custom_risk_level: "Medium", custom_inteva_signatory: "legal@example.test" };
+function awarded() { Object.assign(harness.summary, { source: { award: "AWARD-99", supplier: "SUP-99", quotation: "QUOTE-99", amount: 2500, currency: "USD" }, prefill: { supplier: "SUP-99", custom_supplier_quotation: "QUOTE-99", contract_value: 2500, estimated_contract_value: 2500, currency: "USD" }, eligible: true, request_needs_details: true, can_request: true }); }
+function fill() { change(completeTerms); change(review, "Contract"); }
+=======
 function change(values: Record<string, unknown>, doctype = "Contract Request") { const group = fields(doctype); if (group) group.props.onChange({ ...group.props.values, ...values }); }
 function click(label: string, tree = render()) { const button = elements(tree).find(element => element.type === "button" && textOf(element) === label); expect(button, label).toBeDefined(); button!.props.onClick!(); }
 async function settle() { for (let index = 0; index < 35; index++) await Promise.resolve(); }
@@ -65,11 +91,16 @@ const completeTerms = { contract_type: "Supply / Procurement Contract", contract
 const review = { custom_inteva_signatory: "legal@example.test" };
 function awarded() { Object.assign(harness.summary, { source: { award: "AWARD-99", supplier: "SUP-99", quotation: "QUOTE-99", amount: 2500, currency: "USD" }, prefill: { supplier: "SUP-99", custom_supplier_quotation: "QUOTE-99", contract_value: 2500, estimated_contract_value: 2500, currency: "USD" }, eligible: true, request_needs_details: true, can_request: true }); }
 function fill() { change(completeTerms); }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 beforeEach(() => {
   vi.clearAllMocks(); harness.slots = []; harness.capture = false; harness.role = "procurement_team";
   harness.detail = { doctype: "Contract Request", actions: [], rfq_request_draft_editable: true, record: { name: "CTRQ-2", modified: "request-v1", custom_rfq: "RFQ-99", request_status: "Pending Review", department: "Production - NSGAI", requester: "Administrator", custom_clm_data: JSON.stringify({ rfq_source: { stage: "rfq_created", rfq: "RFQ-99", contract_required: true }, rfq_request_workflow: { version: 1, phase: "procurement_team", assigned_role: "procurement_team", status: "Pending", current_stage: "Procurement" }, approvals: [{ role: "procurement_team", stage: 0, status: "Pending" }] }) } };
+<<<<<<< HEAD
+  harness.summary = { rfq: { name: "RFQ-99", modified: "rfq-v1" }, request: { name: "CTRQ-2", status: "Pending", assigned_role: "procurement_team", current_stage: "Procurement" }, contract_required: "Yes", decision: "Yes", can_decide: false, blocks_procurement: true, continuation_ready: false, eligible: false, reason: "", can_create: false, can_request: false, status: "Pending", can_open_request: true, can_open_contract: false, prefill: {}, required_fields: [], locked_fields: [], source_documents: [], warnings: [] };
+=======
   harness.summary = { rfq: { name: "RFQ-99", modified: "rfq-v1" }, request: { name: "CTRQ-2", status: "Pending", assigned_role: "procurement_team", current_stage: "Procurement" }, contract_required: "Yes", decision: "Yes", can_decide: false, blocks_procurement: true, continuation_ready: false, eligible: false, reason: "", can_create: false, can_request: false, status: "Pending", can_open_request: true, can_open_contract: false, prefill: {}, required_fields: [], locked_fields: [], source_documents: [], warnings: [], designated_legal_signatory: { signatory: { name: "legal@example.test", full_name: "Legal Manager", email: "legal@example.test" }, source: "workflow_matrix", eligible_signatories: [{ name: "legal@example.test", full_name: "Legal Manager", email: "legal@example.test" }] } };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   harness.metadata = { fields: { Contract: [{ fieldname: "custom_risk_level", fieldtype: "Select", options: "Low\nMedium\nHigh\nCritical" }, { fieldname: "custom_inteva_signatory", fieldtype: "Link", options: "User" }] } };
   harness.getSummary.mockReset().mockImplementation(async () => ({ ...harness.summary }));
   harness.save.mockReset().mockImplementation(async (input: { payload: Record<string, unknown> }) => ({ ...harness.detail, record: { ...harness.detail.record, ...input.payload, modified: "request-v2" } }));
@@ -155,8 +186,11 @@ describe("Procurement Request working page", () => {
     expect(errors.contract_type).toBeTruthy(); expect(errors.contract_purpose).toBeTruthy(); expect(errors.description).toBeTruthy(); expect(errors.contract_value).toBeTruthy();
     expect(errors.award).toContain("saved supplier award"); expect(errors.supplier).toContain("winning supplier");
     expect(harness.save).not.toHaveBeenCalled(); expect(harness.prepare).not.toHaveBeenCalled(); expect(harness.create).not.toHaveBeenCalled();
+<<<<<<< HEAD
+=======
     expect(textOf(render())).toContain("Please complete all required fields before creating the Contract");
     expect(harness.errorToast).toHaveBeenCalledWith(expect.stringContaining("missing or invalid"));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   });
   it("keeps award value and currency immutable while validating other draft terms", async () => {
     awarded(); harness.summary.locked_fields = ["estimated_contract_value"]; fill(); change({ contract_value: 999, estimated_contract_value: 1000, currency: "EUR" }); click("Create Contract"); await settle();
@@ -174,12 +208,18 @@ describe("Procurement Request working page", () => {
   });
   it("saves and prepares the same valid Request before explicit standard Contract creation", async () => {
     awarded(); fill(); click("Create Contract"); await settle();
+<<<<<<< HEAD
+    expect(harness.save).toHaveBeenCalledTimes(1);
+    expect(harness.prepare).toHaveBeenCalledExactlyOnceWith({ rfq: "RFQ-99", expected_modified: "rfq-v1", payload: completeTerms });
+    expect(harness.create).toHaveBeenCalledExactlyOnceWith({ rfq: "RFQ-99", expected_modified: "rfq-prepared", payload: {}, contract_fields: review });
+=======
     expect(harness.create).toHaveBeenCalledExactlyOnceWith({
       rfq: "RFQ-99",
       expected_modified: "rfq-prepared",
       payload: {},
       contract_fields: expect.objectContaining(review),
     });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     expect(harness.save.mock.invocationCallOrder[0]).toBeLessThan(harness.prepare.mock.invocationCallOrder[0]); expect(harness.prepare.mock.invocationCallOrder[0]).toBeLessThan(harness.create.mock.invocationCallOrder[0]);
     expect(textOf(render())).toContain("Contract created and sent to Legal Review."); expect(textOf(render())).toContain("View Contract"); expect(textOf(render())).not.toContain("Save Draft");
   });
@@ -232,6 +272,8 @@ describe("Procurement Request working page", () => {
     const docs = elements(render()).find(element => element.type === RfqSourceDocuments) as unknown as ReactElement<Parameters<typeof RfqSourceDocuments>[0]>;
     expect(docs.props.documents.map(document => document.file_id)).toEqual(["right"]);
   });
+<<<<<<< HEAD
+=======
   it("excludes PO PDFs mistakenly attached to a Supplier Quotation from supporting documents", () => {
     const data = JSON.parse(String(harness.detail.record.custom_clm_data));
     data.source_documents = [
@@ -249,6 +291,7 @@ describe("Procurement Request working page", () => {
     harness.summary.source_documents = [];
     expect(textOf(render())).toContain("No supporting documents available for this contract request.");
   });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   it("prevents duplicate in-flight Save Draft clicks", async () => {
     awarded();
     let finish!: (value: ClmDetail) => void; harness.save.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); const tree = render(); click("Save Draft", tree); click("Save Draft", tree);
@@ -277,6 +320,13 @@ describe("Contract creation validation", () => {
     awarded(); harness.summary.prefill.contract_value = 0; harness.summary.prefill.estimated_contract_value = 0;
     expect(procurementRequestCreateErrors({ ...completeTerms, ...review, contract_value: 0, estimated_contract_value: 0 }, harness.summary)).toEqual({});
   });
+<<<<<<< HEAD
+  it("validates dates, type and both existing review requirements", () => {
+    awarded(); const errors = procurementRequestCreateErrors({ ...completeTerms, contract_type: "Unknown", contract_end_date: "2026-09-01" }, harness.summary);
+    expect(errors).toMatchObject({ contract_type: expect.any(String), contract_end_date: expect.any(String), custom_risk_level: expect.any(String), custom_inteva_signatory: expect.any(String) });
+  });
+});
+=======
   it("validates dates, type and review requirements", () => {
     awarded(); const errors = procurementRequestCreateErrors({ ...completeTerms, contract_type: "Unknown", contract_end_date: "2026-09-01" }, harness.summary);
     expect(errors).toMatchObject({ contract_type: expect.any(String), contract_end_date: expect.any(String), custom_inteva_signatory: expect.any(String) });
@@ -569,3 +619,4 @@ describe("Contract creation validation", () => {
   });
 });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

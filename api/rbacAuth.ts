@@ -19,6 +19,10 @@ export type AppRole =
   | "department"
   | "manufacturing"
   | "executive"
+<<<<<<< HEAD
+  | "crm_manager"
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   | "engineer"
   | "engineering"
   | "operations"
@@ -27,21 +31,21 @@ export type AppRole =
 
 export type AccessPrincipal =
   | {
-      typ: "internal";
-      sub: string;
-      email: string;
-      role: AppRole;
-      exp: number;
-      iat: number;
-    }
+    typ: "internal";
+    sub: string;
+    email: string;
+    role: AppRole;
+    exp: number;
+    iat: number;
+  }
   | {
-      typ: "supplier";
-      sub: string;
-      supplier: string;
-      onboarding?: string;
-      exp: number;
-      iat: number;
-    };
+    typ: "supplier";
+    sub: string;
+    supplier: string;
+    onboarding?: string;
+    exp: number;
+    iat: number;
+  };
 
 export class RbacError extends Error {
   status: number;
@@ -64,6 +68,9 @@ export interface EcrMutationSnapshot {
 
 const ERPNEXT_ROLE_MAP: Record<string, AppRole> = {
   Administrator: "admin",
+  "System Manager": "admin",
+  "System Administrator": "admin",
+  Admin: "admin",
   System: "admin",
   "Finance Admin": "admin",
   "Purchase Manager": "procurement",
@@ -86,6 +93,14 @@ const ERPNEXT_ROLE_MAP: Record<string, AppRole> = {
   "legal manager": "legal",
   "Legal Reviewer": "legal",
   "Legal User": "legal",
+<<<<<<< HEAD
+  "CRM Manager": "crm_manager",
+  "crm manager": "crm_manager",
+  "CRM User": "crm_manager",
+  "Sales Manager": "crm_manager",
+  "Sales User": "crm_manager",
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   "Department User": "department",
   "Manufacturing Manager": "manufacturing",
   "Production Manager": "manufacturing",
@@ -208,7 +223,10 @@ export function resolveServerRole(user: {
 
   if (Array.isArray(user.erpnext_roles)) {
     const priority: AppRole[] = [
+<<<<<<< HEAD
+=======
       "admin",
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       "legal",
       "finance",
       "program_manager",
@@ -219,9 +237,11 @@ export function resolveServerRole(user: {
       "finance_executive",
       "manufacturing",
       "warehouse",
+      "crm_manager",
       "procurement",
       "procurement_team",
       "department",
+      "admin",
     ];
     const resolved = new Set<AppRole>();
     for (const r of user.erpnext_roles) {
@@ -230,6 +250,10 @@ export function resolveServerRole(user: {
         ([erpRole]) => erpRole.toLowerCase() === normalized,
       )?.[1];
       if (m) resolved.add(m);
+    }
+    // Genuine admin account takes admin role directly if granted
+    if (name === "admin@netlink.com" || email === "admin@netlink.com") {
+      return resolved.has("admin") ? "admin" : null;
     }
     for (const role of priority) {
       if (resolved.has(role)) return role;
@@ -247,6 +271,11 @@ export function resolveServerRole(user: {
     "finance.executive@netlink.com": "finance_executive",
     "warehouse@netlink.com": "warehouse",
     "legal@netlink.com": "legal",
+<<<<<<< HEAD
+    "crm@netlink.com": "crm_manager",
+    "crm.manager@netlink.com": "crm_manager",
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     "department@netlink.com": "department",
     "department.head@netlink.com": "department",
     "executive@netlink.com": "executive",
@@ -575,10 +604,17 @@ export function enforceEcrMutationRbac(
       throw new RbacError("Only an administrator can delete an ECR.", 403);
     }
     requireRoles(principal, ["engineer", "procurement_team", "procurement"]);
+<<<<<<< HEAD
+    const businessCaseAttachmentUpdate = currentDocument?.ecr_workflow_version === "extended_v1" &&
+      currentStatus === "Technical Approved" &&
+      Object.keys(payload).every((field) => ["supporting_documents", "access_token"].includes(field));
+    if (principal.role === "engineer" && !businessCaseAttachmentUpdate && !["Draft", "Sent Back", "Needs Revision"].includes(currentStatus || "")) {
+=======
       const businessCaseAttachmentUpdate = currentDocument?.ecr_workflow_version === "extended_v1" &&
         currentStatus === "Technical Approved" &&
         Object.keys(payload).every((field) => ["supporting_documents", "access_token"].includes(field));
       if (principal.role === "engineer" && !businessCaseAttachmentUpdate && !["Draft", "Sent Back", "Needs Revision"].includes(currentStatus || "")) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       throw new RbacError("Engineers can edit only Draft or Sent Back ECRs.", 403);
     }
     if (principal.role === "engineer") {
@@ -910,10 +946,18 @@ export function enforcePayablesMutationRbac(
   requireRoles(principal, FINANCE_PAYABLES_ROLES);
 }
 
-/** Procurement onboarding admin actions. */
+/** Procurement onboarding admin actions (create, draft, generate credentials). */
 export const PROCUREMENT_ONBOARDING_ROLES: AppRole[] = [
   "admin",
   "procurement",
+];
+
+/** Multi-stage onboarding review roles (Procurement, Legal, Finance, Admin). */
+export const ONBOARDING_REVIEW_ROLES: AppRole[] = [
+  "admin",
+  "procurement",
+  "legal",
+  "finance",
 ];
 
 /** Legal review write APIs. */
@@ -963,10 +1007,21 @@ export function rolesForOnboardingAction(action: string): AppRole[] | "portal" |
     case "discussion-resolve":
     case "discussion-mark-read":
       return "portal";
+    case "list":
+    case "get":
+    case "stats":
+    case "supplier-groups":
+    case "approve-stage":
+    case "reject":
+    case "request-changes":
+    case "verify-document":
+    case "stage-approve":
+    case "stage-reject":
+      return ONBOARDING_REVIEW_ROLES;
     default:
       // Legacy PIN profile APIs + any legacy-pin-* action
       if (action.startsWith("legacy-pin-")) return "portal";
-      // list, get, create, save-draft, generate-*, approve, reject, stats, …
+      // create, save-draft, generate-*, discussion-*, …
       return PROCUREMENT_ONBOARDING_ROLES;
   }
 }

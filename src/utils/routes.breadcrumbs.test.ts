@@ -54,4 +54,20 @@ describe("getBreadcrumbs", () => {
       { label: "New Change Request", to: "/ecr/new" },
     ]);
   });
+
+  it("builds Procurement Reviews breadcrumb for procurement roles", () => {
+    expect(getBreadcrumbs("/intake/business-cases", "procurement")).toEqual([
+      { label: "Business Intake", to: "/intake" },
+      { label: "Procurement Reviews", to: "/intake/business-cases" },
+    ]);
+    expect(getBreadcrumbs("/intake/business-cases", "procurement_team")).toEqual([
+      { label: "Business Intake", to: "/intake" },
+      { label: "Procurement Reviews", to: "/intake/business-cases" },
+    ]);
+    // Other roles still see standard "Business Cases"
+    expect(getBreadcrumbs("/intake/business-cases", "department")).toEqual([
+      { label: "Business Intake", to: "/intake" },
+      { label: "Business Cases", to: "/intake/business-cases" },
+    ]);
+  });
 });

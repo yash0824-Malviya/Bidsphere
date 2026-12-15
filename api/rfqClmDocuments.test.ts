@@ -155,6 +155,9 @@ describe("RFQ award supporting document provenance", () => {
     m.file("FOLDER", "Supplier Quotation", m.quotation.name, String(m.quotation.custom_warenty_certificate), { is_folder: 1 });
     expect((await m.collect()).documents).toEqual([]);
   });
+<<<<<<< HEAD
+});
+=======
 
   it("excludes Purchase Order PDFs mistakenly attached to a Supplier Quotation when PO is unverified", async () => {
     const m = fixture();
@@ -221,3 +224,4 @@ describe("RFQ award supporting document provenance", () => {
   });
 });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

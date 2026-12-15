@@ -88,7 +88,7 @@ function RoleECRListPage() {
     refetch,
     isFetching,
   } = useQuery({
-    queryKey: ["ecr-list", role, role === "engineer" ? user?.email || user?.name : "all"],
+    queryKey: ["ecr-list", role, role === "engineer" ? user?.email || user?.name : "all", routeFilter],
     queryFn: () => fetchECRList({
       limit: 300,
       owner: role === "engineer" ? user?.email || user?.name : undefined,
@@ -125,7 +125,11 @@ function RoleECRListPage() {
 
   const filtered = useMemo(() => {
     return visibleEcrs.filter((ecr) => {
+<<<<<<< HEAD
+      if (routeFilter && routeFilter !== "all" && !matchesVisibleQueueFilter(routeFilter, role, ecr, user)) return false;
+=======
       if (queueFilters.length > 0 && !matchesVisibleQueueFilter(routeFilter, role, ecr, user)) return false;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       if (priorityFilter !== "all" && ecr.priority !== priorityFilter) return false;
       if (typeFilter !== "all" && ecr.ecr_type !== typeFilter) return false;
       if (departmentFilter !== "all" && ecr.requesting_department !== departmentFilter) return false;
@@ -181,11 +185,38 @@ function RoleECRListPage() {
     targetDateFilter !== "";
 
   const isProcurementView = role === "procurement";
+<<<<<<< HEAD
+  const procurementStageTitles: Record<string, { title: string; subtitle: string }> = {
+    "procurement-bc-review": {
+      title: "Business Case Reviews",
+      subtitle: "Review engineering change Business Cases awaiting procurement assessment.",
+    },
+    "procurement-decision": {
+      title: "Procurement Decisions",
+      subtitle: "Record procurement decisions on approved engineering changes.",
+    },
+    "rfq-pending": {
+      title: "RFQ Pending",
+      subtitle: "Engineering change requests requiring RFQ creation and supplier quotes.",
+    },
+    all: {
+      title: "All ECRs",
+      subtitle: "View engineering change records referenced by procurement activities.",
+    },
+  };
+
+  const pageTitle = isProcurementView
+    ? (procurementStageTitles[routeFilter]?.title || "ECR Reference")
+    : (workspace?.title ?? "Engineering Changes");
+  const pageSubtitle = isProcurementView
+    ? (procurementStageTitles[routeFilter]?.subtitle || "View engineering change records referenced by procurement activities.")
+=======
   const pageTitle = isProcurementView
     ? "ECR Reference"
     : (workspace?.title ?? "Engineering Changes");
   const pageSubtitle = isProcurementView
     ? "View engineering change records referenced by procurement activities."
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     : (workspace?.description ?? "Manage engineering change requests.");
 
   return (
@@ -228,11 +259,18 @@ function RoleECRListPage() {
                   else next.set("filter", filter.value);
                   setSearchParams(next);
                 }}
+<<<<<<< HEAD
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition-all ${isActive
+                    ? "border-[#1554D1] bg-[#1554D1] text-white shadow-xs"
+                    : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#12213F]"
+                  }`}
+=======
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition-all ${
                   isActive
                     ? "border-[#1554D1] bg-[#1554D1] text-white shadow-xs"
                     : "border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#12213F]"
                 }`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               >
                 <span>{filter.label}</span>
                 <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${isActive ? "bg-[#0D338C] text-white" : "bg-[#E2E8F0] text-[#475569]"}`}>
@@ -361,12 +399,25 @@ function RoleECRListPage() {
                   <td colSpan={9} className="py-12 text-center">
                     <Factory className="mx-auto mb-2 h-8 w-8 text-[#94A3B8]" />
                     <p className="text-[15px] font-bold text-[#12213F]">
+<<<<<<< HEAD
+                      {routeFilter !== "all"
+                        ? "No ECRs in this stage"
+                        : (isProcurementView ? "No ECR records found" : "No ECRs in this queue")}
+                    </p>
+                    <p className="mt-1 text-[13px] text-[#64748B]">
+                      {routeFilter !== "all"
+                        ? "There are currently no engineering change records in this stage."
+                        : (isProcurementView
+                          ? "There are currently no engineering change records to display."
+                          : "Pending items appear only when the workflow reaches this role's stage.")}
+=======
                       {isProcurementView ? "No ECR records found" : "No ECRs in this queue"}
                     </p>
                     <p className="mt-1 text-[13px] text-[#64748B]">
                       {isProcurementView
                         ? "There are currently no engineering change records to display."
                         : "Pending items appear only when the workflow reaches this role's stage."}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                     </p>
                     {hasActiveFilters ? (
                       <button type="button" onClick={resetFilters} className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#12213F] hover:bg-[#F8FAFC]">

@@ -216,6 +216,7 @@ export async function submitDepartmentBom(
       schedule_date: todayIso(),
       company: company || undefined,
       custom_department: input.department || undefined,
+      custom_requested_by: input.uploaded_by || "Department User",
       remarks: [
         `Department BOM upload: ${uploadLabel}`,
         input.project ? `Project: ${input.project}` : "",

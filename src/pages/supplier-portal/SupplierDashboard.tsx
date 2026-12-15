@@ -27,6 +27,7 @@ import {
   type RFQRow,
 } from "../../api/supplierPortal";
 import { portalGetProfile } from "../../api/supplierOnboarding";
+import { getSupplierOnboardingBanner } from "../../config/supplierOnboardingStages";
 import {
   deriveAuctionStatus,
   getSupplierAuctions,
@@ -249,9 +250,11 @@ export default function SupplierDashboard() {
             </div>
           </div>
 
-          {["Submitted", "Under Review"].includes(String(record?.status)) && (
+          {["Submitted", "Under Review", "Changes Requested", "Rejected"].includes(
+            String(record?.status),
+          ) && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Waiting for Procurement Approval
+              {getSupplierOnboardingBanner(record as never)}
             </div>
           )}
         </div>

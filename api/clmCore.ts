@@ -6,7 +6,10 @@ import type { ClmActionInput, ClmActionName, ClmAction, ClmAggregate, ClmApprova
 import { CLM_DOCTYPES } from "../src/types/clm.js";
 import { validateRfqContractDetails } from "../src/utils/rfqContractContext.js";
 import { rfqClmRequestWorkflowView } from "../src/utils/rfqClmWorkflow.js";
+<<<<<<< HEAD
+=======
 import { evaluateContractEffectivePeriod } from "../src/utils/contractEffectivePeriod.js";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { currentClmPdfEvidence } from "./clmPdfEvidence.js";
 import { clmSupplierPoName, clmSupplierPoWorkflow, verifyClmSupplierPoSource } from "./clmSupplierPoWorkflow.js";
 
@@ -48,7 +51,11 @@ const text = (v: unknown) => typeof v === "string" ? v.trim() : "";
 const yes = (v: unknown) => v === 1 || v === true || v === "1";
 const actor = (p: AccessPrincipal) => p.typ === "internal" ? p.email || p.sub : p.sub;
 const internalRole = (p: AccessPrincipal, roles: readonly string[]) => p.typ === "internal" && (p.role === "admin" || roles.includes(p.role));
+<<<<<<< HEAD
+const coordinators = ["procurement", "procurement_team", "legal"];
+=======
 const coordinators = ["procurement", "procurement_team"];
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 const reviewerRoles = ["procurement", "finance", "legal", "engineering", "quality", "program_manager"];
 const relatedTypes: ClmDoctype[] = ["Contract Risk", "Contract Milestone", "Contract Obligation", "Contract Amendment", "Contract Renewal"];
 const reviewable = new Set<ClmDoctype>(["Contract", "Contract Amendment", "Contract Renewal"]);
@@ -80,7 +87,11 @@ export function rfqClmLegalSigned(record: ClmRecord, data = parseClmData(record.
 }
 
 export const isRfqClmSupplierSignatureStage = (record: ClmRecord, data: ClmData): boolean =>
+<<<<<<< HEAD
+  isRfqClmContract(record) && (clmSupplierPoWorkflow(record, data)?.can_sign_contract === true || (isRfqClmSignatureStage(record, data) && !data.signatures.some(row => row.party === "supplier")));
+=======
   isRfqClmContract(record) && clmSupplierPoWorkflow(record, data)?.can_sign_contract === true;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 /** RFQ procurement requires a separate Finance decision after the Legal signature. */
 export function rfqClmFinanceApproved(record: ClmRecord, data = parseClmData(record.custom_clm_data)): boolean {
@@ -92,7 +103,11 @@ export function rfqClmFinanceApproved(record: ClmRecord, data = parseClmData(rec
     completion.rfq === record.custom_rfq && completion.quotation === record.custom_supplier_quotation && completion.supplier === (record.custom_supplier || record.party_name) && completion.award === context?.award_id &&
     Number.isFinite(evidenceTime(completion.at)) && evidenceTime(completion.at) >= evidenceTime(finance?.at);
   return data.rfq_workflow?.version === 1 && ["procurement", "completed"].includes(data.rfq_workflow.phase) && rfqClmLegalSigned(record, data) &&
+<<<<<<< HEAD
+    record.custom_esign_status === "Completed" && record.custom_executed_contract === data.signatures.at(-1)?.file_url &&
+=======
     record.custom_esign_status === "Completed" && data.signatures.some(s => s.file_url === record.custom_executed_contract) &&
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     completed && data.approvals.length === 2 && data.approvals.every(row => row.status === "Approved") && !!finance &&
     Number.isFinite(evidenceTime(finance.at)) && evidenceTime(finance.at) >= evidenceTime(signedAt);
 }
@@ -301,7 +316,11 @@ export function toClmAggregate(p: AccessPrincipal, dt: ClmDoctype, record: ClmRe
 }
 
 const fields = (value: string) => value.split(/\s+/).filter(Boolean);
+<<<<<<< HEAD
+const contractFields = fields("party_type party_name party_user start_date end_date contract_template contract_terms requires_fulfilment fulfilment_deadline fulfilment_terms document_type document_name custom_contract_title custom_contract_type custom_supplier custom_contract_request custom_rfq custom_supplier_quotation custom_purchase_order custom_project custom_business_unit custom_contract_value custom_currency custom_payment_terms custom_risk_level custom_legal_review_required custom_engineering_review_required custom_quality_review_required custom_compliance_required custom_contract_document custom_inteva_signatory custom_part_numbers custom_renewal_notice_days custom_auto_renewal custom_program_name custom_pricing_terms custom_delivery_terms custom_quality_requirements custom_payment_terms_description custom_sla__kpi_commitments custom_penalties custom_incentives custom_renewal_terms custom_termination_clauses custom_rfp custom_rfp_response custom_contract_category custom_item custom_contract_owner custom_signed_contract_file");
+=======
 const contractFields = fields("party_type party_name party_user start_date end_date contract_template contract_terms requires_fulfilment fulfilment_deadline fulfilment_terms document_type document_name custom_contract_title custom_contract_type custom_supplier custom_contract_request custom_rfq custom_supplier_quotation custom_purchase_order custom_project custom_business_unit custom_contract_value custom_currency custom_payment_terms custom_risk_level custom_legal_review_required custom_engineering_review_required custom_quality_review_required custom_compliance_required custom_contract_document custom_inteva_signatory custom_part_numbers custom_renewal_notice_days custom_auto_renewal custom_program_name custom_pricing_terms custom_delivery_terms custom_quality_requirements custom_payment_terms_description custom_sla__kpi_commitments custom_penalties custom_incentives custom_renewal_terms custom_termination_clauses custom_rfp custom_rfp_response");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 const editableFields: Record<ClmDoctype, string[]> = {
   Contract: contractFields,
   "Contract Request": fields("department company required_by_date contract_type contract_purpose description supplier supplier_contact contact_email contact_phone supplier_address contract_start_date contract_end_date contract_value currency payment_terms renewal_type notice_period_days auto_renewal legal_review_required legal_reviewer compliance_review_required compliance_notes confidentiality_required nda_required estimated_contract_value budget_available budget_reference cost_center termination_notice_days supporting_document additional_documents document_notes internal_notes custom_rfq custom_supplier_quotation custom_purchase_order custom_project custom_business_unit"),
@@ -949,6 +968,12 @@ export async function applyClmAction(input: ClmActionInput, p: AccessPrincipal, 
       audit(data, p, at, "procurement_finalized", "Finance Approved", "Procurement Finalized", comment, record.name);
       audit(data, p, at, "completed", "Procurement Finalized", "Completed", comment, record.name);
     } else if (input.action === "activate") {
+<<<<<<< HEAD
+      if (rfqContract && !rfqClmFinanceApproved(record, data)) throw new ClmError("Complete RFQ Contract Finance approval before procurement.", 409);
+      if (!rfqContract && (!data.signatures.some(s => s.party === "supplier") || !data.signatures.some(s => s.party === "inteva") || !record.custom_executed_contract || record.custom_esign_status !== "Completed")) throw new ClmError("Both required signatures must be complete before activation.");
+      if (text(record.start_date) > at.slice(0, 10) || text(record.end_date) < at.slice(0, 10)) throw new ClmError("The Contract can become Active only during its effective period.");
+      record.custom_contract_status = "Active";
+=======
       if (record.custom_contract_status === "Active") throw new ClmError("This Contract is already Active.", 409);
       if (record.custom_contract_status !== "Executed") throw new ClmError("Only an Executed Contract can be activated.", 409);
       if (rfqContract && !rfqClmFinanceApproved(record, data)) throw new ClmError("Complete RFQ Contract Finance approval before procurement.", 409);
@@ -957,6 +982,7 @@ export async function applyClmAction(input: ClmActionInput, p: AccessPrincipal, 
       if (!period.valid) throw new ClmError(period.message!, 422);
       record.custom_contract_status = "Active";
       if ("status" in record && record.status !== "Active") record.status = "Active";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     } else if (input.action === "expire") {
       if (!text(record.end_date) || text(record.end_date) > at.slice(0, 10)) throw new ClmError("The Contract end date has not been reached.");
       const renewals = await deps.list("Contract Renewal", [["contract", "=", record.name], ["renewal_status", "=", "Executed"]]);

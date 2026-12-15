@@ -14,6 +14,10 @@ export type RecommendedSupplier = {
   preferred: boolean;
   past_po_count: number;
   tier: "recommended" | "other";
+  procurement_type?: "Direct" | "Indirect" | "Both";
+  rating?: number;
+  on_time_delivery_pct?: number;
+  has_price_history?: boolean;
 };
 
 export type RecommendSuppliersResponse = {

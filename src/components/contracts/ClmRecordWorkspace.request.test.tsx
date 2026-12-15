@@ -377,6 +377,8 @@ describe("RFQ Contract Request working-page handoff", () => {
     expect(harness.navigate).not.toHaveBeenCalled();
   });
 });
+<<<<<<< HEAD
+=======
 
 describe("Contract record Commitments and allowRelated regression tests", () => {
   function contractDetail(allowedRelated: string[] = ["Contract Risk", "Contract Obligation"]): ClmDetail {
@@ -463,3 +465,4 @@ describe("Contract record Commitments and allowRelated regression tests", () => 
   });
 });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

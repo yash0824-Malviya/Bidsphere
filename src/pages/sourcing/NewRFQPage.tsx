@@ -81,6 +81,7 @@ import {
   fetchRecommendedSuppliers,
   type RecommendedSupplier,
 } from "../../api/recommendSuppliers";
+import { partitionRecommendedSuppliers } from "../../utils/rfqSupplierRecommendation";
 import { isInheritedMrRfqLine } from "../../utils/rfqItemEditRules";
 import { hasItemMasterUom } from "../../utils/itemMasterUom";
 import { isoDateOffset, todayIso, formatCurrency } from "../../utils/format";
@@ -96,6 +97,13 @@ interface SupplierWithMeta extends Supplier {
   score?: number;
   preferred?: boolean;
   tier?: "recommended" | "other";
+  procurement_type?: "Direct" | "Indirect" | "Both";
+  rating?: number;
+  on_time_delivery_pct?: number;
+  has_price_history?: boolean;
+  recommendation_score?: number;
+  recommendation_reason?: string;
+  is_best_match?: boolean;
 }
 
 function mapRecommendedToSupplier(row: RecommendedSupplier): SupplierWithMeta {
@@ -110,6 +118,10 @@ function mapRecommendedToSupplier(row: RecommendedSupplier): SupplierWithMeta {
     score: row.score,
     preferred: row.preferred,
     tier: row.tier,
+    procurement_type: row.procurement_type ?? "Both",
+    rating: row.rating,
+    on_time_delivery_pct: row.on_time_delivery_pct,
+    has_price_history: row.has_price_history,
   };
 }
 
@@ -714,6 +726,8 @@ export default function NewRFQPage() {
       toast.error("Select Yes or No for Contract Required before creating the RFQ.");
       return;
     }
+<<<<<<< HEAD
+=======
     if (isDirectRfq) {
       if (!procurementCategory.trim()) {
         toast.error("Procurement Category is required.");
@@ -726,6 +740,7 @@ export default function NewRFQPage() {
         return;
       }
     }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (!step1Valid || !step2Valid || !step3Valid) {
       toast.error("Please complete all steps.");
       return;
@@ -800,8 +815,8 @@ export default function NewRFQPage() {
             : fallbackSchedule,
           custom_target_price:
             row.target_price != null &&
-            Number.isFinite(Number(row.target_price)) &&
-            Number(row.target_price) > 0
+              Number.isFinite(Number(row.target_price)) &&
+              Number(row.target_price) > 0
               ? Number(row.target_price)
               : null,
           custom_show_target_price_to_supplier: row.show_to_supplier
@@ -819,6 +834,26 @@ export default function NewRFQPage() {
 
       const created = mrParam
         ? await createRFQFromMaterialRequest({
+<<<<<<< HEAD
+          material_request: mrParam,
+          contract_required: rfqPayload.contract_required,
+          transaction_date: rfqPayload.transaction_date,
+          message_for_supplier: message,
+          company: rfqPayload.company,
+          suppliers: rfqPayload.suppliers,
+          item_target_pricing: rfqPayload.items.map(({ item_code, custom_target_price, custom_show_target_price_to_supplier }) => ({ item_code, custom_target_price, custom_show_target_price_to_supplier })),
+          // Internal notes persist to the MR (custom_procurement_remarks),
+          // never to the supplier message.
+          procurement_remarks: internalNotes.trim() || undefined,
+        })
+        : await createRFQ({
+          ...rfqPayload,
+          custom_procurement_type: procurementType,
+          custom_procurement_category: procurementCategory || undefined,
+          custom_request_mode: requestMode,
+          custom_ecr: ecrReference.trim() || undefined,
+        });
+=======
             material_request: mrParam,
             contract_required: rfqPayload.contract_required,
             transaction_date: rfqPayload.transaction_date,
@@ -837,17 +872,27 @@ export default function NewRFQPage() {
             custom_request_mode: requestMode,
             custom_ecr: ecrReference.trim() || undefined,
           });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
       const creationMeta = appliedTemplate
         ? buildMetaFromTemplate(appliedTemplate)
         : creationMode === "scratch"
           ? buildManualCreationMeta({
+<<<<<<< HEAD
+            required_documents: { ...DEFAULT_REQUIRED_DOCUMENTS },
+            workflow_rules: { ...DEFAULT_WORKFLOW_RULES },
+            created_by: formatRfqOwnerLabel(user?.email ?? user?.name),
+            internal_notes: internalNotes.trim() || undefined,
+            ecr_reference: ecrReference.trim() || undefined,
+          })
+=======
               required_documents: { ...DEFAULT_REQUIRED_DOCUMENTS },
               workflow_rules: { ...DEFAULT_WORKFLOW_RULES },
               created_by: formatRfqOwnerLabel(user?.email ?? user?.name),
               internal_notes: internalNotes.trim() || undefined,
               ecr_reference: ecrReference.trim() || undefined,
             })
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           : null;
 
       if (creationMeta) {
@@ -1178,15 +1223,15 @@ export default function NewRFQPage() {
                 ? recommendQuery.error.message
                 : null
             }
-            recommendedSuppliers={recommendedSuppliers}
-            otherMatchingSuppliers={otherMatchingSuppliers}
-            visibleSuppliers={visibleSuppliers}
+            allSuppliers={visibleSuppliers}
             selectedSuppliers={selectedSuppliers}
             toggleSupplier={toggleSupplier}
             removeSelected={removeSelected}
             canShowAllSuppliers={canShowAllSuppliers}
             showAllSuppliers={showAllSuppliers}
             onShowAllSuppliersChange={setShowAllSuppliers}
+            plantCountry="United States"
+            mrItemGroups={itemGroupsForMatch}
           />
         )}
 
@@ -1205,10 +1250,17 @@ export default function NewRFQPage() {
             requireCostBreakdown={requireCostBreakdown}
             contractRequired={contractRequired}
           />
+<<<<<<< HEAD
+            <section aria-labelledby="rfq-contract-management-heading" className="space-y-3 px-5 pb-5">
+              <h3 id="rfq-contract-management-heading" className="text-sm font-semibold uppercase tracking-wide text-neutral-800">Contract Management</h3>
+              <RfqContractRequirementField value={contractRequired} onChange={setContractRequired} disabled={submitting} />
+            </section></>
+=======
           <section aria-labelledby="rfq-contract-management-heading" className="space-y-3 px-5 pb-5">
             <h3 id="rfq-contract-management-heading" className="text-sm font-semibold uppercase tracking-wide text-neutral-800">Contract Management</h3>
             <RfqContractRequirementField value={contractRequired} onChange={setContractRequired} disabled={submitting} />
           </section></>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         )}
 
         <div className="flex items-center justify-between gap-3 border-t border-neutral-200 px-5 py-3">
@@ -1302,22 +1354,20 @@ function Stepper({ step }: { step: number }) {
         return (
           <li key={s.id} className="flex items-center gap-2">
             <div
-              className={`flex h-7 w-7 items-center justify-center rounded-full ring-1 ring-inset ${
-                isCurrent
+              className={`flex h-7 w-7 items-center justify-center rounded-full ring-1 ring-inset ${isCurrent
                   ? "bg-primary text-white ring-primary"
                   : isComplete
-                  ? "bg-accent-50 text-accent-700 ring-accent-200"
-                  : "bg-neutral-100 text-neutral-500 ring-neutral-200"
-              }`}
+                    ? "bg-accent-50 text-accent-700 ring-accent-200"
+                    : "bg-neutral-100 text-neutral-500 ring-neutral-200"
+                }`}
             >
               {isComplete ? <Check className="h-3.5 w-3.5" /> : s.id}
             </div>
             <span
-              className={`text-sm ${
-                isCurrent
+              className={`text-sm ${isCurrent
                   ? "font-semibold text-neutral-900"
                   : "text-neutral-500"
-              }`}
+                }`}
             >
               {s.label}
             </span>
@@ -1809,15 +1859,15 @@ interface Step3Props {
   isFromMaterialRequest: boolean;
   isLoading: boolean;
   loadError: string | null;
-  recommendedSuppliers: SupplierWithMeta[];
-  otherMatchingSuppliers: SupplierWithMeta[];
-  visibleSuppliers: SupplierWithMeta[];
+  allSuppliers: SupplierWithMeta[];
   selectedSuppliers: SupplierWithMeta[];
   toggleSupplier: (s: SupplierWithMeta) => void;
   removeSelected: (name: string) => void;
   canShowAllSuppliers: boolean;
   showAllSuppliers: boolean;
   onShowAllSuppliersChange: (v: boolean) => void;
+  plantCountry?: string;
+  mrItemGroups?: string[];
 }
 
 function Step3({
@@ -1828,16 +1878,138 @@ function Step3({
   isFromMaterialRequest,
   isLoading,
   loadError,
-  recommendedSuppliers,
-  otherMatchingSuppliers,
-  visibleSuppliers,
+  allSuppliers,
   selectedSuppliers,
   toggleSupplier,
   removeSelected,
   canShowAllSuppliers,
   showAllSuppliers,
   onShowAllSuppliersChange,
+  plantCountry = "United States",
+  mrItemGroups = [],
 }: Step3Props) {
+  // Filter States
+  const [supplierTypeOverride, setSupplierTypeOverride] = useState<"All" | "Direct" | "Indirect" | null>(null);
+  const supplierTypeFilter =
+    supplierTypeOverride ?? (procurementType === "Indirect" ? "Indirect" : "Direct");
+  const [locationFilter, setLocationFilter] = useState<string>("All locations");
+  const [sameCountryOnly, setSameCountryOnly] = useState<boolean>(false);
+  const [categoryFilter, setCategoryFilter] = useState<string>("All categories");
+  const [minAiMatch, setMinAiMatch] = useState<number>(30);
+  const [sortBy, setSortBy] = useState<"ai_match" | "past_pos" | "rating">("ai_match");
+
+  // Countries built dynamically from suppliers
+  const countries = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of allSuppliers) {
+      if (s.country?.trim()) set.add(s.country.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [allSuppliers]);
+
+  // Categories built dynamically from suppliers
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of allSuppliers) {
+      if (s.supplier_group?.trim()) set.add(s.supplier_group.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [allSuppliers]);
+
+  // Combined AND filtering
+  const filteredSuppliers = useMemo(() => {
+    return allSuppliers.filter((s) => {
+      // 1. Supplier Type Filter (showAllSuppliers overrides this restriction)
+      if (!showAllSuppliers && supplierTypeFilter !== "All") {
+        const sType = s.procurement_type || "Both";
+        if (sType !== "Both" && sType !== supplierTypeFilter) {
+          return false;
+        }
+      }
+
+      // 2. Location Filter
+      if (locationFilter !== "All locations") {
+        if (!s.country || s.country.trim().toLowerCase() !== locationFilter.trim().toLowerCase()) {
+          return false;
+        }
+      }
+
+      // Quick toggle: Same country as plant
+      if (sameCountryOnly && plantCountry) {
+        if (!s.country || s.country.trim().toLowerCase() !== plantCountry.trim().toLowerCase()) {
+          return false;
+        }
+      }
+
+      // 3. Category Filter
+      if (categoryFilter !== "All categories") {
+        if (!s.supplier_group || s.supplier_group.trim().toLowerCase() !== categoryFilter.trim().toLowerCase()) {
+          return false;
+        }
+      }
+
+      // 4. Minimum AI Match %
+      const matchPct = s.ai_match_pct ?? s.score ?? 0;
+      if (matchPct < minAiMatch) {
+        return false;
+      }
+
+      // 5. Name search
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        const matchesName =
+          (s.supplier_name || "").toLowerCase().includes(q) ||
+          s.name.toLowerCase().includes(q);
+        const matchesGroup = (s.supplier_group || "").toLowerCase().includes(q);
+        const matchesCountry = (s.country || "").toLowerCase().includes(q);
+        if (!matchesName && !matchesGroup && !matchesCountry) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [
+    allSuppliers,
+    showAllSuppliers,
+    supplierTypeFilter,
+    locationFilter,
+    sameCountryOnly,
+    plantCountry,
+    categoryFilter,
+    minAiMatch,
+    search,
+  ]);
+
+  // AI Recommendation partitioning (Top 3) & Sorting
+  const { recommended, other_matching } = useMemo(() => {
+    const partitioned = partitionRecommendedSuppliers(filteredSuppliers, {
+      plantCountry,
+      mrCategory: procurementCategory,
+      mrItemGroups,
+    });
+
+    if (sortBy === "past_pos") {
+      partitioned.recommended.sort((a, b) => (b.po_count ?? 0) - (a.po_count ?? 0));
+      partitioned.other_matching.sort((a, b) => (b.po_count ?? 0) - (a.po_count ?? 0));
+    } else if (sortBy === "rating") {
+      partitioned.recommended.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+      partitioned.other_matching.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    }
+
+    return partitioned;
+  }, [filteredSuppliers, plantCountry, procurementCategory, mrItemGroups, sortBy]);
+
+  function handleClearFilters() {
+    setSupplierTypeOverride(null);
+    setLocationFilter("All locations");
+    setSameCountryOnly(false);
+    setCategoryFilter("All categories");
+    setMinAiMatch(30);
+    setSortBy("ai_match");
+    setSearch("");
+  }
+
   return (
     <div className="p-5">
       {procurementCategory ? (
@@ -1853,23 +2025,40 @@ function Step3({
         </div>
       ) : null}
 
-      {canShowAllSuppliers ? (
-        <label className="mb-4 flex items-center gap-2 text-sm text-neutral-700">
-          <input
-            type="checkbox"
-            checked={showAllSuppliers}
-            onChange={(e) => onShowAllSuppliersChange(e.target.checked)}
-            className="rounded border-neutral-300"
-          />
-          Show All Suppliers
-        </label>
-      ) : null}
+      {/* Showing Chip & Show All Suppliers override */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          {!showAllSuppliers && supplierTypeFilter !== "All" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-100/70 border border-primary-200 px-3 py-1 text-xs font-semibold text-primary-800">
+              Showing: {supplierTypeFilter} suppliers
+            </span>
+          ) : showAllSuppliers ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/80 border border-amber-300 px-3 py-1 text-xs font-semibold text-amber-900">
+              Showing: All suppliers (Bypass active)
+            </span>
+          ) : null}
+        </div>
+
+        {canShowAllSuppliers ? (
+          <label className="flex items-center gap-2 text-sm text-neutral-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showAllSuppliers}
+              onChange={(e) => onShowAllSuppliersChange(e.target.checked)}
+              className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+            />
+            Show All Suppliers
+          </label>
+        ) : null}
+      </div>
 
       {loadError ? (
         <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {loadError}
         </div>
       ) : null}
+
+      {/* Selected Suppliers Chip Bar */}
       {selectedSuppliers.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-2 rounded-lg bg-accent-50/60 p-3 ring-1 ring-inset ring-accent-200">
           <span className="self-center text-xs font-medium uppercase tracking-wide text-accent-700">
@@ -1880,12 +2069,12 @@ function Step3({
               key={s.name}
               className="inline-flex items-center gap-1 rounded-full bg-accent-500 px-2.5 py-1 text-xs font-medium text-white"
             >
-              {s.supplier_name}
+              {s.supplier_name || s.name}
               <button
                 type="button"
                 onClick={() => removeSelected(s.name)}
                 className="inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-white/20"
-                aria-label={`Remove ${s.supplier_name}`}
+                aria-label={`Remove ${s.supplier_name || s.name}`}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -1894,16 +2083,144 @@ function Step3({
         </div>
       )}
 
-      <div className="relative mb-4 max-w-md">
-        <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-neutral-400">
-          <Search className="h-3.5 w-3.5" />
-        </span>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search suppliers by name…"
-          className="w-full rounded-md border border-neutral-300 bg-white pl-8 pr-2 py-1.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
-        />
+      {/* Filter Bar */}
+      <div className="mb-5 rounded-xl border border-neutral-200 bg-neutral-50/80 p-3.5 space-y-3 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Name search */}
+          <div>
+            <label className="block text-xs font-medium text-neutral-600 mb-1">
+              Search Suppliers
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-neutral-400">
+                <Search className="h-3.5 w-3.5" />
+              </span>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search suppliers by name…"
+                className="w-full rounded-md border border-neutral-300 bg-white pl-8 pr-2.5 py-1.5 text-xs text-neutral-900 placeholder-neutral-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+            </div>
+          </div>
+
+          {/* Supplier Type */}
+          <div>
+            <label className="block text-xs font-medium text-neutral-600 mb-1">
+              Supplier Type
+            </label>
+            <select
+              value={supplierTypeFilter}
+              onChange={(e) =>
+                setSupplierTypeOverride(e.target.value as "All" | "Direct" | "Indirect")
+              }
+              className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            >
+              <option value="All">All types</option>
+              <option value="Direct">Direct</option>
+              <option value="Indirect">Indirect</option>
+            </select>
+          </div>
+
+          {/* Category */}
+          <div>
+            <label className="block text-xs font-medium text-neutral-600 mb-1">
+              Category
+            </label>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            >
+              <option value="All categories">All categories</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Location */}
+          <div>
+            <label className="block text-xs font-medium text-neutral-600 mb-1">
+              Location
+            </label>
+            <select
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            >
+              <option value="All locations">All locations</option>
+              {countries.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Sub-row: Plant toggle, Min Match slider, Sort by, Result Count, Clear */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-neutral-200 text-xs">
+          <div className="flex flex-wrap items-center gap-4">
+            {plantCountry && (
+              <label className="inline-flex items-center gap-1.5 cursor-pointer text-neutral-700 font-medium">
+                <input
+                  type="checkbox"
+                  checked={sameCountryOnly}
+                  onChange={(e) => setSameCountryOnly(e.target.checked)}
+                  className="rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                />
+                Same country as plant ({plantCountry})
+              </label>
+            )}
+
+            <div className="flex items-center gap-2">
+              <span className="text-neutral-600 font-medium">Min Match:</span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                value={minAiMatch}
+                onChange={(e) => setMinAiMatch(Number(e.target.value))}
+                className="w-24 accent-primary-600 h-1.5 bg-neutral-200 rounded-lg cursor-pointer"
+              />
+              <span className="font-semibold text-neutral-800 w-8">{minAiMatch}%</span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-neutral-600 font-medium">Sort by:</span>
+              <select
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as "ai_match" | "past_pos" | "rating")
+                }
+                className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-900 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              >
+                <option value="ai_match">AI Match</option>
+                <option value="past_pos">Past POs</option>
+                <option value="rating">Rating</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-neutral-600 font-medium">
+              Showing <span className="font-semibold text-neutral-900">{filteredSuppliers.length}</span> of{" "}
+              <span className="font-semibold text-neutral-900">{allSuppliers.length}</span> suppliers
+            </span>
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="text-primary-600 hover:text-primary-800 font-medium hover:underline text-xs"
+            >
+              Clear filters
+            </button>
+          </div>
+        </div>
       </div>
 
       {selectedSuppliers.length < 2 && (
@@ -1912,43 +2229,74 @@ function Step3({
         </p>
       )}
 
+      {/* Supplier Grid or Empty State */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {isLoading && visibleSuppliers.length === 0 ? (
-          <div className="col-span-full flex items-center justify-center py-8 text-sm text-neutral-500">
+        {isLoading && allSuppliers.length === 0 ? (
+          <div className="col-span-full flex items-center justify-center py-12 text-sm text-neutral-500">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Loading suppliers…
           </div>
-        ) : visibleSuppliers.length === 0 ? (
-          <div className="col-span-full flex flex-col items-center gap-1 py-8 text-center text-sm text-neutral-500">
-            <Users className="h-5 w-5 text-neutral-400" />
-            <span>No suppliers match your procurement filters.</span>
+        ) : filteredSuppliers.length === 0 ? (
+          <div className="col-span-full flex flex-col items-center justify-center gap-3 py-12 text-center rounded-xl border border-dashed border-neutral-300 bg-neutral-50/50">
+            <Users className="h-8 w-8 text-neutral-400" />
+            <p className="text-sm font-medium text-neutral-700">No suppliers match your filters</p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 shadow-sm transition-colors"
+              >
+                Clear filters
+              </button>
+              {canShowAllSuppliers && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onShowAllSuppliersChange(true);
+                    setSupplierTypeOverride("All");
+                  }}
+                  className="rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700 shadow-sm transition-colors"
+                >
+                  Show all suppliers
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>
-            {recommendedSuppliers.length > 0 ? (
+            {/* Recommended Top 3 */}
+            {recommended.length > 0 && (
               <div className="col-span-full">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary-700">
-                  Recommended
-                </p>
+                <div className="mb-2 flex items-center gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary-700">
+                    Recommended
+                  </p>
+                  <span className="rounded-full bg-primary-100 px-1.5 py-0.2 text-[10px] font-bold text-primary-800">
+                    Top {recommended.length}
+                  </span>
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {recommendedSuppliers.map((s) => (
+                  {recommended.map((s) => (
                     <SupplierPickCard
                       key={s.name}
                       supplier={s}
                       isSelected={selectedSuppliers.some((x) => x.name === s.name)}
                       onToggle={() => toggleSupplier(s)}
+                      isRecommended
                     />
                   ))}
                 </div>
               </div>
-            ) : null}
-            {otherMatchingSuppliers.length > 0 ? (
-              <div className="col-span-full mt-2">
+            )}
+
+            {/* Other Matching */}
+            {other_matching.length > 0 && (
+              <div className="col-span-full mt-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                  Other matching
+                  Other matching ({other_matching.length})
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {otherMatchingSuppliers.map((s) => (
+                  {other_matching.map((s) => (
                     <SupplierPickCard
                       key={s.name}
                       supplier={s}
@@ -1958,7 +2306,7 @@ function Step3({
                   ))}
                 </div>
               </div>
-            ) : null}
+            )}
           </>
         )}
       </div>
@@ -1970,51 +2318,78 @@ function SupplierPickCard({
   supplier,
   isSelected,
   onToggle,
+  isRecommended,
 }: {
   supplier: SupplierWithMeta;
   isSelected: boolean;
   onToggle: () => void;
+  isRecommended?: boolean;
 }) {
-  const matchPct = supplier.ai_match_pct ?? supplier.score ?? 0;
+  const matchPct = Math.round(supplier.ai_match_pct ?? supplier.score ?? 0);
+  const rating =
+    supplier.rating ??
+    Math.min(5, Math.max(3, Math.round(((matchPct || 70) / 20) * 10) / 10));
+
   return (
     <button
       type="button"
       onClick={onToggle}
-      className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition-colors ${
-        isSelected
-          ? "border-accent-500 bg-accent-50 ring-1 ring-accent-300"
-          : "border-neutral-200 bg-white hover:border-primary-300 hover:bg-neutral-50"
-      }`}
+      className={`group relative flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-all ${isSelected
+          ? "border-accent-500 bg-accent-50/80 ring-2 ring-accent-300"
+          : "border-neutral-200 bg-white hover:border-primary-300 hover:bg-neutral-50/80 hover:shadow-sm"
+        }`}
     >
       <div className="flex w-full items-start justify-between gap-2">
-        <span className="truncate text-sm font-semibold text-neutral-900">
-          {supplier.supplier_name}
-        </span>
-        {isSelected && (
+        <div className="flex flex-col min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="truncate text-sm font-semibold text-neutral-900">
+              {supplier.supplier_name || supplier.name}
+            </span>
+            {supplier.is_best_match && (
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 border border-emerald-300 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                ★ Best Match
+              </span>
+            )}
+          </div>
+          {supplier.procurement_type && (
+            <span className="text-[10px] text-neutral-500">
+              Type: {supplier.procurement_type}
+            </span>
+          )}
+        </div>
+        {isSelected ? (
           <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-accent-500 text-white">
             <Check className="h-3 w-3" />
           </span>
+        ) : (
+          <span className="h-5 w-5 rounded-full border border-neutral-300 group-hover:border-primary-400" />
         )}
       </div>
-      {matchPct > 0 ? (
-        <div className="text-xs font-medium text-primary-700">
-          <span className="text-amber-500">{aiMatchStars(matchPct)}</span>
-          <span className="ml-2">AI Match {matchPct}%</span>
-        </div>
-      ) : null}
-      <div className="text-xs text-neutral-500">
-        {supplier.supplier_group ?? "—"}
+
+      <div className="flex items-center gap-2 text-xs font-medium">
+        <span className="text-amber-500 tracking-tighter">{aiMatchStars(matchPct)}</span>
+        <span className="text-neutral-600 font-normal">({rating.toFixed(1)})</span>
+        {matchPct > 0 && (
+          <span className="text-primary-700 font-semibold ml-1">AI Match {matchPct}%</span>
+        )}
+      </div>
+
+      <div className="text-xs text-neutral-600">
+        <span className="font-medium text-neutral-700">
+          {supplier.supplier_group || "General"}
+        </span>
         {supplier.country && <> &middot; {supplier.country}</>}
       </div>
-      <div className="flex items-center gap-2 text-xs">
+
+      <div className="flex items-center gap-2 text-xs mt-0.5">
         <span className="text-neutral-500">
           Past POs:{" "}
-          <span className="font-medium text-neutral-700">
+          <span className="font-semibold text-neutral-800">
             {supplier.po_count ?? 0}
           </span>
         </span>
         {supplier.preferred ? (
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
             Preferred
           </span>
         ) : null}
@@ -2022,6 +2397,12 @@ function SupplierPickCard({
           <StatusBadge status="Disabled" tone="danger" />
         )}
       </div>
+
+      {isRecommended && supplier.recommendation_reason && (
+        <div className="mt-1 w-full rounded bg-primary-50/70 border border-primary-100 px-2 py-1 text-[11px] text-primary-900 font-medium line-clamp-1">
+          {supplier.recommendation_reason}
+        </div>
+      )}
     </button>
   );
 }
@@ -2149,9 +2530,9 @@ function Step4({
                   <td className="px-3 py-2 text-right tabular-nums text-neutral-700">
                     {row.target_price != null && Number.isFinite(row.target_price)
                       ? row.target_price.toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })
                       : "—"}
                   </td>
                   <td className="px-3 py-2 text-center text-neutral-700">
@@ -2255,19 +2636,19 @@ function RfqProcurementTypePicker({
     Icon: typeof Factory;
     active: string;
   }> = [
-    {
-      key: "Direct",
-      label: "Direct",
-      Icon: Factory,
-      active: "border-blue-500 bg-blue-50 text-blue-700",
-    },
-    {
-      key: "Indirect",
-      label: "Indirect",
-      Icon: Briefcase,
-      active: "border-orange-500 bg-orange-50 text-orange-700",
-    },
-  ];
+      {
+        key: "Direct",
+        label: "Direct",
+        Icon: Factory,
+        active: "border-blue-500 bg-blue-50 text-blue-700",
+      },
+      {
+        key: "Indirect",
+        label: "Indirect",
+        Icon: Briefcase,
+        active: "border-orange-500 bg-orange-50 text-orange-700",
+      },
+    ];
   return (
     <div className="grid grid-cols-2 gap-2">
       {options.map((opt) => {
@@ -2279,11 +2660,10 @@ function RfqProcurementTypePicker({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.key)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
-              active
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${active
                 ? opt.active
                 : "border-neutral-200 bg-white text-neutral-500 hover:border-neutral-300"
-            }`}
+              }`}
           >
             <Icon className="h-3.5 w-3.5" />
             {opt.label}
@@ -2306,17 +2686,17 @@ function RfqRequestModePicker({
     label: string;
     active: string;
   }> = [
-    {
-      key: "Existing",
-      label: "Existing",
-      active: "border-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    {
-      key: "New",
-      label: "New",
-      active: "border-amber-500 bg-amber-50 text-amber-700",
-    },
-  ];
+      {
+        key: "Existing",
+        label: "Existing",
+        active: "border-emerald-500 bg-emerald-50 text-emerald-700",
+      },
+      {
+        key: "New",
+        label: "New",
+        active: "border-amber-500 bg-amber-50 text-amber-700",
+      },
+    ];
   return (
     <div className="grid grid-cols-2 gap-2">
       {options.map((opt) => {
@@ -2327,11 +2707,10 @@ function RfqRequestModePicker({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.key)}
-            className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
-              active
+            className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${active
                 ? opt.active
                 : "border-neutral-200 bg-white text-neutral-500 hover:border-neutral-300"
-            }`}
+              }`}
           >
             {opt.label}
           </button>

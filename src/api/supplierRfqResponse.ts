@@ -37,9 +37,11 @@ export interface SupplierRfqResponse {
   rfq_supplier_row?: string;
   response_status: "No Quote";
   decline_reason: DeclineReason | string;
+  reason?: string;
   reason_details?: string;
   comment?: string;
   response_date?: string;
+  creation?: string;
   responded_by?: string;
 }
 

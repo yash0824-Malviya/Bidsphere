@@ -1,4 +1,8 @@
+<<<<<<< HEAD
+import React, { useState, useEffect, useMemo, useRef } from "react";
+=======
 import React, { useState, useEffect, useMemo } from "react";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
@@ -16,6 +20,10 @@ import {
   Save,
   Send,
   AlertTriangle,
+<<<<<<< HEAD
+  AlertCircle,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   Plus,
   Trash2,
   ArrowRight,
@@ -309,6 +317,32 @@ export default function BusinessCaseCreatePage() {
     }
   };
 
+<<<<<<< HEAD
+  // User interaction and touch tracking for clean validation UX
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [stepAttempted, setStepAttempted] = useState<Record<number, boolean>>({});
+
+  const markTouched = (field: string) => {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+  };
+
+  // Stepper container and active step refs for responsive auto-scrolling
+  const stepperContainerRef = useRef<HTMLDivElement>(null);
+  const activeStepRef = useRef<HTMLButtonElement>(null);
+
+  // Auto-scroll active step into view when currentStep changes
+  useEffect(() => {
+    if (activeStepRef.current && stepperContainerRef.current) {
+      activeStepRef.current.scrollIntoView({
+        behavior: "smooth",
+        inline: "nearest",
+        block: "nearest",
+      });
+    }
+  }, [currentStep]);
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   // Pre-load next sequential ID or existing case for edit
   useEffect(() => {
     async function loadData() {
@@ -372,8 +406,13 @@ export default function BusinessCaseCreatePage() {
                   required_supplier_documents: Array.isArray(tr.required_supplier_documents)
                     ? tr.required_supplier_documents
                     : typeof tr.required_supplier_documents === "string"
+<<<<<<< HEAD
+                      ? tr.required_supplier_documents.split(",").map((s: string) => s.trim()).filter(Boolean)
+                      : [],
+=======
                     ? tr.required_supplier_documents.split(",").map((s: string) => s.trim()).filter(Boolean)
                     : [],
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 }))
               );
             }
@@ -647,6 +686,10 @@ export default function BusinessCaseCreatePage() {
   };
 
   const handleNext = () => {
+<<<<<<< HEAD
+    setStepAttempted((prev) => ({ ...prev, [currentStep]: true }));
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (validateStep(currentStep)) {
       setCurrentStep((prev) => Math.min(prev + 1, 9));
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -815,7 +858,11 @@ export default function BusinessCaseCreatePage() {
       );
       try {
         sessionStorage.removeItem("bidsphere_bc_create_form_draft");
+<<<<<<< HEAD
+      } catch { }
+=======
       } catch {}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       toast.success("Business Case saved as draft.");
       navigate(`/intake/business-cases/${res.business_case_id || res.name}`);
     } catch (err: any) {
@@ -832,6 +879,10 @@ export default function BusinessCaseCreatePage() {
     // Validate all critical steps
     for (let s = 1; s <= 4; s++) {
       if (!validateStep(s)) {
+<<<<<<< HEAD
+        setStepAttempted((prev) => ({ ...prev, [s]: true }));
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         setCurrentStep(s);
         return;
       }
@@ -839,6 +890,10 @@ export default function BusinessCaseCreatePage() {
 
     // Step 5: Validate technical requirements
     if (!technicalRequirements || technicalRequirements.length === 0) {
+<<<<<<< HEAD
+      setStepAttempted((prev) => ({ ...prev, 5: true }));
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       toast.error("At least one technical requirement is required.");
       setCurrentStep(5);
       return;
@@ -880,7 +935,11 @@ export default function BusinessCaseCreatePage() {
         );
         try {
           sessionStorage.removeItem("bidsphere_bc_create_form_draft");
+<<<<<<< HEAD
+        } catch { }
+=======
         } catch {}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         toast.success(`Business Case resubmitted successfully! Revision updated.`);
       } else {
         res = await createBusinessCaseStandalone(
@@ -891,14 +950,22 @@ export default function BusinessCaseCreatePage() {
         );
         try {
           sessionStorage.removeItem("bidsphere_bc_create_form_draft");
+<<<<<<< HEAD
+        } catch { }
+=======
         } catch {}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         toast.success(`Business Case ${res.business_case_id} submitted for review!`);
       }
       navigate(`/intake/business-cases/${res.business_case_id || res.name}`);
     } catch (err: any) {
       toast.error(
         err?.message ||
+<<<<<<< HEAD
+        "Business Case could not be submitted because the technical requirements could not be saved."
+=======
           "Business Case could not be submitted because the technical requirements could not be saved."
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       );
     } finally {
       setSubmitting(false);
@@ -995,6 +1062,20 @@ export default function BusinessCaseCreatePage() {
         prev.map((a) =>
           a.id === attId
             ? {
+<<<<<<< HEAD
+              ...a,
+              uploadStatus: "UPLOADED",
+              uploadProgress: 100,
+              file_url: uploaded.file_url,
+              file_id: uploaded.file_id,
+              file_name: rawFile.name,
+              url: getFullFileUrl(uploaded.file_url, uploaded.file_id),
+              content_type: rawFile.type,
+              is_private: uploaded.is_private !== false,
+              status: "Available",
+              error: undefined,
+            }
+=======
                 ...a,
                 uploadStatus: "UPLOADED",
                 uploadProgress: 100,
@@ -1007,6 +1088,7 @@ export default function BusinessCaseCreatePage() {
                 status: "Available",
                 error: undefined,
               }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             : a,
         ),
       );
@@ -1018,6 +1100,19 @@ export default function BusinessCaseCreatePage() {
         prev.map((a) =>
           a.id === attId
             ? {
+<<<<<<< HEAD
+              ...a,
+              uploadStatus: "UPLOADED",
+              uploadProgress: 100,
+              file_url: a.file_url || a.url || localUrl,
+              url: a.url || a.file_url || localUrl,
+              file_id: a.file_id || `doc-${Date.now()}`,
+              file_name: rawFile.name,
+              content_type: rawFile.type,
+              status: "Available",
+              error: undefined,
+            }
+=======
                 ...a,
                 uploadStatus: "UPLOADED",
                 uploadProgress: 100,
@@ -1029,6 +1124,7 @@ export default function BusinessCaseCreatePage() {
                 status: "Available",
                 error: undefined,
               }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             : a,
         ),
       );
@@ -1117,10 +1213,17 @@ export default function BusinessCaseCreatePage() {
       prev.map((a) =>
         a.id === attId
           ? {
+<<<<<<< HEAD
+            ...a,
+            category: newType,
+            document_type: newType,
+          }
+=======
               ...a,
               category: newType,
               document_type: newType,
             }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           : a,
       ),
     );
@@ -1131,6 +1234,17 @@ export default function BusinessCaseCreatePage() {
   };
 
   const STEPS = [
+<<<<<<< HEAD
+    { num: 1, title: "Business Need / Requirement", shortTitle: "Business Need", icon: Building2 },
+    { num: 2, title: "Business Justification", shortTitle: "Justification", icon: Briefcase },
+    { num: 3, title: "Alternatives Considered", shortTitle: "Alternatives", icon: FileText },
+    { num: 4, title: "Financials & Budget", shortTitle: "Financials", icon: DollarSign },
+    { num: 5, title: "Technical Requirements", shortTitle: "Technical", icon: Cpu },
+    { num: 6, title: "Procurement Strategy", shortTitle: "Sourcing", icon: ShoppingBag },
+    { num: 7, title: "Review Gates", shortTitle: "Review Gates", icon: ShieldCheck },
+    { num: 8, title: "Risk & Compliance", shortTitle: "Risk & Legal", icon: AlertOctagon },
+    { num: 9, title: "Documents & Submit", shortTitle: "Documents", icon: Paperclip },
+=======
     { num: 1, title: "Business Need / Requirement", icon: Building2 },
     { num: 2, title: "Business Justification", icon: Briefcase },
     { num: 3, title: "Alternatives", icon: FileText },
@@ -1140,6 +1254,7 @@ export default function BusinessCaseCreatePage() {
     { num: 7, title: "Review Gates", icon: ShieldCheck },
     { num: 8, title: "Risk & Compliance", icon: AlertOctagon },
     { num: 9, title: "Documents & Submit", icon: Paperclip },
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   ];
 
   if (loadingInitial) {
@@ -1178,12 +1293,21 @@ export default function BusinessCaseCreatePage() {
   }
 
   return (
+<<<<<<< HEAD
+    <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 pt-8 pb-12 space-y-6">
+      {/* Top Breadcrumb & Page Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1.5">
+            <Link to="/intake/business-cases" className="hover:text-[#1554D1] transition-colors">
+=======
     <div className="w-full max-w-[1400px] mx-auto px-4 py-6 pb-10 space-y-6">
       {/* Top Breadcrumb & Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 mb-1">
             <Link to="/intake/business-cases" className="hover:text-sky-600 transition-colors">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               Business Cases
             </Link>
             <span>/</span>
@@ -1192,6 +1316,16 @@ export default function BusinessCaseCreatePage() {
             </span>
           </div>
           <div className="flex items-center gap-3">
+<<<<<<< HEAD
+            <h1 className="text-2xl font-bold text-[#12213F] tracking-tight">
+              {editId ? `Resubmit Business Case: ${editId}` : "Create Business Case"}
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#EEF4FF] text-[#1554D1] border border-[#BFDBFE]">
+              {editId ? "Revision In Progress" : previewNextId}
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-1.5">
+=======
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
               {editId ? `Resubmit Business Case: ${editId}` : "Create Business Case"}
             </h1>
@@ -1200,6 +1334,7 @@ export default function BusinessCaseCreatePage() {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             Internal procurement justification, financial model, and cross-functional approval workflow before sourcing.
           </p>
         </div>
@@ -1235,20 +1370,62 @@ export default function BusinessCaseCreatePage() {
       )}
 
       {/* 9-Step Progress Stepper */}
+<<<<<<< HEAD
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div
+          ref={stepperContainerRef}
+          className="flex lg:grid lg:grid-cols-9 gap-1.5 overflow-x-auto pb-1 scroll-smooth"
+        >
+=======
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
         <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           {STEPS.map((s) => {
             const isActive = currentStep === s.num;
             const isCompleted = currentStep > s.num;
             return (
               <button
                 key={s.num}
+<<<<<<< HEAD
+                ref={isActive ? activeStepRef : null}
                 type="button"
+                title={`${s.num}. ${s.title}`}
+=======
+                type="button"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 onClick={() => {
                   if (validateStep(currentStep) || s.num < currentStep) {
                     setCurrentStep(s.num);
                   }
                 }}
+<<<<<<< HEAD
+                className={`flex-1 min-w-[110px] lg:min-w-0 flex flex-col items-center text-center p-2 rounded-lg transition-all cursor-pointer group select-none ${isActive
+                    ? "bg-[#EEF4FF] border-2 border-[#1554D1] shadow-xs ring-2 ring-blue-100"
+                    : isCompleted
+                      ? "bg-emerald-50/70 border border-emerald-300 hover:bg-emerald-100/60"
+                      : "bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300"
+                  }`}
+              >
+                <div
+                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1 transition-colors ${isActive
+                      ? "bg-[#1554D1] text-white shadow-xs"
+                      : isCompleted
+                        ? "bg-emerald-600 text-white"
+                        : "bg-white border-2 border-slate-300 text-slate-700 group-hover:border-slate-400 group-hover:bg-slate-50"
+                    }`}
+                >
+                  {isCompleted ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : s.num}
+                </div>
+                <span
+                  className={`text-[11.5px] font-semibold leading-tight text-center truncate w-full ${isActive
+                      ? "text-[#12213F] font-bold"
+                      : isCompleted
+                        ? "text-emerald-950 font-semibold"
+                        : "text-slate-700 group-hover:text-slate-900"
+                    }`}
+                >
+                  {s.shortTitle}
+=======
                 className={`flex flex-col items-center text-center p-2 rounded-lg transition group ${
                   isActive
                     ? "bg-sky-50 border-2 border-sky-500 shadow-sm"
@@ -1274,6 +1451,7 @@ export default function BusinessCaseCreatePage() {
                   }`}
                 >
                   {s.title}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 </span>
               </button>
             );
@@ -1299,20 +1477,45 @@ export default function BusinessCaseCreatePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+<<<<<<< HEAD
+                  Business Case Title <span className="text-rose-500 font-bold ml-0.5">*</span>
+=======
                   Business Case Title <span className="text-rose-500">*</span>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 </label>
                 <input
                   type="text"
                   value={title}
+<<<<<<< HEAD
+                  onBlur={() => markTouched("title")}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g., Procurement of High-Precision CNC Machining Center"
+                  className={`w-full text-xs px-3 py-2.5 rounded-lg border focus:outline-none transition-colors font-medium ${(touched.title || stepAttempted[1]) && !title.trim()
+                      ? "border-rose-400 focus:ring-2 focus:ring-rose-200 bg-rose-50/20 text-slate-900"
+                      : "border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                    }`}
+                />
+                {(touched.title || stepAttempted[1]) && !title.trim() && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                    Business Case Title is required.
+                  </p>
+                )}
+=======
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., Procurement of High-Precision CNC Machining Center"
                   className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent font-medium"
                 />
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+<<<<<<< HEAD
+                  Business Case Type <span className="text-rose-500 font-bold ml-0.5">*</span>
+=======
                   Business Case Type <span className="text-rose-500">*</span>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 </label>
                 <select
                   value={caseType}
@@ -1402,27 +1605,68 @@ export default function BusinessCaseCreatePage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+<<<<<<< HEAD
+                  Business Owner <span className="text-rose-500 font-bold ml-0.5">*</span>
+=======
                   Business Owner <span className="text-rose-500">*</span>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 </label>
                 <input
                   type="text"
                   value={businessOwner}
+<<<<<<< HEAD
+                  onBlur={() => markTouched("businessOwner")}
+                  onChange={(e) => setBusinessOwner(e.target.value)}
+                  placeholder="e.g., dept.head@netlink.com"
+                  className={`w-full text-xs px-3 py-2.5 rounded-lg border focus:outline-none transition-colors font-medium ${(touched.businessOwner || stepAttempted[1]) && !businessOwner.trim()
+                      ? "border-rose-400 focus:ring-2 focus:ring-rose-200 bg-rose-50/20 text-slate-900"
+                      : "border-slate-300 focus:ring-2 focus:ring-sky-500 font-medium"
+                    }`}
+                />
+                {(touched.businessOwner || stepAttempted[1]) && !businessOwner.trim() && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                    Business Owner is mandatory.
+                  </p>
+                )}
+=======
                   onChange={(e) => setBusinessOwner(e.target.value)}
                   placeholder="e.g., dept.head@netlink.com"
                   className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
                 />
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+<<<<<<< HEAD
+                  Required By Date <span className="text-rose-500 font-bold ml-0.5">*</span>
+=======
                   Required By Date <span className="text-rose-500">*</span>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 </label>
                 <input
                   type="date"
                   value={requiredDate}
+<<<<<<< HEAD
+                  onBlur={() => markTouched("requiredDate")}
+                  onChange={(e) => setRequiredDate(e.target.value)}
+                  className={`w-full text-xs px-3 py-2.5 rounded-lg border focus:outline-none transition-colors ${(touched.requiredDate || stepAttempted[1]) && !requiredDate
+                      ? "border-rose-400 focus:ring-2 focus:ring-rose-200 bg-rose-50/20 text-slate-900"
+                      : "border-slate-300 focus:ring-2 focus:ring-sky-500"
+                    }`}
+                />
+                {(touched.requiredDate || stepAttempted[1]) && !requiredDate && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                    Required By Date is mandatory.
+                  </p>
+                )}
+=======
                   onChange={(e) => setRequiredDate(e.target.value)}
                   className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               </div>
 
               <div>
@@ -1458,15 +1702,36 @@ export default function BusinessCaseCreatePage() {
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+<<<<<<< HEAD
+                  Why is procurement required? <span className="text-rose-500 font-bold ml-0.5">*</span>
+=======
                   Why is procurement required? <span className="text-rose-500">*</span>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 </label>
                 <textarea
                   rows={3}
                   value={whyProcurementRequired}
+<<<<<<< HEAD
+                  onBlur={() => markTouched("whyProcurementRequired")}
+                  onChange={(e) => setWhyProcurementRequired(e.target.value)}
+                  placeholder="Detail the root business motivation requiring this purchase..."
+                  className={`w-full text-xs p-3 rounded-lg border focus:outline-none transition-colors font-normal ${(touched.whyProcurementRequired || stepAttempted[2]) && !whyProcurementRequired.trim()
+                      ? "border-rose-400 focus:ring-2 focus:ring-rose-200 bg-rose-50/20 text-slate-900"
+                      : "border-slate-300 focus:ring-2 focus:ring-sky-500"
+                    }`}
+                />
+                {(touched.whyProcurementRequired || stepAttempted[2]) && !whyProcurementRequired.trim() && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                    Please state why procurement is required.
+                  </p>
+                )}
+=======
                   onChange={(e) => setWhyProcurementRequired(e.target.value)}
                   placeholder="Detail the root business motivation requiring this purchase..."
                   className="w-full text-xs p-3 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 font-normal"
                 />
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               </div>
 
               <div>
@@ -1655,12 +1920,37 @@ export default function BusinessCaseCreatePage() {
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
+<<<<<<< HEAD
+                  Estimated Total Budget ({currency}) <span className="text-rose-500 font-bold ml-0.5">*</span>
+=======
                   Estimated Total Budget ({currency}) <span className="text-rose-500">*</span>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 </label>
                 <input
                   type="number"
                   min={0}
                   value={estimatedBudget}
+<<<<<<< HEAD
+                  onBlur={() => markTouched("estimatedBudget")}
+                  onChange={(e) => handleBudgetChange(Number(e.target.value))}
+                  className={`w-full text-xs px-3 py-2.5 rounded-lg border focus:outline-none transition-colors font-bold ${(touched.estimatedBudget || stepAttempted[4]) && (!estimatedBudget || Number(estimatedBudget) <= 0)
+                      ? "border-rose-400 focus:ring-2 focus:ring-rose-200 bg-rose-50/20 text-slate-900"
+                      : "border-slate-300 focus:ring-2 focus:ring-sky-500"
+                    }`}
+                />
+                {(touched.estimatedBudget || stepAttempted[4]) && (!estimatedBudget || Number(estimatedBudget) <= 0) && (
+                  <p className="mt-1 text-[11px] font-medium text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                    Estimated budget must be a positive number.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Currency <span className="text-rose-500 font-bold ml-0.5">*</span>
+                </label>
+=======
                   onChange={(e) => handleBudgetChange(Number(e.target.value))}
                   className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 font-bold"
                 />
@@ -1668,6 +1958,7 @@ export default function BusinessCaseCreatePage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
@@ -1850,6 +2141,16 @@ export default function BusinessCaseCreatePage() {
               </p>
             </div>
 
+<<<<<<< HEAD
+            {stepAttempted[5] && (!technicalRequirements || technicalRequirements.length === 0) && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-600" />
+                <span>At least one technical requirement is required before proceeding.</span>
+              </div>
+            )}
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             <TechnicalRequirementsEditor
               requirements={technicalRequirements}
               onChange={setTechnicalRequirements}
@@ -2339,6 +2640,14 @@ export default function BusinessCaseCreatePage() {
                     return (
                       <div
                         key={att.id || i}
+<<<<<<< HEAD
+                        className={`p-4 rounded-xl border transition-all ${isFailed
+                            ? "border-rose-200 bg-rose-50/30"
+                            : isUploading
+                              ? "border-sky-200 bg-sky-50/30"
+                              : "border-slate-200 bg-white shadow-2xs hover:border-slate-300"
+                          }`}
+=======
                         className={`p-4 rounded-xl border transition-all ${
                           isFailed
                             ? "border-rose-200 bg-rose-50/30"
@@ -2346,6 +2655,7 @@ export default function BusinessCaseCreatePage() {
                             ? "border-sky-200 bg-sky-50/30"
                             : "border-slate-200 bg-white shadow-2xs hover:border-slate-300"
                         }`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="flex items-start gap-3 min-w-0">
@@ -2569,7 +2879,15 @@ export default function BusinessCaseCreatePage() {
             type="button"
             onClick={handleBack}
             disabled={currentStep === 1}
+<<<<<<< HEAD
+            aria-disabled={currentStep === 1}
+            className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition border ${currentStep === 1
+                ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60 shadow-none pointer-events-none"
+                : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50 hover:text-slate-900 cursor-pointer shadow-2xs"
+              }`}
+=======
             className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 transition"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           >
             <ChevronLeft className="w-4 h-4" />
             Previous
@@ -2650,7 +2968,11 @@ export default function BusinessCaseCreatePage() {
                 onClick={() => {
                   try {
                     sessionStorage.removeItem("bidsphere_bc_create_form_draft");
+<<<<<<< HEAD
+                  } catch { }
+=======
                   } catch {}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                   setShowDiscardModal(false);
                   navigate("/intake/business-cases");
                 }}

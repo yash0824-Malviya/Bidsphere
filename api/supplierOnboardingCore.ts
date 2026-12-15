@@ -12,6 +12,18 @@ import {
   type OnboardingStepDef,
 } from "../src/config/supplierOnboardingForm.js";
 import {
+  ONBOARDING_STAGE_DEFINITIONS,
+  STAGE_ORDER,
+  STAGE_OWNER_ROLE,
+  canRoleActOnStage,
+  getCurrentStage,
+  getStageLabel,
+  isModuleUnlocked,
+  isValidOnboardingStageKey,
+  resolveCurrentInProgressStage,
+  type OnboardingStageKey,
+} from "../src/config/supplierOnboardingStages.js";
+import {
   PORTAL_PASSWORD_MAX_LEN,
   PORTAL_PASSWORD_MIN_LEN,
   PORTAL_PASSWORD_POLICY_MESSAGE,
@@ -23,9 +35,19 @@ import { sanitizeErpPayloadDates } from "./erpDateSanitize.js";
 export const DOCTYPE = "Supplier Onboarding";
 export const CATEGORY_DOCTYPE = "Supplier Category";
 
-export const ONBOARDING_APPROVAL_STAGES = [
-  { id: "procurement", label: "Procurement", order: 1 },
-] as const;
+export const ONBOARDING_APPROVAL_STAGES = ONBOARDING_STAGE_DEFINITIONS.map((s) => ({
+  id: s.id,
+  label: s.label,
+  order: s.order,
+  role: s.ownerRole,
+}));
+
+export {
+  STAGE_ORDER,
+  STAGE_OWNER_ROLE,
+  canRoleActOnStage,
+  resolveCurrentInProgressStage,
+};
 
 export class OnboardingError extends Error {
   status: number;
@@ -732,11 +754,11 @@ async function findByToken(cfg: ErpAdminConfig, token: string): Promise<Onboardi
   const list = await erpFetch(
     cfg,
     `resource/${encodeURIComponent(DOCTYPE)}?` +
-      new URLSearchParams({
-        filters: JSON.stringify([["secure_token", "=", token]]),
-        fields: JSON.stringify(["name"]),
-        limit_page_length: "1",
-      }).toString(),
+    new URLSearchParams({
+      filters: JSON.stringify([["secure_token", "=", token]]),
+      fields: JSON.stringify(["name"]),
+      limit_page_length: "1",
+    }).toString(),
   );
   const rows = asArray<{ name: string }>(list);
   if (!rows[0]?.name) return null;
@@ -882,11 +904,11 @@ async function resolveSupplierGroup(
     const raw = await erpFetch(
       cfg,
       `resource/Supplier%20Group?` +
-        new URLSearchParams({
-          fields: JSON.stringify(["name", "is_group"]),
-          limit_page_length: "200",
-          order_by: "name asc",
-        }).toString(),
+      new URLSearchParams({
+        fields: JSON.stringify(["name", "is_group"]),
+        limit_page_length: "200",
+        order_by: "name asc",
+      }).toString(),
     );
     groups = asArray<{ name: string; is_group?: number }>(raw);
   } catch {
@@ -919,6 +941,23 @@ async function resolveSupplierGroup(
   return pool[0].name;
 }
 
+export async function listSupplierGroups(): Promise<string[]> {
+  const cfg = readErpAdminConfig();
+  const raw = await erpFetch(
+    cfg,
+    `resource/Supplier%20Group?` +
+      new URLSearchParams({
+        fields: JSON.stringify(["name", "is_group"]),
+        limit_page_length: "200",
+        order_by: "name asc",
+      }).toString(),
+  );
+  const groups = asArray<{ name?: string; is_group?: number }>(raw);
+  const leaves = groups.filter((g) => g.name && g.is_group !== 1).map((g) => String(g.name));
+  if (leaves.length > 0) return leaves;
+  return groups.map((g) => String(g.name ?? "")).filter(Boolean);
+}
+
 /* ── Categories ─────────────────────────────────────────────────────────── */
 
 export async function listCategories(supplierType?: string) {
@@ -927,18 +966,18 @@ export async function listCategories(supplierType?: string) {
   const list = await erpFetch(
     cfg,
     `resource/${encodeURIComponent(CATEGORY_DOCTYPE)}?` +
-      new URLSearchParams({
-        filters: JSON.stringify(filters),
-        fields: JSON.stringify([
-          "name",
-          "category_name",
-          "supplier_type_scope",
-          "is_active",
-          "sort_order",
-        ]),
-        limit_page_length: "200",
-        order_by: "sort_order asc",
-      }).toString(),
+    new URLSearchParams({
+      filters: JSON.stringify(filters),
+      fields: JSON.stringify([
+        "name",
+        "category_name",
+        "supplier_type_scope",
+        "is_active",
+        "sort_order",
+      ]),
+      limit_page_length: "200",
+      order_by: "sort_order asc",
+    }).toString(),
   );
   let rows = asArray<{
     name: string;
@@ -1453,6 +1492,8 @@ const LIST_CORE_FIELDS = [
   "supplier_type",
   "supplier_category",
   "status",
+  "approval_stage",
+  "approval_status",
   "created_by_user",
   "creation",
   "modified",
@@ -1465,8 +1506,14 @@ const LIST_OPTIONAL_UNREAD_FIELDS = [
 ] as const;
 
 function normalizeListRow(row: Record<string, unknown>): Record<string, unknown> {
+  const currentStage = getCurrentStage({
+    status: String(row.status ?? ""),
+    approval_stage: String(row.approval_stage ?? ""),
+  });
   return {
     ...row,
+    currentStage,
+    approval_stage: currentStage ?? row.approval_stage,
     unread_for_procurement: Number(row.unread_for_procurement || 0) || 0,
     unread_for_supplier: Number(row.unread_for_supplier || 0) || 0,
   };
@@ -1478,6 +1525,8 @@ export async function listOnboardings(opts?: {
   supplier_category?: string;
   search?: string;
   limit?: number;
+  awaitingMe?: boolean;
+  actorRole?: string;
 }) {
   const cfg = readErpAdminConfig();
   const filters: Array<[string, string, string | number]> = [];
@@ -1491,12 +1540,12 @@ export async function listOnboardings(opts?: {
     erpFetch(
       cfg,
       `resource/${encodeURIComponent(DOCTYPE)}?` +
-        new URLSearchParams({
-          filters: JSON.stringify(filters),
-          fields: JSON.stringify([...fields]),
-          limit_page_length: String(opts?.limit ?? 100),
-          order_by: "modified desc",
-        }).toString(),
+      new URLSearchParams({
+        filters: JSON.stringify(filters),
+        fields: JSON.stringify([...fields]),
+        limit_page_length: String(opts?.limit ?? 100),
+        order_by: "modified desc",
+      }).toString(),
     );
 
   let list: unknown;
@@ -1526,6 +1575,19 @@ export async function listOnboardings(opts?: {
   }
 
   let rows = asArray<Record<string, unknown>>(list).map(normalizeListRow);
+
+  if (opts?.awaitingMe) {
+    const role = String(opts.actorRole ?? "").trim().toLowerCase();
+    rows = rows.filter((r) => {
+      const st = String(r.status ?? "");
+      if (!["Submitted", "Under Review"].includes(st)) return false;
+      if (role === "admin") return true;
+      const stageRaw = String(r.approval_stage || "procurement").trim();
+      if (!isValidOnboardingStageKey(stageRaw)) return false;
+      return canRoleActOnStage(role, stageRaw);
+    });
+  }
+
   const q = (opts?.search || "").trim().toLowerCase();
   if (q) {
     rows = rows.filter((r) => {
@@ -1566,14 +1628,50 @@ export async function getOnboarding(name: string) {
       section_tags: [...DISCUSSION_SECTION_TAGS],
     };
   }
+  const currentStage = getCurrentStage(doc);
   return {
     success: true as const,
-    record: doc,
+    currentStage,
+    record: { ...doc, currentStage },
     steps,
     form_data_fields: parseFormData(doc.form_data).fields,
     approval_stages: ONBOARDING_APPROVAL_STAGES,
     discussion,
   };
+}
+
+/**
+ * Sync top-level `approval_stage` with `approvals[]` for existing records
+ * (e.g. SOB-2026-00181) where approvals[] advanced but approval_stage lagged.
+ */
+export async function syncOnboardingCurrentStages(): Promise<{
+  checked: number;
+  updated: string[];
+}> {
+  const cfg = readErpAdminConfig();
+  const rows = await listOnboardings({ limit: 500 });
+  const updated: string[] = [];
+
+  for (const r of rows) {
+    const name = String(r.name ?? "").trim();
+    if (!name) continue;
+    const st = String(r.status ?? "");
+    if (!["Submitted", "Under Review"].includes(st)) continue;
+
+    let changed = false;
+    await saveDocWithRetry(cfg, name, (doc) => {
+      const derived = getCurrentStage(doc);
+      if (derived && doc.approval_stage !== derived) {
+        doc.approval_stage = derived;
+        changed = true;
+        return;
+      }
+      return false;
+    }).catch(() => undefined);
+
+    if (changed) updated.push(name);
+  }
+  return { checked: rows.length, updated };
 }
 
 export async function getStats() {
@@ -1610,15 +1708,24 @@ export async function getStats() {
 
 export async function requestChanges(input: {
   name: string;
+  stage?: string;
   sections: string[];
   comments?: string;
   actor?: string;
+  actorRole?: string;
 }) {
+  if (!String(input.comments ?? "").trim()) {
+    throw new OnboardingError("Comments are required when requesting changes.", 400);
+  }
   const cfg = readErpAdminConfig();
   const saved = await saveDocWithRetry(cfg, input.name, (doc) => {
-    if (!["Under Review", "Submitted"].includes(String(doc.status))) {
-      throw new OnboardingError("Request Changes is only allowed while under review.");
-    }
+    validateStageAction({
+      doc,
+      stageKey: input.stage,
+      actorRole: input.actorRole,
+      requireRemarks: true,
+      remarks: input.comments,
+    });
     doc.status = "Changes Requested";
     doc.requested_change_sections = JSON.stringify(input.sections || []);
     pushTimeline(
@@ -1664,32 +1771,216 @@ export async function requestChanges(input: {
   return { success: true as const, record: saved };
 }
 
+export function validateStageAction(input: {
+  doc: OnboardingDoc | null | undefined;
+  stageKey?: string;
+  actorRole?: string;
+  requireRemarks?: boolean;
+  remarks?: string;
+}): OnboardingStageKey {
+  if (!input.doc?.name) {
+    throw new OnboardingError("Supplier Onboarding record not found.", 404);
+  }
+  const currentStage = resolveCurrentInProgressStage(
+    input.doc.approvals,
+    input.doc.approval_stage,
+    input.doc.status,
+  );
+  if (!currentStage) {
+    throw new OnboardingError(
+      "No stage is currently IN_PROGRESS for this onboarding.",
+      409,
+    );
+  }
+  const requestedStage = String(input.stageKey ?? "").trim();
+  if (requestedStage && requestedStage !== currentStage) {
+    throw new OnboardingError(
+      `Stage "${requestedStage}" does not match current IN_PROGRESS stage "${currentStage}".`,
+      409,
+    );
+  }
+  if (input.actorRole && !canRoleActOnStage(input.actorRole, currentStage)) {
+    throw new OnboardingError(
+      `Role "${input.actorRole}" is not authorized to act on "${currentStage}" (owner: ${STAGE_OWNER_ROLE[currentStage]}).`,
+      403,
+    );
+  }
+  if (input.requireRemarks && !String(input.remarks ?? "").trim()) {
+    throw new OnboardingError("Rejection remarks are required.", 400);
+  }
+  return currentStage;
+}
+
+const ROLE_DEFAULT_INBOX: Record<string, string> = {
+  procurement: "procurement@netlink.com",
+  legal: "legal@netlink.com",
+  finance: "finance@netlink.com",
+  admin: "admin@netlink.com",
+};
+
+async function notifyNextStageOwner(
+  cfg: ErpAdminConfig,
+  doc: OnboardingDoc,
+  nextStage: OnboardingStageKey,
+): Promise<void> {
+  const ownerRole = STAGE_OWNER_ROLE[nextStage];
+  const recipient = ROLE_DEFAULT_INBOX[ownerRole] || "";
+  if (!recipient) return;
+  const label = getStageLabel(nextStage);
+  const company = String(doc.company_name || doc.name || "Supplier");
+  const subject = `Supplier Onboarding awaiting ${label}: ${company} (${doc.name})`;
+  try {
+    await erpFetch(cfg, "resource/Notification Log", {
+      method: "POST",
+      body: JSON.stringify({
+        doctype: "Notification Log",
+        for_user: recipient,
+        type: "Alert",
+        document_type: DOCTYPE,
+        document_name: doc.name,
+        subject,
+        email_content: `${subject}. Please review in BidSphere Supplier Onboarding.`,
+      }),
+    });
+  } catch {
+    /* Best-effort in-app notification; never fail stage approval */
+  }
+}
+
 export async function rejectOnboarding(input: {
   name: string;
+  stage?: string;
   comments?: string;
   actor?: string;
+  actorRole?: string;
 }) {
+  if (!String(input.comments ?? "").trim()) {
+    throw new OnboardingError("Rejection remarks are required.", 400);
+  }
   const cfg = readErpAdminConfig();
   const saved = await saveDocWithRetry(cfg, input.name, (doc) => {
-    if (doc.status === "Approved") {
-      throw new OnboardingError("Cannot reject an approved onboarding.");
-    }
-    if (doc.status === "Rejected") return false;
+    const currentStage = validateStageAction({
+      doc,
+      stageKey: input.stage,
+      actorRole: input.actorRole,
+      requireRemarks: true,
+      remarks: input.comments,
+    });
     doc.status = "Rejected";
     doc.approval_status = "Rejected";
     const approvals = [...(doc.approvals || [])];
-    for (const a of approvals) {
-      if (a.status === "Pending") {
-        a.status = "Rejected";
-        a.acted_by = input.actor || "Procurement";
-        a.acted_on = nowIso();
-        a.comments = input.comments || "";
-      }
+    const target = approvals.find((a) => a.stage === currentStage);
+    if (target) {
+      target.status = "Rejected";
+      target.acted_by = input.actor || input.actorRole || "Reviewer";
+      target.acted_on = nowIso();
+      target.comments = String(input.comments || "").trim();
+    } else {
+      approvals.push({
+        doctype: "Supplier Onboarding Approval",
+        stage: currentStage,
+        stage_order: STAGE_ORDER.indexOf(currentStage) + 1,
+        status: "Rejected",
+        acted_by: input.actor || input.actorRole || "Reviewer",
+        acted_on: nowIso(),
+        comments: String(input.comments || "").trim(),
+      });
     }
     doc.approvals = approvals;
-    pushTimeline(doc, "Rejected", input.actor || "Procurement", input.comments || "");
+    pushTimeline(
+      doc,
+      `Rejected (${getStageLabel(currentStage)})`,
+      input.actor || input.actorRole || "Reviewer",
+      String(input.comments || "").trim(),
+    );
   });
   return { success: true as const, record: saved };
+}
+
+export async function verifyDocument(input: {
+  name: string;
+  document_type?: string;
+  file_url?: string;
+  status: "Verified" | "Rejected";
+  rejection_reason?: string;
+  comments?: string;
+  actor?: string;
+  issue_date?: string;
+  expiry_date?: string;
+}) {
+  if (!input.name) throw new OnboardingError("Onboarding name is required.");
+  if (!input.file_url && !input.document_type) {
+    throw new OnboardingError("file_url or document_type is required.");
+  }
+  const cfg = readErpAdminConfig();
+  const status = input.status === "Verified" ? "Verified" : "Rejected";
+
+  const saved = await saveDocWithRetry(cfg, input.name, (doc) => {
+    const docs = [...(doc.documents || [])];
+    const target = docs.find(
+      (d) =>
+        (input.file_url && d.file_url === input.file_url) ||
+        (input.document_type && d.document_type === input.document_type),
+    );
+    if (!target) throw new OnboardingError("Document not found in onboarding application.");
+
+    target.verification_status = status;
+    target.verified_by = input.actor || "Reviewer";
+    target.verified_on = nowIso();
+    if (status === "Rejected") {
+      target.rejection_reason = input.rejection_reason || input.comments || "Document verification rejected";
+    } else {
+      target.rejection_reason = "";
+    }
+    if (input.issue_date) target.issue_date = input.issue_date;
+    if (input.expiry_date) target.expiry_date = input.expiry_date;
+    doc.documents = docs;
+
+    const docName = String(target.document_type || target.file_name || "Document");
+    if (status === "Verified") {
+      pushTimeline(
+        doc,
+        `Document Verified: ${docName}`,
+        input.actor || "Reviewer",
+        input.comments || "",
+        { allowDuplicate: true },
+      );
+    } else {
+      pushTimeline(
+        doc,
+        `Document Rejected: ${docName}`,
+        input.actor || "Reviewer",
+        target.rejection_reason,
+        { allowDuplicate: true },
+      );
+    }
+  });
+
+  return { success: true as const, record: saved };
+}
+
+export function validateFinalStagePrerequisites(input: {
+  approvals: Array<{ stage?: string; status?: string }> | undefined;
+  actorRole?: string;
+  override?: boolean;
+  comments?: string;
+}): void {
+  const priorStages: OnboardingStageKey[] = ["procurement", "legal", "finance"];
+  const allPriorApproved = priorStages.every((id) => {
+    const row = (input.approvals ?? []).find((a) => a.stage === id);
+    return row && row.status === "Approved";
+  });
+  if (allPriorApproved) return;
+
+  if (!input.override || String(input.actorRole ?? "").toLowerCase() !== "admin") {
+    throw new OnboardingError(
+      "Stages 1 to 3 (Procurement, Legal, Finance) must be approved before final activation.",
+      409,
+    );
+  }
+  if (!String(input.comments ?? "").trim()) {
+    throw new OnboardingError("Remarks are required for Admin override.", 400);
+  }
 }
 
 export async function approveStage(input: {
@@ -1697,30 +1988,94 @@ export async function approveStage(input: {
   stage?: string;
   comments?: string;
   actor?: string;
+  actorRole?: string;
+  override?: boolean;
+  supplier_group?: string;
   origin?: string;
 }) {
   const cfg = readErpAdminConfig();
 
   // First pass: mark stage approved in a single save (or detect already done)
   let needsFinalize = false;
+  let nextStageToNotify: OnboardingStageKey | null = null;
   let intermediate = await saveDocWithRetry(cfg, input.name, (doc) => {
-    if (!["Under Review", "Submitted"].includes(String(doc.status))) {
-      throw new OnboardingError("Approve is only allowed while under review.");
-    }
-    if (doc.status === "Approved" && doc.linked_supplier) {
-      throw new OnboardingError("Supplier Master already created for this onboarding.");
-    }
-
     // Resume finalize after a partial ERP create (still Under Review / In Progress)
     if (doc.linked_supplier && doc.status === "Under Review") {
       needsFinalize = true;
       return false;
     }
 
-    const stageId = input.stage || String(doc.approval_stage || "procurement");
+    const isAdminOverride =
+      Boolean(input.override) &&
+      String(input.actorRole ?? "").toLowerCase() === "admin" &&
+      String(input.stage ?? "") === "final";
+
+    const stageId = isAdminOverride
+      ? (() => {
+          if (!doc?.name) throw new OnboardingError("Supplier Onboarding record not found.", 404);
+          const current = resolveCurrentInProgressStage(
+            doc.approvals,
+            doc.approval_stage,
+            doc.status,
+          );
+          if (!current) {
+            throw new OnboardingError("No stage is currently IN_PROGRESS for this onboarding.", 409);
+          }
+          return "final" as OnboardingStageKey;
+        })()
+      : validateStageAction({
+          doc,
+          stageKey: input.stage,
+          actorRole: input.actorRole,
+        });
+
     const approvals = [...(doc.approvals || [])];
+    for (const s of ONBOARDING_APPROVAL_STAGES) {
+      if (!approvals.some((a) => a.stage === s.id)) {
+        approvals.push({
+          doctype: "Supplier Onboarding Approval",
+          stage: s.id,
+          stage_order: s.order,
+          status: "Pending",
+          comments: "",
+        });
+      }
+    }
+    approvals.sort((a, b) => Number(a.stage_order || 0) - Number(b.stage_order || 0));
+
+    if (stageId === "final") {
+      validateFinalStagePrerequisites({
+        approvals,
+        actorRole: input.actorRole,
+        override: input.override,
+        comments: input.comments,
+      });
+      if (isAdminOverride) {
+        for (const sId of ["procurement", "legal", "finance"] as const) {
+          const r = approvals.find((a) => a.stage === sId);
+          if (r && r.status !== "Approved") {
+            r.status = "Approved";
+            r.acted_by = input.actor || "Admin";
+            r.acted_on = nowIso();
+            r.comments = `Admin override: ${String(input.comments || "").trim()}`;
+          }
+        }
+        pushTimeline(
+          doc,
+          "Admin override",
+          input.actor || "Admin",
+          String(input.comments || "").trim(),
+          { allowDuplicate: true },
+        );
+      }
+    }
+
+    if (input.supplier_group?.trim()) {
+      doc.erp_supplier_group = input.supplier_group.trim();
+    }
+
     const row = approvals.find((a) => a.stage === stageId);
-    if (!row) throw new OnboardingError(`Unknown approval stage: ${stageId}`);
+    if (!row) throw new OnboardingError(`Unknown approval stage: ${stageId}`, 409);
     if (row.status === "Approved") {
       needsFinalize = ONBOARDING_APPROVAL_STAGES.every((s) => {
         const r = approvals.find((a) => a.stage === s.id);
@@ -1729,15 +2084,16 @@ export async function approveStage(input: {
       return false;
     }
     row.status = "Approved";
-    row.acted_by = input.actor || "Procurement";
+    row.acted_by = input.actor || input.actorRole || "Reviewer";
     row.acted_on = nowIso();
     row.comments = input.comments || "";
     doc.approvals = approvals;
+    doc.approval_stage = stageId;
 
     pushTimeline(
       doc,
       `Stage Approved: ${stageId}`,
-      input.actor || "Procurement",
+      input.actor || input.actorRole || "Reviewer",
       input.comments || "",
       { allowDuplicate: true },
     );
@@ -1752,7 +2108,11 @@ export async function approveStage(input: {
         const r = approvals.find((a) => a.stage === s.id);
         return !r || r.status === "Pending";
       });
-      if (next) doc.approval_stage = next.id;
+      if (next) {
+        doc.approval_stage = next.id;
+        nextStageToNotify = next.id;
+      }
+      doc.status = "Under Review";
       doc.approval_status = "In Progress";
       needsFinalize = false;
       return;
@@ -1760,18 +2120,28 @@ export async function approveStage(input: {
 
     // All stages approved — Approval Status stays within allowed values only
     doc.approval_status = "In Progress";
-    pushTimeline(doc, "Under Review", input.actor || "Procurement");
+    pushTimeline(doc, "Under Review", input.actor || input.actorRole || "Admin");
     needsFinalize = true;
   });
 
+  if (nextStageToNotify) {
+    await notifyNextStageOwner(cfg, intermediate, nextStageToNotify);
+  }
+
   if (!needsFinalize) {
-    return { success: true as const, finalized: false, record: intermediate };
+    const currentStage = getCurrentStage(intermediate);
+    return {
+      success: true as const,
+      finalized: false,
+      currentStage,
+      record: { ...intermediate, currentStage },
+    };
   }
 
   const finalized = await finalizeApproval(
     cfg,
     intermediate.name!,
-    input.actor || "Procurement",
+    input.actor || input.actorRole || "Admin",
     input.origin,
   );
   return { success: true as const, finalized: true, ...finalized };
@@ -2052,24 +2422,24 @@ async function findByPortalUser(cfg: ErpAdminConfig, email: string): Promise<Onb
   const list = await erpFetch(
     cfg,
     `resource/${encodeURIComponent(DOCTYPE)}?` +
-      new URLSearchParams({
-        filters: JSON.stringify([["portal_user", "=", normalized]]),
-        fields: JSON.stringify(["name"]),
-        limit_page_length: "1",
-        order_by: "modified desc",
-      }).toString(),
+    new URLSearchParams({
+      filters: JSON.stringify([["portal_user", "=", normalized]]),
+      fields: JSON.stringify(["name"]),
+      limit_page_length: "1",
+      order_by: "modified desc",
+    }).toString(),
   );
   let rows = asArray<{ name: string }>(list);
   if (!rows[0]?.name) {
     const byEmail = await erpFetch(
       cfg,
       `resource/${encodeURIComponent(DOCTYPE)}?` +
-        new URLSearchParams({
-          filters: JSON.stringify([["email", "=", normalized]]),
-          fields: JSON.stringify(["name"]),
-          limit_page_length: "1",
-          order_by: "modified desc",
-        }).toString(),
+      new URLSearchParams({
+        filters: JSON.stringify([["email", "=", normalized]]),
+        fields: JSON.stringify(["name"]),
+        limit_page_length: "1",
+        order_by: "modified desc",
+      }).toString(),
     );
     rows = asArray<{ name: string }>(byEmail);
   }
@@ -2108,12 +2478,12 @@ async function findByPortalMetaSession(
   const list = await erpFetch(
     cfg,
     `resource/${encodeURIComponent(DOCTYPE)}?` +
-      new URLSearchParams({
-        filters: JSON.stringify([["form_data", "like", `%${sessionToken}%`]]),
-        fields: JSON.stringify(["name"]),
-        limit_page_length: "10",
-        order_by: "modified desc",
-      }).toString(),
+    new URLSearchParams({
+      filters: JSON.stringify([["form_data", "like", `%${sessionToken}%`]]),
+      fields: JSON.stringify(["name"]),
+      limit_page_length: "10",
+      order_by: "modified desc",
+    }).toString(),
   );
   for (const row of asArray<{ name: string }>(list)) {
     if (!row?.name) continue;
@@ -2338,14 +2708,16 @@ function buildPortalProfile(doc: OnboardingDoc) {
   };
   const changeSections = parseChangeSections(doc.requested_change_sections);
   const status = String(doc.status || "");
-  const unlocked = !!portal.unlocked || status === "Approved";
+  const unlocked = isModuleUnlocked({ status });
+  const currentStage = getCurrentStage(doc);
   const locked =
     ["Submitted", "Under Review", "Approved"].includes(status) &&
     status !== "Changes Requested";
 
   return {
     success: true as const,
-    record: sanitizePublic(doc),
+    currentStage,
+    record: { ...sanitizePublic(doc), currentStage },
     steps,
     form_data_fields,
     classification_locks: resolved.classification_locks,
@@ -2442,12 +2814,12 @@ async function findByLinkedSupplier(
   const list = await erpFetch(
     cfg,
     `resource/${encodeURIComponent(DOCTYPE)}?` +
-      new URLSearchParams({
-        filters: JSON.stringify([["linked_supplier", "=", name]]),
-        fields: JSON.stringify(["name"]),
-        limit_page_length: "1",
-        order_by: "modified desc",
-      }).toString(),
+    new URLSearchParams({
+      filters: JSON.stringify([["linked_supplier", "=", name]]),
+      fields: JSON.stringify(["name"]),
+      limit_page_length: "1",
+      order_by: "modified desc",
+    }).toString(),
   );
   const rows = asArray<{ name: string }>(list);
   if (!rows[0]?.name) return null;
@@ -2905,10 +3277,10 @@ export async function portalLogoutOtherSessions(input: { session_token: string }
       active_sessions: current
         ? [{ ...current, last_seen: nowIso() }]
         : upsertActiveSession(meta, sessionToken, {
-            browser: "This device",
-            device: "Desktop",
-            ip: "—",
-          }),
+          browser: "This device",
+          device: "Desktop",
+          ip: "—",
+        }),
       session_token: sessionToken,
     });
     fresh.secure_token = sessionToken;
@@ -3260,9 +3632,9 @@ export async function addDiscussionMessage(input: {
   const sender_name =
     String(
       input.actor ||
-        (viewer === "procurement"
-          ? "Procurement"
-          : existing?.portal_user || existing?.contact_person || existing?.company_name || "Supplier"),
+      (viewer === "procurement"
+        ? "Procurement"
+        : existing?.portal_user || existing?.contact_person || existing?.company_name || "Supplier"),
     ).trim() || sender_role;
 
   let section_tag = String(input.section_tag || "").trim();

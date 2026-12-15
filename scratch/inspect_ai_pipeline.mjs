@@ -1,10 +1,18 @@
 import fetch from "node-fetch";
 
+<<<<<<< HEAD
+const ERP_URL = "http://80.225.204.210:8090";
+const API_KEY = "d38c611ab48e170";
+const API_SECRET = "9aac303194dc746";
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+const MODEL = "claude-haiku-4-5-20251001";
+=======
 const ERP_URL = process.env.VITE_ERP_BASE_URL || "http://80.225.204.210:8090";
 const API_KEY = process.env.VITE_ERP_API_KEY || "";
 const API_SECRET = process.env.VITE_ERP_API_SECRET || "";
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || "";
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 async function erpGet(endpoint) {
   const url = `${ERP_URL}${endpoint}`;

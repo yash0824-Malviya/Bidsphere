@@ -645,6 +645,8 @@ describe("CLM signing, operation and closure", () => {
     expect(canReadClm(supplier, "Contract", contract)).toBe(false);
     expect(toClmAggregate(manager, "Contract", contract).warnings).toHaveLength(1);
   });
+<<<<<<< HEAD
+=======
 
   describe("Contract activation effective period validation (Step 5)", () => {
     // Contract fixture: CON-2026-00004 effective period: 2026-10-15 to 2027-10-14
@@ -783,4 +785,5 @@ describe("CLM signing, operation and closure", () => {
       });
     });
   });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 });

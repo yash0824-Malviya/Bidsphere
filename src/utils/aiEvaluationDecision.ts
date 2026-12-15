@@ -15,6 +15,16 @@ export function projectSupplierDecision(
   isTopRanked = row.is_top_ranked ?? row.rank === 1,
 ): SupplierAnalysisRow {
   const risk = getEvaluationRisk(row);
+<<<<<<< HEAD
+  const incomplete = !Number.isFinite(row.score?.overall) || row.score.overall < 0 ||
+    row.score.overall > 100 || row.evaluation_status === "incomplete" ||
+    row.verdict === "NOT EVALUATED" || row.verdict === "QUOTE INCOMPLETE" ||
+    row.quote_price_status === "price_not_provided" || row.quote_price_status === "not_submitted" ||
+    row.score.cost < 0;
+  const concerns = [risk === "High" ? "High risk" : "", row.verdict === "AVOID" ? "AVOID verdict" : ""]
+    .filter(Boolean);
+  const eligibility = getSupplierAwardEligibility(incomplete ? { ...row, evaluation_status: "incomplete" } : row);
+=======
 
   // Determine completeness:
   // If row has explicit is_complete or quotation_status, prioritize it.
@@ -71,6 +81,7 @@ export function projectSupplierDecision(
     quotation_status,
     is_complete,
   });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const requiresReview = concerns.length > 0 || risk === "Unavailable" || !eligibility.awardEligible;
   const scoreAvailable = Number.isFinite(row.score?.overall) && row.score.overall >= 0 && row.score.overall <= 100;
   const lead = isTopRanked
@@ -78,6 +89,24 @@ export function projectSupplierDecision(
       ? "AI top-ranked by the configured weighted score."
       : scoreAvailable ? `Highest numerical score: ${row.score.overall}/100.` : "The numerical evaluation is incomplete."
     : "Ranked alternative by the configured weighted score.";
+<<<<<<< HEAD
+  const recommendation_status: SupplierAnalysisRow["recommendation_status"] = incomplete
+    ? "NOT_EVALUATED" : requiresReview ? "REQUIRES_REVIEW"
+      : isTopRanked ? "TOP_RANKED" : "RANKED_ALTERNATIVE";
+  const recommendation_reason = incomplete
+    ? `${lead} ${risk !== "Unavailable" ? `Stored risk: ${risk}. ` : ""}${row.verdict === "QUOTE INCOMPLETE"
+      ? "The quotation is incomplete, so this supplier is ineligible for selection and award."
+      : "The evaluation or quotation pricing is incomplete; it does not establish a supplier recommendation."}`
+    : `${lead} ${requiresReview
+      ? `${concerns.length ? concerns.join(" and ") : "Risk assessment unavailable"} requires review. `
+      : ""}Score ranking is not an award recommendation or approval.` +
+      (eligibility.awardEligible ? " Award eligibility remains subject to the existing procurement approvals."
+        : row.verdict === "AVOID"
+          ? " The stored AVOID verdict blocks supplier selection, reverse bidding and purchase order creation."
+          : " The stored evaluation does not permit supplier selection or award.");
+  return {
+    ...row,
+=======
   const recommendation_status: SupplierAnalysisRow["recommendation_status"] = isEvaluationMissing
     ? "NOT_EVALUATED"
     : isQuotationIncomplete && verdict !== "AVOID"
@@ -105,6 +134,7 @@ export function projectSupplierDecision(
     is_complete,
     missing_fields: missingFields,
     evaluation_status: (isEvaluationMissing ? "incomplete" : (row.evaluation_status ?? "complete")) as SupplierAnalysisRow["evaluation_status"],
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     // Older snapshots copied generic reasoning into strengths. Retain the
     // reasoning in its neutral field instead of presenting concerns as benefits.
     strengths: (row.strengths ?? []).filter((entry) => entry.trim() !== row.why_best_or_worst?.trim()),

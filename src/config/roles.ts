@@ -1,26 +1,51 @@
 import {
+  Activity,
+  BarChart3,
   Bell,
   Boxes,
   Briefcase,
+  Building2,
   ClipboardCheck,
   ClipboardList,
+  Cpu,
   Factory,
   FileCode,
   FileSearch,
   FileText,
+<<<<<<< HEAD
+  FolderTree,
+  Gauge,
+  Gavel,
+  GitPullRequest,
+  HelpCircle,
+  History,
+  KeyRound,
+=======
   Gavel,
   HelpCircle,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   Layers,
   LayoutDashboard,
+  Lock,
   PackageCheck,
   PackagePlus,
   Scale,
+<<<<<<< HEAD
+  Settings,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   Shield,
+  ShieldAlert,
   ShoppingCart,
   TrendingUp,
+<<<<<<< HEAD
+  Truck,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   UserCheck,
   Users,
   Wallet,
+  Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -39,6 +64,7 @@ export type AppRole =
   | "warehouse"
   | "legal"
   | "department"
+  | "department_head"
   | "executive"
   | "manufacturing"
   // ECR roles
@@ -46,10 +72,12 @@ export type AppRole =
   | "engineering"
   | "operations"
   | "quality"
-  | "program_manager";
+  | "program_manager"
+  // CRM roles
+  | "crm_manager";
 
 export const ROLE_LABELS: Record<AppRole, string> = {
-  admin: "Administrator",
+  admin: "Admin",
   procurement: "Procurement Manager",
   procurement_team: "Procurement Team",
   finance: "Finance Manager",
@@ -57,6 +85,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   warehouse: "Warehouse Manager",
   legal: "Legal Manager",
   department: "Department User",
+  department_head: "Department Head",
   executive: "Executive Management",
   manufacturing: "Manufacturing Manager",
   // ECR roles
@@ -65,11 +94,13 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   operations: "Operations Manager",
   quality: "Quality Manager",
   program_manager: "Program Manager",
+  // CRM roles
+  crm_manager: "CRM Manager",
 };
 
 /** Default landing route after login per role. */
 export const ROLE_HOME: Record<AppRole, string> = {
-  admin: "/dashboard",
+  admin: "/admin/dashboard",
   procurement: "/dashboard",
   procurement_team: "/dashboard",
   finance: "/dashboard",
@@ -77,6 +108,7 @@ export const ROLE_HOME: Record<AppRole, string> = {
   warehouse: "/dashboard",
   legal: "/dashboard",
   department: "/dashboard",
+  department_head: "/dashboard",
   executive: "/dashboard",
   manufacturing: "/dashboard",
   // ECR roles
@@ -85,6 +117,8 @@ export const ROLE_HOME: Record<AppRole, string> = {
   operations: "/dashboard",
   quality: "/dashboard",
   program_manager: "/dashboard",
+  // CRM roles
+  crm_manager: "/crm",
 };
 
 /** Known role users (email → role). Comparison is case-insensitive. */
@@ -97,11 +131,12 @@ export const ROLE_USER_EMAILS: Record<string, AppRole> = {
   "warehouse@netlink.com": "warehouse",
   "legal@netlink.com": "legal",
   "department@netlink.com": "department",
-  // department.head is merged into department — per spec, no Department Head role.
-  "department.head@netlink.com": "department",
+  "department.head@netlink.com": "department_head",
   "executive@netlink.com": "executive",
   "manufacturing@netlink.com": "manufacturing",
   "production@netlink.com": "manufacturing",
+  "crm@netlink.com": "crm_manager",
+  "crm.manager@netlink.com": "crm_manager",
 };
 
 /**
@@ -111,6 +146,8 @@ export const ROLE_USER_EMAILS: Record<string, AppRole> = {
 export const ERPNEXT_ROLE_MAP: Record<string, AppRole> = {
   Administrator: "admin",
   "System Manager": "admin",
+  "System Administrator": "admin",
+  Admin: "admin",
   "Finance Admin": "admin",
   "Procurement Manager": "procurement",
   "Purchase Manager": "procurement",
@@ -132,6 +169,8 @@ export const ERPNEXT_ROLE_MAP: Record<string, AppRole> = {
   "legal manager": "legal",
   "Legal Reviewer": "legal",
   "Department User": "department",
+  "Department Head": "department_head",
+  "department head": "department_head",
   "Manufacturing Manager": "manufacturing",
   "Manufacturing User": "manufacturing",
   "Production Manager": "manufacturing",
@@ -145,6 +184,11 @@ export const ERPNEXT_ROLE_MAP: Record<string, AppRole> = {
   "quality manager": "quality",
   "Program Manager": "program_manager",
   "program manager": "program_manager",
+  "CRM Manager": "crm_manager",
+  "crm manager": "crm_manager",
+  "CRM User": "crm_manager",
+  "Sales Manager": "crm_manager",
+  "Sales User": "crm_manager",
 };
 
 /**
@@ -170,12 +214,21 @@ export function normalizeAppRole(role?: string | null): AppRole {
   }
 
   // Canonical role naming mappings
+  if (lower === "crm manager" || lower === "crm_manager" || lower === "crm") return "crm_manager";
   if (lower === "engineer") return "engineer";
   if (lower === "engineering manager" || lower === "engineering_manager" || lower === "engineering") return "engineering";
   if (lower === "operations manager" || lower === "operations_manager" || lower === "operations") return "operations";
   if (lower === "quality manager" || lower === "quality_manager" || lower === "quality") return "quality";
   if (lower === "program manager" || lower === "program_manager") return "program_manager";
-  if (lower === "system manager" || lower === "administrator" || lower === "admin") return "admin";
+  if (
+    lower === "system manager" ||
+    lower === "system administrator" ||
+    lower === "administrator" ||
+    lower === "admin" ||
+    lower === "finance admin"
+  ) {
+    return "admin";
+  }
   if (lower === "procurement manager" || lower === "purchase manager" || lower === "procurement") return "procurement";
   if (lower === "procurement team" || lower === "purchase user" || lower === "procurement_team") return "procurement_team";
   if (lower === "finance manager" || lower === "accounts manager" || lower === "finance") return "finance";
@@ -183,6 +236,7 @@ export function normalizeAppRole(role?: string | null): AppRole {
   if (lower === "warehouse manager" || lower === "stock manager" || lower === "warehouse") return "warehouse";
   if (lower === "legal manager" || lower === "legal reviewer" || lower === "legal") return "legal";
   if (lower === "department user" || lower === "department") return "department";
+  if (lower === "department head" || lower === "department_head") return "department_head";
   if (lower === "manufacturing manager" || lower === "production manager" || lower === "manufacturing") return "manufacturing";
 
   return "procurement";
@@ -418,7 +472,11 @@ const ROLE_NAV_CONFIG: Record<AppRole, RoleNavConfig> = {
     p2pChildren: [],
   },
   department: {
-    modules: ["intake", "dashboard", "material_requests"],
+    modules: ["intake", "dashboard", "material_requests", "budget"],
+    p2pChildren: [],
+  },
+  department_head: {
+    modules: ["intake", "dashboard", "material_requests", "budget"],
     p2pChildren: [],
   },
   executive: {
@@ -448,6 +506,10 @@ const ROLE_NAV_CONFIG: Record<AppRole, RoleNavConfig> = {
   },
   program_manager: {
     modules: ["dashboard", "engineering_changes"],
+    p2pChildren: [],
+  },
+  crm_manager: {
+    modules: ["dashboard"],
     p2pChildren: [],
   },
 };
@@ -525,9 +587,15 @@ export function resolveRoleFromUser(user: {
  */
 export function resolveFromErpNextRoles(erpRoles: string[]): AppRole | null {
   const priorityOrder: AppRole[] = [
+<<<<<<< HEAD
+    "legal",
+    "finance",
+    "crm_manager",
+=======
     "admin",
     "legal",
     "finance",
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     // Dedicated ECR roles outrank broad Purchase/User roles that may be
     // granted only for ERP document access.
     "program_manager",
@@ -540,7 +608,9 @@ export function resolveFromErpNextRoles(erpRoles: string[]): AppRole | null {
     "warehouse",
     "procurement",
     "procurement_team",
+    "department_head",
     "department",
+    "admin",
   ];
   const resolved = new Set<AppRole>();
 
@@ -719,7 +789,11 @@ function buildNavItem(id: NavModuleId, role: AppRole): NavItem {
         children = [
           { label: "Engineering Approvals", to: "/intake/business-cases" },
         ];
+<<<<<<< HEAD
+      } else if (role === "department" || role === "department_head") {
+=======
       } else if (role === "department") {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         defaultTo = "/intake/business-cases";
         children = [
           { label: "My Business Cases", to: "/intake/business-cases" },
@@ -930,6 +1004,34 @@ function withDashboardFirst(items: NavItem[]): NavItem[] {
 export function getNavGroupsForRole(role: AppRole | string): NavGroup[] {
   const groups = getExistingNavGroupsForRole(role);
   const normalized = normalizeAppRole(role);
+<<<<<<< HEAD
+  // Admin has dedicated, curated enterprise administration navigation groups
+  if (normalized === "admin") return groups;
+  if (normalized === "crm_manager") return groups;
+  // Engineering workspace navigation is ECR/Business Intake only; route access is unchanged.
+  if (normalized === "engineer" || normalized === "engineering") return groups;
+  if (!CLM_INTERNAL_ROLES.includes(normalized)) return groups;
+  const hasContractRequests = canAccessClmPath(normalized, "/contracts/requests");
+  const children: NavChild[] = [
+    { label: "Dashboard", to: "/contracts/dashboard" },
+    { label: "Repository", to: "/contracts" },
+    ...(hasContractRequests ? [{ label: "Requests", to: "/contracts/requests" }] : []),
+    { label: "Obligations", to: "/contracts/obligations" },
+  ];
+  const index = groups.findIndex(group => ["Support", "Help"].includes(group.label));
+  const result = [...groups];
+  result.splice(index < 0 ? result.length : index, 0, {
+    label: "",
+    items: [
+      {
+        label: "Contracts",
+        to: "/contracts",
+        icon: FileText,
+        children,
+      },
+    ],
+  });
+=======
   // Engineering workspace navigation is ECR/Business Intake only; route access is unchanged.
   if (normalized === "engineer" || normalized === "engineering") return groups;
   if (!CLM_INTERNAL_ROLES.includes(normalized)) return groups;
@@ -939,12 +1041,236 @@ export function getNavGroupsForRole(role: AppRole | string): NavGroup[] {
   const index = groups.findIndex(group => ["Support", "Help"].includes(group.label));
   const result = [...groups];
   result.splice(index < 0 ? result.length : index, 0, { label: "CONTRACTS", items: [{ label: "Contract Lifecycle", to: "/contracts", icon: FileText, children }] });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   return result;
 }
 
 function getExistingNavGroupsForRole(role: AppRole | string): NavGroup[] {
   const normRole = normalizeAppRole(role);
   const supportGroup = NAV_GROUPS.find((g) => g.label === "Support");
+
+  // Admin — Consolidated Enterprise Administration Portal
+  if (normRole === "admin") {
+    return [
+      {
+        label: "OVERVIEW",
+        items: [
+          {
+            label: "Dashboard",
+            to: "/admin/dashboard",
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        label: "USER & ACCESS MANAGEMENT",
+        items: [
+          {
+            label: "User Management",
+            to: "/admin/users",
+            icon: Users,
+          },
+          {
+            label: "Role Management",
+            to: "/admin/roles",
+            icon: Shield,
+          },
+          {
+            label: "Permissions",
+            to: "/admin/security-settings",
+            icon: KeyRound,
+          },
+          {
+            label: "Access Logs",
+            to: "/admin/access-logs",
+            icon: Lock,
+          },
+        ],
+      },
+      {
+        label: "ORGANIZATION MANAGEMENT",
+        items: [
+          {
+            label: "Organization Settings",
+            to: "/admin/settings",
+            icon: Building2,
+          },
+          {
+            label: "Department Management",
+            to: "/admin/departments",
+            icon: Layers,
+          },
+          {
+            label: "Category Management",
+            to: "/admin/categories",
+            icon: FolderTree,
+          },
+          {
+            label: "Supplier Administration",
+            to: "/admin/suppliers",
+            icon: Truck,
+          },
+        ],
+      },
+      {
+        label: "SYSTEM ADMINISTRATION",
+        items: [
+          {
+            label: "System Configuration",
+            to: "/admin/settings",
+            icon: Settings,
+          },
+          {
+            label: "Workflow Configuration",
+            to: "/admin/workflows",
+            icon: Workflow,
+          },
+          {
+            label: "Workflow Monitoring",
+            to: "/admin/workflow-monitoring",
+            icon: Activity,
+          },
+          {
+            label: "Integration Settings",
+            to: "/admin/integrations",
+            icon: Cpu,
+          },
+          {
+            label: "System Errors & Exceptions",
+            to: "/admin/system-errors",
+            icon: ShieldAlert,
+          },
+          {
+            label: "System Health",
+            to: "/admin/sla-dashboard",
+            icon: Gauge,
+          },
+        ],
+      },
+      {
+        label: "BUSINESS OVERSIGHT",
+        items: [
+          {
+            label: "RFQ Monitoring",
+            to: "/admin/rfq-monitoring",
+            icon: FileText,
+          },
+          {
+            label: "ECR & CLM Monitoring",
+            to: "/admin/ecr-clm-monitoring",
+            icon: GitPullRequest,
+          },
+          {
+            label: "CRM Management",
+            to: "/crm",
+            icon: Users,
+          },
+          {
+            label: "Procurement Overview",
+            to: "/admin/procurement",
+            icon: ShoppingCart,
+          },
+          {
+            label: "Finance Overview",
+            to: "/admin/budget",
+            icon: Wallet,
+          },
+          {
+            label: "Contract Overview",
+            to: "/contracts",
+            icon: FileText,
+          },
+          {
+            label: "Warehouse Overview",
+            to: "/admin/inventory",
+            icon: Boxes,
+          },
+          {
+            label: "Supplier Onboarding",
+            to: "/suppliers/onboarding",
+            icon: UserCheck,
+          },
+        ],
+      },
+      {
+        label: "MONITORING & GOVERNANCE",
+        items: [
+          {
+            label: "Audit Trail",
+            to: "/admin/audit-trail",
+            icon: History,
+          },
+          {
+            label: "System Activity",
+            to: "/admin/procurement-audit",
+            icon: Activity,
+          },
+          {
+            label: "Reports & Analytics",
+            to: "/admin/reports",
+            icon: BarChart3,
+          },
+        ],
+      },
+      ...(supportGroup ? [supportGroup] : []),
+    ];
+  }
+
+  // CRM Manager — dedicated CRM navigation
+  if (normRole === "crm_manager") {
+    return [
+      {
+        label: "",
+        items: withDashboardFirst([
+          {
+            label: "Leads",
+            to: "/crm/leads",
+            icon: UserCheck,
+          },
+          {
+            label: "Opportunities",
+            to: "/crm/opportunities",
+            icon: TrendingUp,
+          },
+          {
+            label: "Customers",
+            to: "/crm/customers",
+            icon: Building2,
+          },
+          {
+            label: "Sales Pipeline",
+            to: "/crm/pipeline",
+            icon: Workflow,
+          },
+          {
+            label: "Campaigns",
+            to: "/crm/campaigns",
+            icon: Layers,
+          },
+          {
+            label: "Reports",
+            to: "/crm/reports",
+            icon: ClipboardCheck,
+          },
+          {
+            label: "Setup",
+            to: "/crm/setup",
+            icon: Settings,
+            children: [
+              { label: "Territory", to: "/crm/setup?tab=territory" },
+              { label: "Customer Group", to: "/crm/setup?tab=customer-group" },
+              { label: "Contact", to: "/crm/setup?tab=contact" },
+              { label: "Prospect", to: "/crm/setup?tab=prospect" },
+              { label: "Sales Person", to: "/crm/setup?tab=sales-person" },
+              { label: "Sales Stage", to: "/crm/setup?tab=sales-stage" },
+              { label: "Lead Source", to: "/crm/setup?tab=lead-source" },
+            ],
+          },
+        ]),
+      },
+      ...(supportGroup ? [supportGroup] : []),
+    ];
+  }
 
   if (normRole === "warehouse") {
     return [
@@ -1011,6 +1337,8 @@ function getExistingNavGroupsForRole(role: AppRole | string): NavGroup[] {
             children: [
               { label: "Stock Overview", to: "/warehouse/inventory/stock" },
               { label: "Item Master", to: "/warehouse/inventory/items" },
+              { label: "Warehouses", to: "/warehouse/inventory/warehouses" },
+              { label: "Stock Transfer", to: "/warehouse/inventory/transfers" },
             ],
           },
         ]),
@@ -1019,8 +1347,8 @@ function getExistingNavGroupsForRole(role: AppRole | string): NavGroup[] {
     ];
   }
 
-  // Department User — BOM upload, material requests, issued items, Business Intake.
-  if (normRole === "department") {
+  // Department User / Head — BOM upload, material requests, issued items, Business Intake, Budget.
+  if (normRole === "department" || normRole === "department_head") {
     return [
       {
         label: "",
@@ -1033,6 +1361,7 @@ function getExistingNavGroupsForRole(role: AppRole | string): NavGroup[] {
             children: [
               { label: "Material Requests", to: "/material-requests/new" },
               { label: "My Requests", to: "/material-requests/list" },
+              { label: "Budget Requirements", to: "/budget/requests" },
               { label: "Upload BOM", to: "/department/upload-bom" },
               { label: "Temporary Item Store", to: "/department/temporary-items" },
             ],
@@ -1141,6 +1470,11 @@ function getExistingNavGroupsForRole(role: AppRole | string): NavGroup[] {
             icon: ShoppingCart,
             children: buildP2PChildren("finance"),
           },
+          {
+            label: "Supplier Onboarding",
+            to: "/suppliers/onboarding",
+            icon: UserCheck,
+          },
         ]),
       },
       ...(supportGroup ? [supportGroup] : []),
@@ -1174,6 +1508,14 @@ function getExistingNavGroupsForRole(role: AppRole | string): NavGroup[] {
               { label: "Legal Reviews", to: "/legal/reviews" },
             ],
           },
+<<<<<<< HEAD
+          {
+            label: "Supplier Onboarding",
+            to: "/suppliers/onboarding",
+            icon: UserCheck,
+          },
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         ]),
       },
       ...(supportGroup ? [supportGroup] : []),
@@ -1340,6 +1682,7 @@ function getAccessPrefixesForRole(role: AppRole): string[] {
         break;
       case "sourcing":
         prefixes.add("/sourcing");
+        prefixes.add("/reverse-bidding");
         // Upload BOM removed from procurement — lives under /department/upload-bom.
         // NOTE: `/legal` is intentionally NOT granted here. Legal Document
         // Review pages are Legal's domain — the `legal` role has its own
@@ -1523,6 +1866,29 @@ export function canAccessPath(
   // Admin may access every internal route
   if (normRole === "admin") return true;
 
+<<<<<<< HEAD
+  // CRM Module access — CRM Manager and Admin only
+  if (path === "/crm" || path.startsWith("/crm/")) {
+    return normRole === "crm_manager";
+  }
+
+  // CRM Manager — dedicated workspace (CRM + dashboard + notifications + support + account)
+  if (normRole === "crm_manager") {
+    if (
+      path === "/crm" ||
+      path.startsWith("/crm/") ||
+      path === "/dashboard" ||
+      path.startsWith("/notifications") ||
+      path.startsWith("/support") ||
+      path.startsWith("/account")
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (path === "/contracts" || path.startsWith("/contracts/") || path === "/contract-requests" || path.startsWith("/contract-requests/")) {
     return canAccessClmPath(normRole, path);
   }
@@ -1540,9 +1906,9 @@ export function canAccessPath(
   }
   if (path === "/department" || path.startsWith("/department/")) {
     if (path === "/department/projects" || path === "/department/programs") {
-      return normRole === "department" || normRole === "manufacturing";
+      return normRole === "department" || normRole === "department_head" || normRole === "manufacturing";
     }
-    if (normRole === "department") {
+    if (normRole === "department" || normRole === "department_head") {
       return (
         path === "/department/upload-bom" ||
         path === "/department/temporary-items" ||
@@ -1587,14 +1953,28 @@ export function canAccessPath(
     return true;
   }
 
+<<<<<<< HEAD
+  // Procurement Manager — Purchase Orders list/view + financial Total Spend; operational PO amendments/GRN creation are Team/Warehouse.
+=======
   // Procurement Manager — Read-only Purchase Orders list/view + financial Total Spend; operational PO creation/amendments are Team/Admin.
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (normRole === "procurement") {
     if (
       path === "/p2p/total-spend" ||
       path.startsWith("/p2p/total-spend/") ||
       path === "/p2p/purchase-orders" ||
+<<<<<<< HEAD
+      path.startsWith("/p2p/purchase-orders/") ||
+      path === "/procurement/purchase-orders" ||
+      path.startsWith("/procurement/purchase-orders/")
+    ) {
+      return true;
+    }
+    if (path === "/reverse-bidding" || path.startsWith("/reverse-bidding/")) {
+=======
       isPurchaseOrderDetailPath(path)
     ) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return true;
     }
     if (path === "/p2p" || path.startsWith("/p2p/")) {
@@ -1606,6 +1986,9 @@ export function canAccessPath(
   if (normRole === "procurement_team") {
     // Team owns the awarded RFQ's conditional CLM handoff. Existing RFQ
     // authoring, evaluation and award actions retain their separate role gates.
+<<<<<<< HEAD
+    if (path === "/sourcing/rfq" || path === "/sourcing/rfqs" || /^\/sourcing\/rfq\/(?!new(?:\/|$))[^/]+\/?$/.test(path)) return true;
+=======
     if (
       path === "/sourcing/rfq" ||
       path === "/sourcing/rfqs" ||
@@ -1613,6 +1996,7 @@ export function canAccessPath(
       path.startsWith("/sourcing/quotations/") ||
       /^\/sourcing\/rfq\/(?!new(?:\/|$))[^/]+\/?$/.test(path)
     ) return true;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (
       path === "/dashboard" ||
       path.startsWith("/support") ||
@@ -1644,7 +2028,7 @@ export function canAccessPath(
     }
     if (path === "/suppliers" || path.startsWith("/suppliers/")) return true;
     if (path === "/p2p") return true;
-    if (path.startsWith("/p2p/purchase-orders")) {
+    if (path.startsWith("/p2p/purchase-orders") || path === "/procurement/purchase-orders" || path.startsWith("/procurement/purchase-orders/")) {
       // Block removed operational deep-links (pages remain for other roles).
       const focus = new URLSearchParams(
         query.startsWith("?") ? query.slice(1) : query,
@@ -1685,6 +2069,8 @@ export function canAccessPath(
       "/warehouse/inventory/stock",
       "/warehouse/inventory/stock-overview",
       "/warehouse/inventory/items",
+      "/warehouse/inventory/warehouses",
+      "/warehouse/inventory/transfers",
       "/warehouse/inventory/create-grn",
       "/warehouse/grn-list",
       "/warehouse/reports",
@@ -1720,10 +2106,10 @@ export function canAccessPath(
     return false;
   }
 
-  // Department User — dashboard + department portal + material requests + Business Intake.
+  // Department User & Head — dashboard + department portal + material requests + Business Intake + Budget Requirements.
   // Business Intake access: Business Needs (list + detail) and Business Cases (read-only).
   // Explicitly denied: Procurement Queue (/intake/pending-business-cases), Intake Dashboard.
-  if (role === "department") {
+  if (role === "department" || role === "department_head") {
     if (
       path.startsWith("/support") ||
       path.startsWith("/notifications") ||
@@ -1731,8 +2117,26 @@ export function canAccessPath(
     ) {
       return true;
     }
+<<<<<<< HEAD
+    // Budget Requirements access
+    if (
+      path === "/budget" ||
+      path.startsWith("/budget/department-requirements") ||
+      path === "/budget/requests" ||
+      path.startsWith("/budget/requests")
+    ) {
+      return true;
+    }
     // Business Intake access — Business Cases Repository & Creation.
     if (path === "/intake/business-cases" || path.startsWith("/intake/business-cases/")) {
+=======
+    // Business Intake access — Business Cases Repository & Creation.
+    if (path === "/intake/business-cases" || path.startsWith("/intake/business-cases/")) {
+      return true;
+    }
+    // Allow legacy /intake/business-needs path to redirect to /intake/business-cases
+    if (path === "/intake/business-needs" || path.startsWith("/intake/business-needs/")) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return true;
     }
     // Allow legacy /intake/business-needs path to redirect to /intake/business-cases
@@ -1780,6 +2184,9 @@ export function canAccessPath(
       "/budget/create",
       "/budget/my-budgets",
       "/budget/requests",
+      "/budget/department-requirements",
+      "/budget/procurement-requirements",
+      "/budget/additional-requests",
     ];
     if (allowed.some((p) => path === p || path.startsWith(`${p}/`))) return true;
     // Detail view for own budgets
@@ -1800,10 +2207,22 @@ export function canAccessPath(
   // Reverse Bidding — Finance has READ-ONLY visibility (dashboard/list/detail).
   // Procurement reaches it through the shared "/sourcing" prefix below; Legal,
   // Department and Warehouse are blocked by their dedicated allowlists above.
-  if (role === "finance" && path.startsWith("/sourcing/reverse-bidding")) {
+  if (role === "finance" && (path.startsWith("/sourcing/reverse-bidding") || path === "/reverse-bidding" || path.startsWith("/reverse-bidding/"))) {
     return true;
   }
 
+<<<<<<< HEAD
+  // Finance — Supplier Onboarding review (list + detail, no create).
+  if (
+    role === "finance" &&
+    (path === "/suppliers/onboarding" || path.startsWith("/suppliers/onboarding/"))
+  ) {
+    if (path === "/suppliers/onboarding/new") return false;
+    return true;
+  }
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   // Finance Manager — read-only visibility into Purchase Orders (list + detail).
   if (role === "finance" && path.startsWith("/p2p/purchase-orders")) {
     if (path === "/p2p/purchase-orders/create" || path === "/p2p/purchase-orders/new") {
@@ -1812,12 +2231,27 @@ export function canAccessPath(
     return true;
   }
 
+<<<<<<< HEAD
+  // Procurement carries the "budget" module for operational and monitoring visibility:
+  // Budget Dashboard, Monitoring, Procurement Requirements creation/edit, and Additional Budget Requests.
+  // Official budget creation, approvals, and review workflows remain Finance-only.
+  if ((role === "procurement" || role === "procurement_team") && path.startsWith("/budget")) {
+    if (path === "/budget" || path.startsWith("/budget?")) return true;
+    const allowedSubroutes = [
+      "/budget/monitoring",
+      "/budget/requests",
+      "/budget/procurement-requirements",
+      "/budget/additional-requests",
+    ];
+    return allowedSubroutes.some((p) => path === p || path.startsWith(`${p}/`));
+=======
   // Procurement carries the "budget" module for read-only visibility only
   // (Budget Dashboard + Monitoring) — it must not reach budget creation,
   // approvals, or pending-review workflows, which are Finance-only.
   if (role === "procurement" && path.startsWith("/budget")) {
     const readOnly = ["/budget", "/budget/monitoring"];
     return readOnly.some((p) => path === p || path.startsWith(`${p}/`));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   }
 
   if (role === "legal") {
@@ -1835,9 +2269,15 @@ export function canAccessPath(
     }
     // ECR: Legal has read-only visibility into ECRs
     if (path === "/ecr" || path.startsWith("/ecr/")) return true;
+<<<<<<< HEAD
+    // Suppliers: Legal has read-only access to Supplier directory and onboarding reviews
+    if (path === "/suppliers" || path.startsWith("/suppliers/")) {
+      if (path === "/suppliers/new" || path === "/suppliers/onboarding/new") return false;
+=======
     // Suppliers: Legal has read-only access to Supplier directory and details
     if (path === "/suppliers" || path.startsWith("/suppliers/")) {
       if (path === "/suppliers/new") return false;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return true;
     }
     // Reports: Legal has access to reports

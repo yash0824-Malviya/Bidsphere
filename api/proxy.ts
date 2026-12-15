@@ -74,9 +74,26 @@ import {
 } from "./proxyRequestGuard.js";
 import { buildEngineerEcrReadScope } from "./ecrReadScope.js";
 import { assertRfqPurchaseOrderRequest, listPurchaseOrderLegalReviews } from "./rfqPurchaseOrderGuard.js";
+<<<<<<< HEAD
+import { assertPurchaseReceiptWrite } from "./grnGuard.js";
 import { normalizeRfqContractRequirementRequest, RfqContractRequirementError } from "./rfqContractRequirementGuard.js";
 import { assertRfqClmBranchRequest } from "./rfqClmBranchGuard.js";
 import { assertSupplierAwardEligible, assertSupplierSelectionRequest } from "./supplierAwardEligibilityGuard.js";
+import {
+  buildMaterialRequestFingerprint,
+  extractIdempotencyKey,
+  getCachedMaterialRequestCreation,
+  getInflightMaterialRequestPromise,
+  isMaterialRequestCreationRequest,
+  recordMaterialRequestCreation,
+  setInflightMaterialRequestPromise,
+  type CachedMaterialRequestCreation,
+} from "./materialRequestIdempotencyGuard.js";
+=======
+import { normalizeRfqContractRequirementRequest, RfqContractRequirementError } from "./rfqContractRequirementGuard.js";
+import { assertRfqClmBranchRequest } from "./rfqClmBranchGuard.js";
+import { assertSupplierAwardEligible, assertSupplierSelectionRequest } from "./supplierAwardEligibilityGuard.js";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 async function assertRfqContractReady(rfqName: string, options?: { allowHistoricalOrder?: boolean }): Promise<void> {
   const [{ assertRfqClmReadyForProcurement }, { createClmDependencies }] = await Promise.all([
@@ -576,11 +593,25 @@ export default async function handler(
     // Frappe mutation RPCs can carry doc/query arguments with GET. Resolve their
     // identity before the RFQ gate too, including existing query-token callers.
     if (!principal && normalizedPath.startsWith("method/") &&
+<<<<<<< HEAD
+      !isReadOnlyGenericDocumentMethod(normalizedPath) &&
+      requestDoctypesFromBodyOrQuery(req.body, req.query).some(doctype => ["Purchase Order", "Reverse Bidding", "Request for Quotation"].includes(doctype))) {
+      principal = requireAnyAuth(req.headers as Record<string, unknown>, requestPayload, requestQuery);
+    }
+    if (principal) {
+      await assertPurchaseReceiptWrite({
+        apiPath: normalizedPath,
+        method,
+        body: req.body,
+        loadDocument: (doctype, name) => readErpResource<Record<string, unknown>>(doctype, name),
+      });
+=======
         !isReadOnlyGenericDocumentMethod(normalizedPath) &&
         requestDoctypesFromBodyOrQuery(req.body, req.query).some(doctype => ["Purchase Order", "Reverse Bidding", "Request for Quotation"].includes(doctype))) {
       principal = requireAnyAuth(req.headers as Record<string, unknown>, requestPayload, requestQuery);
     }
     if (principal) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       await assertRfqPurchaseOrderRequest({ apiPath: normalizedPath, method, principal, body: req.body, query: requestQuery }, {
         loadDocument: (doctype, name) => readErpResource<Record<string, unknown>>(doctype, name),
         listReviews: listPurchaseOrderLegalReviews,
@@ -756,14 +787,14 @@ export default async function handler(
         isMutation
           ? ["procurement_team", "procurement"]
           : [
-              "engineer",
-              "engineering",
-              "operations",
-              "quality",
-              "program_manager",
-              "procurement_team",
-              "procurement",
-            ],
+            "engineer",
+            "engineering",
+            "operations",
+            "quality",
+            "program_manager",
+            "procurement_team",
+            "procurement",
+          ],
       );
       principal = prPrincipal;
       if (isMutation) {
@@ -815,64 +846,64 @@ export default async function handler(
         isRfqResource || isRfqGenericRequest
           ? "Request for Quotation"
           : "Purchase Order";
-        const resourcePrefix = `resource/${doctype}/`;
-        const resourceName = normalizedPath.startsWith(resourcePrefix)
-          ? normalizedPath.slice(resourcePrefix.length).split("/")[0] || ""
-          : "";
-        const genericName = isReadOnlyGenericDocumentRequest
-          ? String(requestPayload.name || requestQuery.name || "").trim()
-          : "";
-        const documentName = resourceName || genericName;
-        if (documentName) {
-          const document = await readErpResource<Record<string, unknown>>(
-            doctype,
-            documentName,
-          );
-          if (!supplierOwnsProcurementDocument(doctype, document, principal.supplier)) {
-            throw new RbacError("Access denied. This procurement document is not assigned to your supplier account.", 403);
-          }
-          const sanitized = sanitizeSupplierProcurementDocument(
-            doctype,
-            document,
-            principal.supplier,
-          );
-          if (method === "HEAD") {
-            res.status(200).end();
-          } else if (resourceName) {
-            res.status(200).json({ data: sanitized });
-          } else {
-            res.status(200).json({ message: sanitized });
-          }
-          return;
+      const resourcePrefix = `resource/${doctype}/`;
+      const resourceName = normalizedPath.startsWith(resourcePrefix)
+        ? normalizedPath.slice(resourcePrefix.length).split("/")[0] || ""
+        : "";
+      const genericName = isReadOnlyGenericDocumentRequest
+        ? String(requestPayload.name || requestQuery.name || "").trim()
+        : "";
+      const documentName = resourceName || genericName;
+      if (documentName) {
+        const document = await readErpResource<Record<string, unknown>>(
+          doctype,
+          documentName,
+        );
+        if (!supplierOwnsProcurementDocument(doctype, document, principal.supplier)) {
+          throw new RbacError("Access denied. This procurement document is not assigned to your supplier account.", 403);
+        }
+        const sanitized = sanitizeSupplierProcurementDocument(
+          doctype,
+          document,
+          principal.supplier,
+        );
+        if (method === "HEAD") {
+          res.status(200).end();
+        } else if (resourceName) {
+          res.status(200).json({ data: sanitized });
         } else {
-          const scopedFilters = supplierScopedProcurementFilters(
-            doctype,
-            principal.supplier,
-            isMutation ? requestPayload.filters : requestQuery.filters,
-          );
-          const requestedFields = isMutation
-            ? requestPayload.fields || requestPayload.fieldname
-            : requestQuery.fields || requestQuery.fieldname;
-          const safeFields = supplierSafeProcurementFields(doctype, requestedFields);
-          if (isMutation) {
-            req.body = {
-              ...requestPayload,
-              filters: scopedFilters,
-              ...(normalizedPath === "method/frappe.client.get_value"
-                ? { fieldname: safeFields.length === 1 ? safeFields[0] : safeFields }
-                : normalizedPath === "method/frappe.client.get_count"
-                  ? {}
-                  : { fields: safeFields }),
-            };
-          } else {
-            req.query.filters = JSON.stringify(scopedFilters);
-            if (normalizedPath === "method/frappe.client.get_value") {
-              req.query.fieldname = JSON.stringify(safeFields);
-            } else if (normalizedPath !== "method/frappe.client.get_count") {
-              req.query.fields = JSON.stringify(safeFields);
-            }
+          res.status(200).json({ message: sanitized });
+        }
+        return;
+      } else {
+        const scopedFilters = supplierScopedProcurementFilters(
+          doctype,
+          principal.supplier,
+          isMutation ? requestPayload.filters : requestQuery.filters,
+        );
+        const requestedFields = isMutation
+          ? requestPayload.fields || requestPayload.fieldname
+          : requestQuery.fields || requestQuery.fieldname;
+        const safeFields = supplierSafeProcurementFields(doctype, requestedFields);
+        if (isMutation) {
+          req.body = {
+            ...requestPayload,
+            filters: scopedFilters,
+            ...(normalizedPath === "method/frappe.client.get_value"
+              ? { fieldname: safeFields.length === 1 ? safeFields[0] : safeFields }
+              : normalizedPath === "method/frappe.client.get_count"
+                ? {}
+                : { fields: safeFields }),
+          };
+        } else {
+          req.query.filters = JSON.stringify(scopedFilters);
+          if (normalizedPath === "method/frappe.client.get_value") {
+            req.query.fieldname = JSON.stringify(safeFields);
+          } else if (normalizedPath !== "method/frappe.client.get_count") {
+            req.query.fields = JSON.stringify(safeFields);
           }
         }
+      }
     }
     if (
       (isMutation && isRfqResource) ||
@@ -991,12 +1022,12 @@ export default async function handler(
         if (isEcrDocumentWrite) {
           const candidate = resourceName
             ? {
-                ...await readErpResource<Record<string, unknown>>(
-                  "Engineering Change Request",
-                  resourceName,
-                ),
-                ...mutationBody,
-              }
+              ...await readErpResource<Record<string, unknown>>(
+                "Engineering Change Request",
+                resourceName,
+              ),
+              ...mutationBody,
+            }
             : mutationBody;
           await validateEcrProcurementDocument(candidate);
         }
@@ -1102,13 +1133,96 @@ export default async function handler(
     });
   }
 
+  const isMrCreate = isMaterialRequestCreationRequest(apiPath, method, req.body);
+  const mrIdempotencyKey = isMrCreate
+    ? extractIdempotencyKey(req.headers as Record<string, unknown>, req.body)
+    : null;
+  const mrFingerprint = isMrCreate ? buildMaterialRequestFingerprint(req.body) : null;
+  const mrLockKey = isMrCreate
+    ? mrIdempotencyKey
+      ? `key:${mrIdempotencyKey}`
+      : `fp:${mrFingerprint}`
+    : null;
+
+  if (isMrCreate) {
+    const cached = getCachedMaterialRequestCreation(mrIdempotencyKey, mrFingerprint);
+    if (cached) {
+      console.log("[erpnext-proxy] Idempotent replay for Material Request", {
+        key: mrIdempotencyKey,
+        fingerprint: mrFingerprint,
+        mrName: cached.mrName,
+        status: cached.status,
+      });
+      res.setHeader("X-Idempotent-Replay", "true");
+      res.status(cached.status).json(cached.data);
+      return;
+    }
+
+    if (mrLockKey) {
+      const inflight = getInflightMaterialRequestPromise(mrLockKey);
+      if (inflight) {
+        console.log("[erpnext-proxy] Awaiting in-flight Material Request creation", {
+          lockKey: mrLockKey,
+        });
+        try {
+          const result = await inflight;
+          res.setHeader("X-Idempotent-Replay", "true");
+          res.status(result.status).json(result.data);
+          return;
+        } catch {
+          // If in-flight failed, fall through to attempt fresh request
+        }
+      }
+    }
+  }
+
   try {
-    const upstream = await fetch(targetUrl, {
-      method,
-      headers: upstreamHeaders(req),
-      body,
-      signal: AbortSignal.timeout(30_000),
-    });
+    const runFetch = async () => {
+      const resp = await fetch(targetUrl, {
+        method,
+        headers: upstreamHeaders(req),
+        body,
+        signal: AbortSignal.timeout(30_000),
+      });
+      const ct = resp.headers.get("content-type") ?? "";
+      let jsonBody: unknown;
+      let rawBuffer: Buffer | undefined;
+      if (ct.includes("application/json")) {
+        jsonBody = await resp.json();
+      } else {
+        rawBuffer = Buffer.from(await resp.arrayBuffer());
+      }
+      return { resp, ct, jsonBody, rawBuffer };
+    };
+
+    const fetchPromise = runFetch();
+    if (isMrCreate && mrLockKey) {
+      setInflightMaterialRequestPromise(
+        mrLockKey,
+        fetchPromise.then((res) => {
+          if (res.resp.ok && res.jsonBody) {
+            recordMaterialRequestCreation(
+              mrIdempotencyKey,
+              mrFingerprint,
+              res.resp.status,
+              res.jsonBody,
+            );
+          }
+          return {
+            status: res.resp.status,
+            data: res.jsonBody,
+            createdAt: Date.now(),
+          };
+        }),
+      );
+    }
+
+    const {
+      resp: upstream,
+      ct: contentType,
+      jsonBody: data,
+      rawBuffer,
+    } = await fetchPromise;
 
     const headers = responseHeaders(upstream);
 
@@ -1122,11 +1236,16 @@ export default async function handler(
       res.setHeader(key, value);
     }
 
-    // `fetch` has already decompressed the body. For JSON, re-send a parsed
-    // object; otherwise forward the (already-decompressed) raw bytes.
-    const contentType = upstream.headers.get("content-type") ?? "";
+    // For JSON, re-send parsed object; otherwise forward the raw bytes.
     if (contentType.includes("application/json")) {
-      const data = await upstream.json();
+      if (isMrCreate && upstream.ok && data) {
+        recordMaterialRequestCreation(
+          mrIdempotencyKey,
+          mrFingerprint,
+          upstream.status,
+          data,
+        );
+      }
       console.log(
         "[JSON RESPONSE]",
         upstream.status,
@@ -1155,7 +1274,7 @@ export default async function handler(
       return;
     }
 
-    const buffer = Buffer.from(await upstream.arrayBuffer());
+    const buffer = rawBuffer ?? Buffer.from([]);
     console.log(
       "[BUFFER RESPONSE]",
       upstream.status,
@@ -1175,6 +1294,7 @@ export default async function handler(
       error:
         "Unable to reach the application server. Please try again in a few seconds.",
       exc_type: "ProxyUpstreamError",
+      category: "BACKEND_UNAVAILABLE",
     });
   }
 }

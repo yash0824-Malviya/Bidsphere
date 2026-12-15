@@ -256,6 +256,12 @@ export const DASHBOARD_BY_ROLE: Record<AppRole, RoleDashboardConfig> = {
     roleLabel: ROLE_LABELS.department,
     statusLabel: "Department User",
   },
+  department_head: {
+    title: "Department Head Dashboard",
+    subtitle: "Review department requirements and manage material requests",
+    roleLabel: ROLE_LABELS.department_head,
+    statusLabel: "Department Head",
+  },
   executive: {
     title: "Executive Intake Dashboard",
     subtitle: "Enterprise Business Intake executive analytics",
@@ -297,6 +303,12 @@ export const DASHBOARD_BY_ROLE: Record<AppRole, RoleDashboardConfig> = {
     subtitle: "Review program impact, timing, milestones and customer requirements.",
     roleLabel: ROLE_LABELS.program_manager,
     statusLabel: "Program Manager",
+  },
+  crm_manager: {
+    title: "CRM Dashboard",
+    subtitle: "Manage leads, opportunities, sales pipeline and customer relationships.",
+    roleLabel: ROLE_LABELS.crm_manager,
+    statusLabel: "CRM Manager",
   },
 };
 

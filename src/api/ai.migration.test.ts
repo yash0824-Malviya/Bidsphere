@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+<<<<<<< HEAD
+import { ANTHROPIC_MODEL, DEFAULT_AI_MODEL, DEFAULT_ANTHROPIC_MODEL } from "../config/aiConfig";
+=======
 import { ANTHROPIC_MODEL, DEFAULT_ANTHROPIC_MODEL } from "../config/aiConfig";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import {
   buildLocalProcurementRecommendation,
   getAIProviderAvailability,
@@ -7,10 +11,18 @@ import {
 } from "./ai";
 import { scoreSuppliers } from "./supplierScoringEngine";
 
+<<<<<<< HEAD
+describe("Claude Haiku 5.5 AI Migration & Deduplication", () => {
+  it("centralizes model configuration to claude-haiku-5-5", () => {
+    expect(DEFAULT_AI_MODEL).toBe("claude-haiku-5-5");
+    expect(DEFAULT_ANTHROPIC_MODEL).toBe("claude-haiku-5-5");
+    expect(ANTHROPIC_MODEL).toBe("claude-haiku-5-5");
+=======
 describe("Claude Model Configuration & Deduplication", () => {
   it("centralizes model configuration to claude-3-5-sonnet-20241022", () => {
     expect(DEFAULT_ANTHROPIC_MODEL).toBe("claude-3-5-sonnet-20241022");
     expect(ANTHROPIC_MODEL).toBe("claude-3-5-sonnet-20241022");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   });
 
   it("exposes server-side Claude availability to clients", () => {

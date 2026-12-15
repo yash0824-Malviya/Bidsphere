@@ -142,6 +142,12 @@ export function createClmDependencies(): ClmDeps {
       }
       return blockers;
     },
+<<<<<<< HEAD
     notify: notifyClmAction,
   };
 }
+=======
+    notify: notifyClmAction,
+  };
+}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

@@ -73,7 +73,11 @@ function group(tree = renderEditor()) { return elements(tree).find(element => el
 function change(values: Record<string, unknown>) { const fieldGroup = group(); fieldGroup.props.onChange({ ...fieldGroup.props.values, ...values }); }
 function submit(tree = renderEditor()) { elements(tree).find(element => element.type === "form")!.props.onSubmit!({ preventDefault: vi.fn() }); }
 async function settle() { for (let i = 0; i < 12; i++) await Promise.resolve(); }
+<<<<<<< HEAD
+function validValues() { change({ contract_type: "Supply / Procurement Contract", contract_purpose: "Production tooling", description: "Supply tooling for the awarded project", contract_start_date: "2026-10-01", contract_end_date: "2027-09-30", custom_risk_level: "Medium", custom_inteva_signatory: "legal@example.test" }); }
+=======
 function validValues() { change({ contract_type: "Supply / Procurement Contract", contract_purpose: "Production tooling", description: "Supply tooling for the awarded project", contract_start_date: "2026-10-01", contract_end_date: "2027-09-30", custom_inteva_signatory: "legal@example.test" }); }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 beforeEach(() => {
   vi.clearAllMocks(); harness.retryInitial.mockReset(); harness.submitRfq.mockReset(); harness.slots = []; harness.capture = false; harness.metadataError = false; harness.role = "procurement_team"; harness.editorMode = "create_contract";
@@ -301,7 +305,11 @@ describe("RFQ-sourced Contract Request form", () => {
   it("persists missing terms and optional notes on the same existing initial Request before Contract creation", async () => {
     harness.editorMode = "request";
     Object.assign(harness.context, { can_request: true, can_create: false, can_decide: false, request_needs_details: true, decision: "Yes", request: { name: "CR-INITIAL", status: "Pending", assigned_role: "procurement_team", current_stage: "Procurement" } });
+<<<<<<< HEAD
+    validValues(); change({ internal_notes: "Team reviewed the initial RFQ request", custom_risk_level: "", custom_inteva_signatory: "" });
+=======
     validValues(); change({ internal_notes: "Team reviewed the initial RFQ request", custom_inteva_signatory: "" });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     const tree = renderEditor(); expect(textOf(tree)).toContain("Complete Contract Request"); expect(textOf(tree)).toContain("Save Contract Request Details"); expect(textOf(tree)).toContain("Additional request details");
     expect(elements(tree).filter(element => element.type === ClmFields).some(element => (element.props as unknown as Parameters<typeof ClmFields>[0]).fields.some(field => field.fieldname === "custom_inteva_signatory"))).toBe(false);
     submit(tree); await settle();
@@ -311,7 +319,11 @@ describe("RFQ-sourced Contract Request form", () => {
   });
   it("submits the request separately without collecting or creating a Legal review before Team processing", async () => {
     harness.editorMode = "request"; harness.context.can_create = false; harness.metadata.fields.Contract = [];
+<<<<<<< HEAD
+    validValues(); change({ custom_risk_level: "", custom_inteva_signatory: "" });
+=======
     validValues(); change({ custom_inteva_signatory: "" });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     const tree = renderEditor(); expect(textOf(tree)).toContain("Submit CLM Request"); expect(textOf(tree)).toContain("Request CLM from RFQ Award");
     expect(elements(tree).filter(element => element.type === ClmFields).some(element => (element.props as unknown as Parameters<typeof ClmFields>[0]).fields.some(field => field.fieldname === "custom_inteva_signatory"))).toBe(false);
     submit(tree); await settle();
@@ -389,7 +401,11 @@ describe("RFQ-sourced Contract Request form", () => {
     const fields = group().props;
     expect(fields.values).toMatchObject({ contract_purpose: "Award purpose", contract_value: 0, estimated_contract_value: 0 });
     expect(fields.values.contract_type).toBe(""); expect(fields.values.contract_start_date).toBeUndefined();
+<<<<<<< HEAD
+    expect(fields.values.custom_risk_level).toBe(""); expect(fields.values.custom_inteva_signatory).toBe("");
+=======
     expect(fields.values.custom_inteva_signatory).toBe("");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     expect(fields.fields.map(field => field.fieldname)).not.toContain("supplier");
     expect(harness.create).not.toHaveBeenCalled();
   });
@@ -404,7 +420,11 @@ describe("RFQ-sourced Contract Request form", () => {
     const locked = elements(tree).find(element => element.type === "fieldset" && elements(element.props.children).some(child => child.type === "legend" && textOf(child) === "Saved Contract Request details") && (element.props as { disabled?: boolean }).disabled) as ReactElement<{ disabled: boolean }>;
     expect(locked.props.disabled).toBe(true);
     expect(group().props.values).toMatchObject(saved);
+<<<<<<< HEAD
+    change({ custom_risk_level: "Medium", custom_inteva_signatory: "legal@example.test" }); submit(); await settle();
+=======
     change({ custom_inteva_signatory: "legal@example.test" }); submit(); await settle();
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     expect(harness.create).toHaveBeenCalledOnce();
     expect(harness.create.mock.calls[0][0].payload).toEqual({});
     for (const field of Object.keys(saved)) expect(harness.create.mock.calls[0][0].payload).not.toHaveProperty(field);
@@ -414,6 +434,14 @@ describe("RFQ-sourced Contract Request form", () => {
     expect(group().props.errors).toMatchObject({ contract_type: "Select a contract type.", description: "Contract Description is required.", contract_start_date: "Enter a valid Contract Start Date." });
     expect(harness.create).not.toHaveBeenCalled();
   });
+<<<<<<< HEAD
+  it("requires risk and the Legal signatory before creating and sends them separately from Request data", async () => {
+    validValues(); change({ custom_risk_level: "", custom_inteva_signatory: "" }); submit(); await settle();
+    expect(group().props.errors).toMatchObject({ custom_risk_level: "Assessed Contract Risk is required.", custom_inteva_signatory: "Legal Manager Signatory is required." });
+    expect(harness.create).not.toHaveBeenCalled();
+    change({ custom_risk_level: "High", custom_inteva_signatory: "legal@example.test" }); submit(); await settle();
+    expect(harness.create.mock.calls[0][0]).toMatchObject({ contract_fields: { custom_risk_level: "High", custom_inteva_signatory: "legal@example.test" } });
+=======
   it("requires the Legal signatory before creating and sends it separately from Request data", async () => {
     validValues(); change({ custom_inteva_signatory: "" }); submit(); await settle();
     expect(group().props.errors).toMatchObject({ custom_inteva_signatory: "Legal Manager Signatory is required." });
@@ -421,6 +449,7 @@ describe("RFQ-sourced Contract Request form", () => {
     expect(harness.create).not.toHaveBeenCalled();
     change({ custom_inteva_signatory: "legal@example.test" }); submit(); await settle();
     expect(harness.create.mock.calls[0][0]).toMatchObject({ contract_fields: { custom_inteva_signatory: "legal@example.test" } });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     expect(harness.create.mock.calls[0][0].payload).not.toHaveProperty("custom_risk_level");
     expect(harness.create.mock.calls[0][0].payload).not.toHaveProperty("custom_inteva_signatory");
   });
@@ -429,7 +458,11 @@ describe("RFQ-sourced Contract Request form", () => {
     submit(); await settle();
     expect(harness.create).toHaveBeenCalledOnce();
     const input = harness.create.mock.calls[0][0];
+<<<<<<< HEAD
+    expect(input).toMatchObject({ rfq: "RFQ-1", expected_modified: "award-revision", payload: { contract_type: "Supply / Procurement Contract", contract_purpose: "Production tooling", internal_notes: "Keep these notes" }, contract_fields: { custom_risk_level: "Medium", custom_inteva_signatory: "legal@example.test" } });
+=======
     expect(input).toMatchObject({ rfq: "RFQ-1", expected_modified: "award-revision", payload: { contract_type: "Supply / Procurement Contract", contract_purpose: "Production tooling", internal_notes: "Keep these notes" }, contract_fields: { custom_inteva_signatory: "legal@example.test" } });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     for (const key of ["supplier", "custom_rfq", "contract_value", "custom_clm_data", "supporting_document"]) expect(input.payload).not.toHaveProperty(key);
     expect(harness.saved).toHaveBeenCalledOnce();
   });
@@ -476,7 +509,11 @@ describe("RFQ-sourced Contract Request form", () => {
   });
   it("refreshes generated purpose and description for a changed award while retaining explicit inputs", async () => {
     harness.context.prefill.description = "Original awarded supplier description";
+<<<<<<< HEAD
+    change({ contract_type: "Service Agreement", contract_start_date: "2026-10-01", contract_end_date: "2027-09-30", internal_notes: "Keep these notes", custom_risk_level: "Medium", custom_inteva_signatory: "legal@example.test" });
+=======
     change({ contract_type: "Service Agreement", contract_start_date: "2026-10-01", contract_end_date: "2027-09-30", internal_notes: "Keep these notes", custom_inteva_signatory: "legal@example.test" });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     harness.create.mockRejectedValueOnce(new Error("The RFQ changed. Refresh its award.")); submit(); await settle();
     harness.summary.mockResolvedValue({ ...harness.context, rfq: { name: "RFQ-1", modified: "award-revision-2" }, source: { award: "AWARD-2" }, prefill: { ...harness.context.prefill, supplier: "SUP-2", custom_supplier_quotation: "SQ-2", contract_purpose: "New award purpose", description: "New awarded supplier description" } });
     elements(renderEditor()).find(element => element.type === "button" && textOf(element) === "Refresh award")!.props.onClick!(); await settle();
@@ -496,7 +533,11 @@ describe("RFQ-sourced Contract Request form", () => {
     harness.summary.mockResolvedValue({ ...harness.context, can_create: false, contract: { name: "CON-existing", status: "Pending Legal" }, can_open_contract: true });
     elements(renderEditor()).find(element => element.type === "button" && textOf(element) === "Refresh award")!.props.onClick!(); await settle();
     expect(textOf(renderEditor())).toContain("Contract already exists."); expect(textOf(renderEditor())).toContain("View Contract");
+<<<<<<< HEAD
+    expect(group().props.values).toMatchObject({ custom_risk_level: "Medium", custom_inteva_signatory: "legal@example.test" });
+=======
     expect(group().props.values).toMatchObject({ custom_inteva_signatory: "legal@example.test" });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     submit(); await settle(); expect(harness.create).toHaveBeenCalledOnce();
   });
   it("refreshes a partial Contract and resumes the same creation endpoint with saved Request terms", async () => {
@@ -518,7 +559,11 @@ describe("RFQ-sourced Contract Request form", () => {
     expect(harness.success).not.toHaveBeenCalled(); expect(harness.saved).not.toHaveBeenCalled(); expect(harness.navigate).not.toHaveBeenCalled();
     submit(refreshed); await settle();
     expect(harness.create).toHaveBeenCalledTimes(2);
+<<<<<<< HEAD
+    expect(harness.create.mock.calls[1][0]).toEqual({ rfq: "RFQ-1", expected_modified: "recovery-revision", payload: {}, contract_fields: { custom_risk_level: "Medium", custom_inteva_signatory: "legal@example.test" } });
+=======
     expect(harness.create.mock.calls[1][0]).toEqual({ rfq: "RFQ-1", expected_modified: "recovery-revision", payload: {}, contract_fields: { custom_inteva_signatory: "legal@example.test" } });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     expect(harness.request).not.toHaveBeenCalled();
   });
   it("preserves manual edits when metadata refetches", () => {

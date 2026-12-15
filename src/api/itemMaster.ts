@@ -13,6 +13,7 @@ import {
   type Filter,
 } from "./erpnext";
 import { getItemHsnFieldConfig, createInventoryItem } from "./inventory";
+import { computeBinAvailability } from "../utils/inventoryStock";
 import type { Item, Bin } from "../types/erpnext";
 import type { MaterialRequestProcurementType } from "../types/materialRequestWorkflow";
 import {
@@ -32,6 +33,15 @@ import {
   normalizeProcurementTypeValue,
   resolveItemProcurement,
 } from "../utils/itemProcurementInfer";
+import {
+  matchesStockStatusFilter,
+  type StockStatusFilterValue,
+} from "../utils/reorderPlanning";
+import {
+  DEFAULT_PAGE_SIZE,
+  paginateRows,
+  type StandardPagedResult,
+} from "../hooks/usePagination";
 
 const ITEM_DOCTYPE = "Item";
 const LOG_TAG = "[ItemMaster]";
@@ -156,7 +166,7 @@ export async function persistItemProcurementFields(
     });
     throw new Error(
       `Could not save Procurement Type/Category on Item "${code}". ` +
-        `Run: node scripts/setup-item-master-procurement.mjs — ${message}`,
+      `Run: node scripts/setup-item-master-procurement.mjs — ${message}`,
     );
   }
 }
@@ -185,8 +195,12 @@ export interface ItemMasterRecord {
   modified_by: string;
   image: string;
   warehouse: string;
-  /** Bin on-hand (actual_qty), summed/preferred warehouse. */
+  /** Distinct warehouses where this item currently holds stock (> 0). */
+  warehouses?: string[];
+  /** Bin on-hand (actual_qty), summed across warehouses. */
   current_stock: number;
+  /** Reserved qty across warehouses. */
+  reserved_qty: number;
   /** Free qty (actual − reserved) for planning display. */
   available_qty: number;
 }
@@ -196,7 +210,10 @@ export interface ItemMasterListFilters {
   procurementType?: MaterialRequestProcurementType | "";
   procurementCategory?: string;
   itemGroup?: string;
+  /** Expanded group names (e.g. parent category + subcategories, or ["__UNCATEGORIZED__"]). */
+  itemGroups?: string[];
   status?: ItemLifecycleStatus | "";
+  stockStatus?: StockStatusFilterValue | "";
   warehouse?: string;
   limit?: number;
 }
@@ -361,47 +378,108 @@ function mapRawItemRow(row: RawItemRow): ItemMasterRecord {
     image: String(row.image ?? "").trim(),
     warehouse: String(row.default_warehouse ?? "").trim(),
     current_stock: 0,
+    reserved_qty: 0,
     available_qty: 0,
   };
 }
 
+export interface AggregatedItemBin {
+  warehouse: string;
+  warehouses: string[];
+  current_stock: number;
+  reserved_qty: number;
+  available_qty: number;
+}
+
+export function aggregateBinsByItem(bins: Bin[]): Map<string, AggregatedItemBin> {
+  const byItem = new Map<
+    string,
+    {
+      current_stock: number;
+      reserved_qty: number;
+      byWh: Map<string, number>;
+    }
+  >();
+
+  for (const bin of bins) {
+    const code = String(bin.item_code ?? "").trim();
+    if (!code) continue;
+    const { currentStock, reservedQty } = computeBinAvailability(
+      bin.actual_qty,
+      bin.reserved_qty,
+    );
+    const wh = String(bin.warehouse ?? "").trim();
+
+    let entry = byItem.get(code);
+    if (!entry) {
+      entry = { current_stock: 0, reserved_qty: 0, byWh: new Map() };
+      byItem.set(code, entry);
+    }
+    entry.current_stock += currentStock;
+    entry.reserved_qty += reservedQty;
+    if (wh && currentStock > 0) {
+      entry.byWh.set(wh, (entry.byWh.get(wh) ?? 0) + currentStock);
+    }
+  }
+
+  const result = new Map<string, AggregatedItemBin>();
+  for (const [code, entry] of byItem.entries()) {
+    const warehouses = [...entry.byWh.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([wh]) => wh);
+    const { availableQty } = computeBinAvailability(
+      entry.current_stock,
+      entry.reserved_qty,
+    );
+    result.set(code, {
+      warehouse: warehouses.join(", "),
+      warehouses,
+      current_stock: entry.current_stock,
+      reserved_qty: entry.reserved_qty,
+      available_qty: availableQty,
+    });
+  }
+  return result;
+}
+
 async function fetchBinsForItems(
   codes: string[],
-): Promise<
-  Map<string, { warehouse: string; current_stock: number; available_qty: number }>
-> {
+  warehouseFilter?: string,
+): Promise<Map<string, AggregatedItemBin>> {
   if (codes.length === 0) return new Map();
   try {
-    const bins = await apiGet<Bin[]>(buildResourceUrl("Bin"), {
-      ...buildListConfig({
-        fields: ["item_code", "warehouse", "actual_qty", "reserved_qty"],
-        filters: [["item_code", "in", codes]],
-        limit_page_length: Math.max(codes.length * 3, 100),
-      }),
-      ...withSilent(),
-    });
-    const map = new Map<
-      string,
-      { warehouse: string; current_stock: number; available_qty: number }
-    >();
-    for (const bin of bins ?? []) {
-      const code = String(bin.item_code ?? "").trim();
-      if (!code) continue;
-      const actual = nonNegativeQty(bin.actual_qty);
-      const reserved = nonNegativeQty(bin.reserved_qty);
-      const available = Math.max(0, actual - reserved);
-      const existing = map.get(code);
-      // Prefer the bin with the highest on-hand for Item Master planning.
-      if (!existing || actual > existing.current_stock) {
-        map.set(code, {
-          warehouse: String(bin.warehouse ?? "").trim(),
-          current_stock: actual,
-          available_qty: available,
-        });
-      }
+    const baseFilters: Filter[] = warehouseFilter
+      ? [["warehouse", "=", warehouseFilter]]
+      : [];
+    let bins: Bin[] = [];
+
+    if (codes.length > 100) {
+      // Avoid 414 URI Too Long when Item Master loads hundreds/thousands of items.
+      bins =
+        (await apiGet<Bin[]>(buildResourceUrl("Bin"), {
+          ...buildListConfig({
+            fields: ["item_code", "warehouse", "actual_qty", "reserved_qty"],
+            filters: baseFilters,
+            limit_page_length: 2000,
+          }),
+          ...withSilent(),
+        })) ?? [];
+    } else {
+      bins =
+        (await apiGet<Bin[]>(buildResourceUrl("Bin"), {
+          ...buildListConfig({
+            fields: ["item_code", "warehouse", "actual_qty", "reserved_qty"],
+            filters: [...baseFilters, ["item_code", "in", codes]],
+            limit_page_length: Math.max(codes.length * 5, 100),
+          }),
+          ...withSilent(),
+        })) ?? [];
     }
-    return map;
-  } catch {
+
+    return aggregateBinsByItem(bins);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn("[ItemMaster] fetchBinsForItems failed:", err);
     return new Map();
   }
 }
@@ -464,7 +542,16 @@ export function matchesItemMasterFilters(
     if (rowCat.toLowerCase() !== want.toLowerCase()) return false;
   }
 
-  if (group) {
+  if (filters.itemGroups && filters.itemGroups.length > 0) {
+    const wantsUncat = filters.itemGroups.includes("__UNCATEGORIZED__");
+    const rowGroup = normFilterValue(row.item_group);
+    if (wantsUncat && !rowGroup) {
+      /* matches uncategorized */
+    } else {
+      const lowered = new Set(filters.itemGroups.map((g) => g.toLowerCase()));
+      if (!rowGroup || !lowered.has(rowGroup.toLowerCase())) return false;
+    }
+  } else if (group) {
     if (normFilterValue(row.item_group) !== group) return false;
   }
 
@@ -484,10 +571,18 @@ export function matchesItemMasterFilters(
   }
 
   if (warehouse) {
-    const rowWh =
-      normFilterValue(row.warehouse) ||
-      normFilterValue(row.default_warehouse);
-    if (rowWh !== warehouse) return false;
+    const hasMatch =
+      row.warehouses?.includes(warehouse) ||
+      normFilterValue(row.warehouse) === warehouse ||
+      normFilterValue(row.default_warehouse) === warehouse;
+    if (!hasMatch) return false;
+  }
+
+  if (
+    filters.stockStatus &&
+    !matchesStockStatusFilter(row.available_qty, filters.stockStatus)
+  ) {
+    return false;
   }
 
   return true;
@@ -547,14 +642,14 @@ async function fetchItemMasterRows(
         removedFields: [...removedFields],
         sample: rows[0]
           ? {
-              item_code: rows[0].item_code,
-              item_name: rows[0].item_name,
-              item_group: rows[0].item_group,
-              stock_uom: rows[0].stock_uom,
-              custom_procurement_type: rows[0].custom_procurement_type,
-              custom_procurement_category: rows[0].custom_procurement_category,
-              safety_stock: rows[0].safety_stock,
-            }
+            item_code: rows[0].item_code,
+            item_name: rows[0].item_name,
+            item_group: rows[0].item_group,
+            stock_uom: rows[0].stock_uom,
+            custom_procurement_type: rows[0].custom_procurement_type,
+            custom_procurement_category: rows[0].custom_procurement_category,
+            safety_stock: rows[0].safety_stock,
+          }
           : null,
       });
 
@@ -752,7 +847,12 @@ export async function listItemMaster(
     procurementType: filters.procurementType || undefined,
     procurementCategory: filters.procurementCategory?.trim() || undefined,
     itemGroup: filters.itemGroup?.trim() || undefined,
+    itemGroups:
+      filters.itemGroups && filters.itemGroups.length > 0
+        ? filters.itemGroups
+        : undefined,
     status: filters.status || undefined,
+    stockStatus: filters.stockStatus || undefined,
     warehouse: filters.warehouse?.trim() || undefined,
     limit: filters.limit,
   };
@@ -796,14 +896,19 @@ export async function listItemMaster(
   // Resolve for display + filter alignment (typed category master).
   rows = rows.map(withResolvedProcurement);
 
-  const binMap = await fetchBinsForItems(rows.map((r) => r.item_code));
+  const binMap = await fetchBinsForItems(
+    rows.map((r) => r.item_code),
+    activeFilters.warehouse,
+  );
   rows = rows.map((row) => {
     const bin = binMap.get(row.item_code);
     if (!bin) return row;
     return {
       ...row,
-      warehouse: row.default_warehouse || bin.warehouse,
+      warehouse: bin.warehouse || row.default_warehouse,
+      warehouses: bin.warehouses,
       current_stock: bin.current_stock,
+      reserved_qty: bin.reserved_qty,
       available_qty: bin.available_qty,
     };
   });
@@ -811,6 +916,28 @@ export async function listItemMaster(
   return rows
     .filter((row) => matchesItemMasterFilters(row, activeFilters))
     .filter((row) => matchesClientSearch(row, search));
+}
+
+/**
+ * Server-side paginated Item Master list: applies all filters, warehouse bin
+ * aggregation, and post-aggregation stock status filter BEFORE pagination,
+ * stably orders by `item_name` then `item_code`, and returns
+ * `{ data, total, page, page_size, total_pages }`.
+ */
+export async function listItemMasterPaged(
+  filters: ItemMasterListFilters & { page?: number; page_size?: number } = {},
+): Promise<StandardPagedResult<ItemMasterRecord>> {
+  const allRows = await listItemMaster(filters);
+  const sorted = [...allRows].sort(
+    (a, b) =>
+      a.item_name.localeCompare(b.item_name) ||
+      a.item_code.localeCompare(b.item_code),
+  );
+  return paginateRows(
+    sorted,
+    filters.page ?? 1,
+    filters.page_size ?? DEFAULT_PAGE_SIZE,
+  );
 }
 
 export async function getItemMaster(
@@ -827,8 +954,10 @@ export async function getItemMaster(
     const binMap = await fetchBinsForItems([code]);
     const bin = binMap.get(code);
     if (bin) {
-      record.warehouse = record.default_warehouse || bin.warehouse;
+      record.warehouse = bin.warehouse || record.default_warehouse;
+      record.warehouses = bin.warehouses;
       record.current_stock = bin.current_stock;
+      record.reserved_qty = bin.reserved_qty;
       record.available_qty = bin.available_qty;
     }
     return record;
@@ -1033,7 +1162,7 @@ export async function createItemMaster(
   if (!record.procurement_type) {
     throw new Error(
       `Item "${code}" was created but Procurement Type was not saved in ERPNext. ` +
-        "Run: node scripts/setup-item-master-procurement.mjs",
+      "Run: node scripts/setup-item-master-procurement.mjs",
     );
   }
   return record;
@@ -1154,8 +1283,8 @@ export async function backfillItemProcurementFields(options?: {
       // eslint-disable-next-line no-console
       console.info(
         `${LOG_TAG} backfill ${row.item_code}: ` +
-          `${row.procurement_type || "(empty)"}/${row.procurement_category || "(empty)"} → ` +
-          `${resolved.procurement_type}/${resolved.procurement_category}`,
+        `${row.procurement_type || "(empty)"}/${row.procurement_category || "(empty)"} → ` +
+        `${resolved.procurement_type}/${resolved.procurement_category}`,
       );
     } catch (err) {
       failed += 1;

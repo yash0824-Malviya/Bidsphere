@@ -493,12 +493,16 @@ export default function SupplierRFQPage() {
                   uom: it.uom || "Nos",
                   unit_price: it.rate || 0,
                   delivery_days:
+<<<<<<< HEAD
+                    (it as { lead_time_days?: number }).lead_time_days || 7,
+=======
                     (it as { lead_time_days?: number }).lead_time_days || 0,
                   expected_delivery_date:
                     (it as { expected_delivery_date?: string }).expected_delivery_date ||
                     (it as { delivery_date?: string }).delivery_date ||
                     (it as { schedule_date?: string }).schedule_date ||
                     ((it as { lead_time_days?: number }).lead_time_days ? isoDateOffset((it as { lead_time_days?: number }).lead_time_days!) : ""),
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                   notes: "",
                 }));
               }
@@ -560,12 +564,16 @@ export default function SupplierRFQPage() {
                   uom: it.uom || "Nos",
                   unit_price: it.rate || 0,
                   delivery_days:
+<<<<<<< HEAD
+                    (it as { lead_time_days?: number }).lead_time_days || 7,
+=======
                     (it as { lead_time_days?: number }).lead_time_days || 0,
                   expected_delivery_date:
                     (it as { expected_delivery_date?: string }).expected_delivery_date ||
                     (it as { delivery_date?: string }).delivery_date ||
                     (it as { schedule_date?: string }).schedule_date ||
                     ((it as { lead_time_days?: number }).lead_time_days ? isoDateOffset((it as { lead_time_days?: number }).lead_time_days!) : ""),
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                   notes: "",
                 }));
               }

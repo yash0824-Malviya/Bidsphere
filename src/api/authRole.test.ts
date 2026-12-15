@@ -71,6 +71,36 @@ describe("server-owned client role resolution", () => {
       .resolves.toMatchObject({ role: "legal", full_name: "Contract Reviewer" });
   });
 
+<<<<<<< HEAD
+  it("authenticates admin@netlink.com as admin and formats profile as Admin", async () => {
+    mocks.post.mockResolvedValue(loginResponse({
+      message: "Logged In",
+      name: "admin@netlink.com",
+      email: "admin@netlink.com",
+      full_name: "Admin",
+      role: "admin",
+      access_token: "signed-admin-fixture",
+      erpnext_roles: ["Accounts Manager", "System Manager"],
+    }));
+
+    await expect(loginWithPassword("admin@netlink.com", "fixture-password"))
+      .resolves.toMatchObject({ role: "admin", full_name: "Admin" });
+    expect(mocks.apiGet).not.toHaveBeenCalled();
+    expect(mocks.writeAccessToken).toHaveBeenCalledWith("signed-admin-fixture", false);
+  });
+
+  it("preserves the authenticated Admin role and label after session restore", () => {
+    expect(restoreAuthenticatedUserProfile({
+      name: "admin@netlink.com",
+      email: "admin@netlink.com",
+      full_name: "Admin",
+      role: "admin",
+      erpnext_roles: ["Accounts Manager", "System Manager"],
+    })).toMatchObject({ role: "admin", full_name: "Admin" });
+  });
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   it.each([
     ["procurement.team@netlink.com", "procurement_team"],
     ["procurement.manager@netlink.com", "procurement"],

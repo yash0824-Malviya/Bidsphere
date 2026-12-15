@@ -69,6 +69,7 @@ export interface RfqQuoteRound {
   reason_code: string;
   remarks: string;
   status: RfqRoundStatus;
+  created_by?: string;
   created_by_user?: string;
   creation?: string;
   modified?: string;
@@ -152,22 +153,31 @@ export async function ensureInitialRfqQuoteRound(
   return parseApiJson(res);
 }
 
-export async function createNextRfqQuoteRound(input: {
+export interface CreateNextRfqQuoteRoundInput {
   rfqName: string;
   reasonCode: RfqRoundReasonCode;
   remarks: string;
   createdBy: string;
+  validTill?: string;
+  launchNow?: boolean;
+  status?: RfqRoundStatus;
   /** Suppliers associated with this round document snapshot. */
   associateSuppliers?: Array<{
     supplier: string;
     supplier_name?: string;
+    email_id?: string;
   }>;
   /** Suppliers to invite on the RFQ after the round is created. */
   inviteSuppliers?: Array<{
     supplier: string;
     supplier_name?: string;
+    email_id?: string;
   }>;
-}): Promise<CreateNextRfqQuoteRoundResult> {
+}
+
+export async function createNextRfqQuoteRound(
+  input: CreateNextRfqQuoteRoundInput,
+): Promise<CreateNextRfqQuoteRoundResult> {
   const res = await bidsphereApiFetch("/api/rfq-quote-round?action=create-next", {
     method: "POST",
     json: {
@@ -175,6 +185,9 @@ export async function createNextRfqQuoteRound(input: {
       reason_code: input.reasonCode,
       remarks: input.remarks,
       created_by: input.createdBy,
+      valid_till: input.validTill,
+      launch_now: input.launchNow,
+      status: input.status,
       associate_suppliers: input.associateSuppliers,
       invite_suppliers: input.inviteSuppliers ?? input.associateSuppliers,
     },
@@ -196,6 +209,18 @@ export async function activateRfqQuoteRound(
   const res = await bidsphereApiFetch("/api/rfq-quote-round?action=activate", {
     method: "POST",
     json: { round_name: roundName, created_by: createdBy },
+  });
+  const json = await parseApiJson<{ round: RfqQuoteRound }>(res);
+  return json.round;
+}
+
+export async function closeRfqQuoteRound(
+  roundName: string,
+  closedBy?: string,
+): Promise<RfqQuoteRound> {
+  const res = await bidsphereApiFetch("/api/rfq-quote-round?action=close", {
+    method: "POST",
+    json: { round_name: roundName, created_by: closedBy },
   });
   const json = await parseApiJson<{ round: RfqQuoteRound }>(res);
   return json.round;

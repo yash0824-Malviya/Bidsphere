@@ -128,6 +128,7 @@ export const PROCUREMENT_SPEND_CATEGORIES = [
   "Packaging",
   "Services",
   "Miscellaneous",
+  "Uncategorized",
 ] as const;
 
 export type ProcurementSpendCategory =
@@ -145,6 +146,7 @@ export const PROCUREMENT_SPEND_CATEGORY_COLORS: Record<
   Packaging: "#10B981",
   Services: "#8B5CF6",
   Miscellaneous: "#64748B",
+  Uncategorized: "#94A3B8",
 };
 
 export type SpendCategoryPeriod = "month" | "3m" | "6m" | "ytd";
@@ -179,7 +181,7 @@ export function bucketProcurementSpendCategory(
   itemGroup?: string,
 ): ProcurementSpendCategory {
   const g = (itemGroup ?? "").trim().toLowerCase();
-  if (!g) return "Miscellaneous";
+  if (!g || g === "uncategorized" || g === "none") return "Uncategorized";
   if (/raw\s*material|steel|plastic|resin|metal|fabric|chemical|sheet|alloy/.test(g)) {
     return "Raw Material";
   }
@@ -367,6 +369,49 @@ export function computeMonthlyPoSpend(pos: DashboardPoLite[]): PoSpendSeriesPoin
     month: row.month,
     amount: byKey.get(keys[i]) ?? 0,
   }));
+}
+
+export interface ProcurementSpendMetrics {
+  ytdSpend: number;
+  ytdSpendDisplay: string;
+  count: number;
+  avgPoValue: number;
+  avgPoValueDisplay: string;
+  monthlyTrend: PoSpendSeriesPoint[];
+}
+
+/**
+ * Shared calculation for Total Spend (YTD), Monthly Spend Trend, and Avg PO Value.
+ * Strictly uses submitted POs (docstatus = 1) within the YTD date range.
+ */
+export function computeProcurementPoSpendMetrics(
+  pos: Array<DashboardPoLite | { docstatus?: number; grand_total?: number; total?: number; transaction_date?: string; modified?: string }>,
+  ytdStart?: string,
+): ProcurementSpendMetrics {
+  const ytd = ytdStart || `${new Date().getFullYear()}-01-01`;
+  const submittedYtdPos = pos.filter((p) => {
+    const isSubmitted = "docstatus" in p ? p.docstatus === 1 : true;
+    const date = p.transaction_date || (p as { modified?: string }).modified;
+    const isYtd = date ? date.slice(0, 10) >= ytd : false;
+    return isSubmitted && isYtd;
+  });
+
+  const count = submittedYtdPos.length;
+  let ytdSpend = 0;
+  for (const p of submittedYtdPos) {
+    ytdSpend += Number(p.grand_total ?? (p as { total?: number }).total ?? 0);
+  }
+  const avgPoValue = count > 0 ? ytdSpend / count : 0;
+  const monthlyTrend = computeMonthlyPoSpend(submittedYtdPos as DashboardPoLite[]);
+
+  return {
+    ytdSpend,
+    ytdSpendDisplay: formatCurrencyCompact(ytdSpend),
+    count,
+    avgPoValue,
+    avgPoValueDisplay: count > 0 ? formatCurrencyCompact(avgPoValue) : "—",
+    monthlyTrend,
+  };
 }
 
 function mapItemGroupToEnterpriseCategory(

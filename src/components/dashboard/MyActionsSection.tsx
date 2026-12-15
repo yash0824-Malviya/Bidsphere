@@ -43,7 +43,11 @@ export default function MyActionsSection({
       count: mrsAwaitingAction,
       icon: FileSpreadsheet,
       iconBg: "bg-[#EEF4FF] text-[#1554D1]",
+<<<<<<< HEAD
+      route: "/material-requests?status=Forwarded+to+Procurement",
+=======
       route: "/material-requests/procurement",
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       actionText: "Process MRs",
       badgeColor: "bg-[#FEF2F2] text-[#DC2626]",
     },
@@ -120,7 +124,11 @@ export default function MyActionsSection({
       count: reverseBidsRequiringAction,
       icon: Gavel,
       iconBg: "bg-[#FEF2F2] text-[#DC2626]",
+<<<<<<< HEAD
+      route: "/sourcing/reverse-bidding",
+=======
       route: "/reverse-bidding",
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       actionText: "Manage Auctions",
       badgeColor: "bg-[#FFFBEB] text-[#D97706]",
     },

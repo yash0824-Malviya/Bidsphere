@@ -7,7 +7,12 @@ import ClmDocuments from "./ClmDocuments";
 import ClmPdfPreview from "./ClmPdfPreview";
 import ContractPdfPreviewModal from "./ContractPdfPreviewModal";
 import { CLM_BUTTON, CLM_INPUT, CLM_PRIMARY } from "./ClmFields";
+<<<<<<< HEAD
+
+import { formatDisplayDateTime } from "../../utils/format";
+=======
 import { generateId } from "../../utils/id";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 const text = (value: unknown) => value == null || value === "" ? "—" : String(value).replace(/<[^>]*>/g, "");
 type Props = { detail: ClmDetail; fields: ClmField[]; busy: boolean; onAction: (action: string, comment: string, payload?: Record<string, unknown>, expectedModified?: string) => Promise<void> };
@@ -18,11 +23,70 @@ function signatureEvidence(detail: ClmDetail, party: "supplier" | "inteva") {
 
 /** Current-version receipts only; superseded signatures remain in history. */
 export function RfqSignatureApprovals({ detail }: { detail: ClmDetail }) {
+<<<<<<< HEAD
+  return (
+    <section aria-label="Contract signature records" className="mt-5 border-t border-slate-200 pt-4">
+      <h3 className="mb-3 font-semibold text-slate-900 text-sm">Contract signatures</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {(["inteva", "supplier"] as const).map((party) => {
+          const receipt = signatureEvidence(detail, party);
+          const status = party === "inteva" ? detail.signature_workflow?.legal_status : detail.signature_workflow?.supplier_status;
+          const statusVal = status || (receipt ? "Signed" : "Pending");
+          const isSigned = statusVal === "Signed";
+
+          return (
+            <section key={party} className="min-w-0 rounded-lg border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                <h4 className="text-xs font-bold text-slate-800">
+                  {party === "inteva" ? "Legal Manager Signature" : "Supplier Signature"}
+                </h4>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                  isSigned ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200"
+                }`}>
+                  {statusVal}
+                </span>
+              </div>
+              <dl className="mt-2.5 space-y-1.5 text-xs text-slate-600">
+                <div>
+                  <dt className="inline text-slate-500">Status: </dt>
+                  <dd className="inline font-semibold text-slate-800">{statusVal}</dd>
+                </div>
+                <div>
+                  <dt className="inline text-slate-500">Signer: </dt>
+                  <dd className="inline font-semibold text-slate-800 break-words">{text(receipt?.full_legal_name || receipt?.typed_name)}</dd>
+                </div>
+                <div>
+                  <dt className="inline text-slate-500">Signed By / Email: </dt>
+                  <dd className="inline break-words text-slate-700">{text(receipt?.by)}</dd>
+                </div>
+                <div>
+                  <dt className="inline text-slate-500">Signed At: </dt>
+                  <dd className="inline font-medium text-slate-800">{text(receipt?.at)}</dd>
+                </div>
+                <div>
+                  <dt className="inline text-slate-500">Version: </dt>
+                  <dd className="inline text-slate-700">{text(receipt?.version)}</dd>
+                </div>
+                {receipt?.signature_comment && (
+                  <div>
+                    <dt className="inline text-slate-500">Comments / Rationale: </dt>
+                    <dd className="inline whitespace-pre-wrap break-words text-slate-700">{receipt.signature_comment}</dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+=======
   return <section aria-label="Contract signature records" className="mt-5 border-t border-slate-200 pt-4"><h3 className="mb-3 font-semibold">Contract signatures</h3><div className="grid gap-3 sm:grid-cols-2">{(["inteva", "supplier"] as const).map(party => {
     const receipt = signatureEvidence(detail, party);
     const status = party === "inteva" ? detail.signature_workflow?.legal_status : detail.signature_workflow?.supplier_status;
     return <section key={party} className="min-w-0 rounded-lg border border-slate-200 p-3"><h4 className="text-sm font-semibold">{party === "inteva" ? "Legal Manager Signature" : "Supplier Signature"}</h4><dl className="mt-2 space-y-1 text-sm"><div><dt className="inline text-slate-500">Status: </dt><dd className="inline font-medium">{status || (receipt ? "Signed" : "Pending")}</dd></div><div><dt className="inline text-slate-500">Signer: </dt><dd className="inline break-words">{text(receipt?.full_legal_name || receipt?.typed_name)}</dd></div><div><dt className="inline text-slate-500">Signed By / Email: </dt><dd className="inline break-words">{text(receipt?.by)}</dd></div><div><dt className="inline text-slate-500">Signed At: </dt><dd className="inline">{text(receipt?.at)}</dd></div><div><dt className="inline text-slate-500">Version: </dt><dd className="inline">{text(receipt?.version)}</dd></div>{receipt?.signature_comment && <div><dt className="inline text-slate-500">Comments / Rationale: </dt><dd className="inline whitespace-pre-wrap break-words">{receipt.signature_comment}</dd></div>}</dl></section>;
   })}</div></section>;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 
 /** Display server-authorized signing readiness; this component never grants an action. */
@@ -31,6 +95,91 @@ export default function RfqContractSigning({ detail, fields, busy, onAction }: P
   const workflow = rfqClmWorkflowView(detail.record);
   if (!workflow || !["signature", "finance_review", "procurement", "completed"].includes(workflow.phase)) return null;
   const readiness = detail.signature_workflow;
+<<<<<<< HEAD
+  const supplierReceipt = signatureEvidence(detail, "supplier");
+  const legalReceipt = signatureEvidence(detail, "inteva");
+  const supplierStatus = readiness?.supplier_status || (supplierReceipt ? "Signed" : "Pending");
+  const legalStatus = readiness?.legal_status || (legalReceipt ? "Signed" : "Pending");
+  const signedContracts = (detail.signatures || []).filter(row => row.version === detail.record.custom_current_version && !!row.file_id);
+  const granted = detail.actions.some(action => (typeof action === "string" ? action : action.action) === "sign");
+  const legalPending = workflow.phase === "signature" && readiness?.is_legal_signatory && legalStatus === "Pending";
+  const canSign = !!legalPending && readiness?.can_sign === true && granted;
+
+  return (
+    <section aria-label="Contract signatures" className="min-w-0 rounded-xl border border-blue-200 bg-blue-50/40 p-4 sm:p-5 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-blue-100 pb-3">
+        <h2 className="font-bold text-slate-900 text-sm">
+          {legalPending ? "E-SIGNATURE REQUIRED" : "Contract signatures"}
+        </h2>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" aria-live="polite">
+          <div className="flex items-center gap-2">
+            <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs border ${
+              supplierStatus === "Signed" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-900 border-amber-200"
+            }`}>
+              Supplier Signature: <strong>{supplierStatus}</strong>
+            </span>
+            {supplierReceipt && (
+              <span className="text-slate-500 text-[11px] font-medium hidden md:inline">
+                ({text(supplierReceipt.full_legal_name || supplierReceipt.typed_name || supplierReceipt.by)} · {formatDisplayDateTime(supplierReceipt.at)})
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs border ${
+              legalStatus === "Signed" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-900 border-amber-200"
+            }`}>
+              Legal Manager Signature: <strong>{legalStatus}</strong>
+            </span>
+            {legalReceipt && (
+              <span className="text-slate-500 text-[11px] font-medium hidden md:inline">
+                ({text(legalReceipt.full_legal_name || legalReceipt.typed_name || legalReceipt.by)} · {formatDisplayDateTime(legalReceipt.at)})
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {workflow.phase === "finance_review" && legalStatus === "Signed" && (
+        <p role="status" className="mt-2.5 text-xs font-medium text-slate-600">
+          Legal Manager signature completed. Contract is now pending Finance Approval.
+        </p>
+      )}
+      {workflow.phase === "signature" && readiness?.blocked_reason && (
+        <p role="status" className="mt-2.5 text-xs font-medium text-slate-600">
+          {readiness.blocked_reason}
+        </p>
+      )}
+      {workflow.phase === "signature" && readiness?.can_review && (
+        <div className="mt-3.5 flex flex-wrap gap-2.5">
+          <button className={CLM_BUTTON} type="button" disabled={busy} onClick={() => setReview(detail)}>
+            Review Documents
+          </button>
+          {legalPending && (
+            <button className={CLM_PRIMARY} type="button" disabled={busy || !canSign} onClick={() => setReview(detail)}>
+              E-Sign Contract
+            </button>
+          )}
+        </div>
+      )}
+      {legalStatus === "Signed" && signedContracts.length > 0 && (
+        <div className="mt-3.5">
+          <ClmDocuments doctype="Contract" record={detail.record} fields={[]} signatures={signedContracts} signedOnly />
+        </div>
+      )}
+      {review && (
+        <SigningWorkspace
+          key={`${review.record.name}:${review.record.modified}`}
+          detail={review}
+          fields={fields}
+          busy={busy}
+          canSign={canSign}
+          onAction={onAction}
+          onClose={() => setReview(null)}
+        />
+      )}
+    </section>
+  );
+=======
   const supplierStatus = readiness?.supplier_status || (signatureEvidence(detail, "supplier") ? "Signed" : "Pending");
   const legalStatus = readiness?.legal_status || (signatureEvidence(detail, "inteva") ? "Signed" : "Pending");
   const signedContract = [...(detail.signatures || [])].reverse().find(row => row.version === detail.record.custom_current_version && !!row.file_id);
@@ -45,6 +194,7 @@ export default function RfqContractSigning({ detail, fields, busy, onAction }: P
     {legalStatus === "Signed" && signedContract && <div className="mt-3"><ClmDocuments doctype="Contract" record={detail.record} fields={[]} signatures={[signedContract]} signedOnly /></div>}
     {review && <SigningWorkspace key={`${review.record.name}:${review.record.modified}`} detail={review} fields={fields} busy={busy} canSign={canSign} onAction={onAction} onClose={() => setReview(null)} />}
   </section>;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 
 export function SigningWorkspace({ detail, fields, busy, canSign, onAction, onClose, supplierSigner = false, purpose = "sign" }: Props & { canSign: boolean; onClose: () => void; supplierSigner?: boolean; purpose?: "accept" | "sign" }) {
@@ -52,7 +202,11 @@ export function SigningWorkspace({ detail, fields, busy, canSign, onAction, onCl
   const [error, setError] = useState(""); const [attempt, setAttempt] = useState(0);
   const [actionError, setActionError] = useState("");
   const [fullLegalName, setFullLegalName] = useState(""); const [consent, setConsent] = useState(false); const [comment, setComment] = useState("");
+<<<<<<< HEAD
+  const [requestId] = useState(() => globalThis.crypto.randomUUID());
+=======
   const [requestId] = useState(() => generateId());
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const [previewOpen, setPreviewOpen] = useState(false);
   const [signerEmail, setSignerEmail] = useState("");
   const [signatoryRole, setSignatoryRole] = useState("");
@@ -134,7 +288,11 @@ export function SigningWorkspace({ detail, fields, busy, canSign, onAction, onCl
     <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 p-3 sm:p-4"><button type="button" className={CLM_BUTTON} disabled={busy} onClick={onClose}>Cancel</button>{showSigner && <button type="submit" form={formId} className={CLM_PRIMARY} disabled={!ready}>{busy ? acceptance ? "Saving acceptance…" : "Persisting signature…" : acceptance ? "Confirm Contract Acceptance" : "Confirm & Sign Contract"}</button>}</footer>
   </div>
   </div>;
+<<<<<<< HEAD
   const workspace = <>{modal}{previewOpen && document && <ContractPdfPreviewModal contractId={record.name} preview={{ url: document.url, type: "application/pdf", name: `${record.name}-approved.pdf`, bytes: document.bytes }} onClose={() => setPreviewOpen(false)} />}</>;
+=======
+  const workspace = <>{modal}{previewOpen && document && <ContractPdfPreviewModal contractId={record.name} preview={{ url: document.url, type: "application/pdf", name: `${record.name}-approved.pdf`, bytes: document.bytes }} onClose={() => setPreviewOpen(false)} />}</>;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   // Escape the app shell so its fixed sidebar cannot cover the signing workspace.
   return typeof globalThis.document === "undefined" ? workspace : createPortal(workspace, globalThis.document.body);
 }

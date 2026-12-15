@@ -758,6 +758,7 @@ async function buildRoundSnapshotFromRfq(
     createdBy: string;
     previousRound?: string;
     status: RfqRoundStatus;
+    validTill?: string;
     /** When set, only these suppliers are stored on the round (not the full RFQ list). */
     associateSuppliersOnly?: RfqSupplierRow[];
   },
@@ -797,7 +798,7 @@ async function buildRoundSnapshotFromRfq(
     if (looksLikeUser) payload[createdByField] = createdBy;
   }
   if (meta.has("created_on")) payload.created_on = now;
-  if (meta.has("is_latest")) payload.is_latest = 1;
+  if (meta.has("is_latest")) payload.is_latest = opts.status === "Active" ? 1 : 0;
   if (meta.has("copied_form") && opts.previousRound) {
     payload.copied_form = opts.previousRound;
   }
@@ -810,7 +811,9 @@ async function buildRoundSnapshotFromRfq(
     payload.message_for_supplier = rfq.message_for_supplier ?? "";
   }
   if (meta.has("terms")) payload.terms = rfq.terms ?? "";
-  if (meta.has("valid_till")) payload.valid_till = rfq.valid_till ?? "";
+  if (meta.has("valid_till")) {
+    payload.valid_till = opts.validTill?.trim() || rfq.valid_till || "";
+  }
 
   if (meta.has("items")) {
     payload.items = mapRfqItemsToRoundItems(rfq.items ?? []);
@@ -894,16 +897,31 @@ export async function ensureInitialRfqRoundCore(input: {
   if (!rfqName) throw new RfqQuoteRoundError("RFQ name is required.", 400);
 
   const existing = await listRfqRoundsCore(rfqName);
+  const rfq = await getRfq(cfg, rfqName);
   if (existing.length > 0) {
-    const active =
-      existing.find((r) => r.status === "Active") ??
-      existing[existing.length - 1];
-    return { round: active, created: false };
+    const active = existing.find((r) => r.status === "Active");
+    if (active) {
+      return { round: active, created: false };
+    }
+    // Auto-activate initial draft round when RFQ is submitted or suppliers are present
+    const latest = existing[existing.length - 1];
+    if (latest && (rfq.docstatus === 1 || (rfq.suppliers && rfq.suppliers.length > 0))) {
+      try {
+        const meta = await getRoundMetaFieldnames(cfg);
+        const actPayload: Record<string, unknown> = { status: "Active" };
+        if (meta.has("is_latest")) actPayload.is_latest = 1;
+        const activated = await updateRoundDoc(cfg, latest.name, actPayload);
+        await syncRfqToRound(cfg, rfq, activated);
+        return { round: activated, created: false };
+      } catch (err) {
+        logQuoteRoundFailure("Failed to auto-activate initial round for submitted RFQ", { rfqName }, err);
+      }
+    }
+    return { round: latest ?? existing[0], created: false };
   }
 
-  const rfq = await getRfq(cfg, rfqName);
   const status: RfqRoundStatus =
-    rfq.docstatus === 1 ? "Active" : "Draft";
+    rfq.docstatus === 1 || (rfq.suppliers && rfq.suppliers.length > 0) ? "Active" : "Draft";
   const createdBy = input.createdBy?.trim() || "Procurement";
 
   const createPayload = await buildRoundSnapshotFromRfq(cfg, rfq, 1, {
@@ -959,6 +977,9 @@ export async function createNextRfqRoundCore(input: {
   reasonCode: string;
   remarks: string;
   createdBy: string;
+  validTill?: string;
+  status?: RfqRoundStatus;
+  launchNow?: boolean;
   /** Suppliers stored on the new round document snapshot. */
   associateSuppliers?: InviteSupplierInput[];
   /** Suppliers to append on the RFQ and email after the round is created. */
@@ -977,6 +998,8 @@ export async function createNextRfqRoundCore(input: {
   } catch (err) {
     throw mapStepFailure("validate", err);
   }
+
+  const isDraft = input.launchNow === false || input.status === "Draft";
 
   const inviteList = (input.inviteSuppliers ?? []).filter((s) =>
     String(s.supplier ?? "").trim(),
@@ -1020,7 +1043,8 @@ export async function createNextRfqRoundCore(input: {
   });
   assertRoundNumberAvailable(rounds, rfqName, nextNumber);
 
-  if (latest) {
+  // Close previous round only when launching immediately (not when saving as draft)
+  if (!isDraft && latest) {
     logQuoteRoundStep("Close previous round", {
       rfqName,
       previousRound: latest.name,
@@ -1041,16 +1065,17 @@ export async function createNextRfqRoundCore(input: {
   }
 
   const freshRfq = await getRfq(cfg, rfqName);
-  const newStatus: RfqRoundStatus =
-    freshRfq.docstatus === 1 ? "Active" : "Draft";
+  const newStatus: RfqRoundStatus = isDraft
+    ? "Draft"
+    : freshRfq.docstatus === 1 ? "Active" : "Draft";
 
   const associateOnly =
     associateList.length > 0
       ? associateList.map((s) => ({
-          supplier: s.supplier,
-          supplier_name: s.supplier_name || s.supplier,
-          email_id: s.email_id,
-        }))
+        supplier: s.supplier,
+        supplier_name: s.supplier_name || s.supplier,
+        email_id: s.email_id,
+      }))
       : input.reasonCode === "New Supplier Added"
         ? []
         : undefined;
@@ -1091,6 +1116,7 @@ export async function createNextRfqRoundCore(input: {
       createdBy: input.createdBy.trim() || "Procurement",
       previousRound: latest?.name,
       status: newStatus,
+      validTill: input.validTill,
       associateSuppliersOnly: associateOnly,
     },
   );
@@ -1152,17 +1178,27 @@ export async function createNextRfqRoundCore(input: {
     );
   }
 
-  logQuoteRoundStep("Link RFQ to new round", {
-    rfqName,
-    roundName: round.name,
-    roundLabel,
-  });
+  // Only link RFQ to new round if launched immediately (not draft)
+  if (!isDraft) {
+    logQuoteRoundStep("Link RFQ to new round", {
+      rfqName,
+      roundName: round.name,
+      roundLabel,
+    });
 
-  try {
-    await syncRfqToRound(cfg, freshRfq, round);
-  } catch (err) {
-    await deleteRoundDoc(cfg, round.name);
-    throw mapStepFailure("sync_rfq", err, roundLabel);
+    try {
+      await syncRfqToRound(cfg, freshRfq, round);
+      if (input.validTill) {
+        try {
+          await putRfq(cfg, freshRfq.name, { valid_till: input.validTill });
+        } catch {
+          // non-fatal
+        }
+      }
+    } catch (err) {
+      await deleteRoundDoc(cfg, round.name);
+      throw mapStepFailure("sync_rfq", err, roundLabel);
+    }
   }
 
   const result: CreateNextRfqRoundResult = {
@@ -1173,7 +1209,7 @@ export async function createNextRfqRoundCore(input: {
     previousRound: latest,
   };
 
-  if (inviteList.length === 0) {
+  if (isDraft || inviteList.length === 0) {
     return result;
   }
 
@@ -1234,13 +1270,68 @@ export async function activateRfqRoundCore(input: {
   assertNotAwarded(rfq);
 
   const rounds = await listRfqRoundsCore(round.rfq);
+  const meta = await getRoundMetaFieldnames(cfg);
   for (const r of rounds) {
-    if (r.name !== round.name && r.status === "Active") {
-      await updateRoundDoc(cfg, r.name, { status: "Closed" });
+    if (r.name !== round.name && (r.status === "Active" || r.status === "Draft")) {
+      const closePayload: Record<string, unknown> = { status: "Closed" };
+      if (meta.has("is_latest")) closePayload.is_latest = 0;
+      await updateRoundDoc(cfg, r.name, closePayload);
     }
   }
 
-  const activated = await updateRoundDoc(cfg, round.name, { status: "Active" });
+  const actPayload: Record<string, unknown> = { status: "Active" };
+  if (meta.has("is_latest")) actPayload.is_latest = 1;
+  const activated = await updateRoundDoc(cfg, round.name, actPayload);
   await syncRfqToRound(cfg, rfq, activated);
+
+  if (round.valid_till) {
+    try {
+      await putRfq(cfg, rfq.name, { valid_till: round.valid_till });
+    } catch {
+      // non-fatal
+    }
+  }
+
+  // Invite any suppliers on this round who are not yet on the RFQ
+  if (Array.isArray(round.suppliers) && round.suppliers.length > 0) {
+    const existingSuppliers = new Set(
+      (rfq.suppliers ?? []).map((s) => String(s.supplier ?? "").trim().toLowerCase()),
+    );
+    const toInvite: InviteSupplierInput[] = round.suppliers
+      .map((s) => ({
+        supplier: String(s.supplier ?? "").trim(),
+        supplier_name: String(s.supplier_name ?? s.supplier ?? "").trim(),
+        email_id: String(s.email_id ?? "").trim() || undefined,
+      }))
+      .filter((s) => s.supplier && !existingSuppliers.has(s.supplier.toLowerCase()));
+
+    if (toInvite.length > 0) {
+      try {
+        await inviteSuppliersToRfqCore({
+          rfqName: rfq.name,
+          suppliers: toInvite,
+        });
+      } catch (err) {
+        logQuoteRoundFailure("Failed to invite suppliers during round activation", {
+          rfqName: rfq.name,
+          roundName: round.name,
+        }, err);
+      }
+    }
+  }
+
   return activated;
+}
+
+export async function closeRfqRoundCore(input: {
+  roundName: string;
+  closedBy?: string;
+}): Promise<RfqRoundDoc> {
+  const cfg = readErpAdminConfig();
+  const round = await getRfqRoundCore(input.roundName);
+  const meta = await getRoundMetaFieldnames(cfg);
+  const closePayload: Record<string, unknown> = { status: "Closed" };
+  if (meta.has("is_latest")) closePayload.is_latest = 0;
+  const closed = await updateRoundDoc(cfg, round.name, closePayload);
+  return closed;
 }

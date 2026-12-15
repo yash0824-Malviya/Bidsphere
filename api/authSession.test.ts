@@ -90,6 +90,80 @@ describe("server-owned ERP authentication", () => {
     },
   );
 
+  it("resolves admin@netlink.com as admin when ERPNext roles include System Manager and Accounts Manager", async () => {
+    const adminErpRoles = [
+      "Academics User",
+      "Accounts Manager",
+      "Accounts User",
+      "Analytics",
+      "Purchase Manager",
+      "Stock Manager",
+      "System Manager",
+    ];
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ message: "Logged In" }))
+      .mockResolvedValueOnce(jsonResponse({
+        data: {
+          name: "admin@netlink.com",
+          email: "admin@netlink.com",
+          enabled: 1,
+          roles: adminErpRoles.map((role) => ({ role })),
+        },
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await authenticateWithPassword({
+      usr: "admin@netlink.com",
+      pwd: "valid",
+    });
+
+    expect(result).toMatchObject({
+      name: "admin@netlink.com",
+      email: "admin@netlink.com",
+      role: "admin",
+      erpnext_roles: expect.arrayContaining(["System Manager", "Accounts Manager"]),
+    });
+    expect(verifyAccessToken(result.access_token)).toMatchObject({
+      typ: "internal",
+      sub: "admin@netlink.com",
+      email: "admin@netlink.com",
+      role: "admin",
+    });
+  });
+
+  it("resolves finance@netlink.com as finance when ERPNext roles are Finance Manager and Accounts Manager", async () => {
+    const financeErpRoles = ["Finance Manager", "Accounts Manager"];
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ message: "Logged In" }))
+      .mockResolvedValueOnce(jsonResponse({
+        data: {
+          name: "finance@netlink.com",
+          email: "finance@netlink.com",
+          enabled: 1,
+          roles: financeErpRoles.map((role) => ({ role })),
+        },
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await authenticateWithPassword({
+      usr: "finance@netlink.com",
+      pwd: "valid",
+    });
+
+    expect(result).toMatchObject({
+      name: "finance@netlink.com",
+      email: "finance@netlink.com",
+      role: "finance",
+      erpnext_roles: ["Finance Manager", "Accounts Manager"],
+    });
+    expect(verifyAccessToken(result.access_token)).toMatchObject({
+      typ: "internal",
+      sub: "finance@netlink.com",
+      email: "finance@netlink.com",
+      role: "finance",
+    });
+  });
+
   it("fails closed when server role lookup fails", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse({ message: "Logged In" }))

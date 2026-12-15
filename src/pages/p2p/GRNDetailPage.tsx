@@ -57,6 +57,7 @@ import SignaturePreviewCard from "../../components/warehouse/SignaturePreviewCar
 import SignedGrnPdfViewer from "../../components/warehouse/SignedGrnPdfViewer";
 import WarehouseSignatureVerifyModal from "../../components/warehouse/WarehouseSignatureVerifyModal";
 import WarehouseVerificationCard from "../../components/warehouse/WarehouseVerificationCard";
+import PurchaseReturnSection from "../../components/warehouse/PurchaseReturnSection";
 import { usePoDrillDown } from "../../hooks/usePoDrillDown";
 import { useOptionalLayout } from "../../contexts/LayoutContext";
 import {
@@ -835,6 +836,15 @@ export default function GRNDetailPage() {
           {!signatureComplete && canManageGRN && !isGrnReadOnly && (
             <CompleteWarehouseSignatureCard grn={grn} />
           )}
+
+          <PurchaseReturnSection
+            grn={grn}
+            isSubmitted={isSubmitted}
+            signatureComplete={signatureComplete}
+            canManageGRN={canManageGRN}
+            isReadOnly={isReadOnly}
+            poName={linkedPOForQuery ?? undefined}
+          />
 
           {/* Signed GRN document — Finance / Warehouse viewing */}
           <section

@@ -34,7 +34,9 @@ import {
   getPurchaseReceipts,
   submitPurchaseReceipt,
 } from "../../api/purchasing";
+import { formatWarehouseOptionLabel } from "../../api/bom";
 import { invalidateWarehouseStock } from "../../api/warehouseStock";
+import { completeReplacementForReturn } from "../../api/purchaseReturn";
 import { reconcileProcurementReadyToIssue } from "../../api/materialRequestWorkflow";
 import { advancePoWorkflowAfterGrnSubmit } from "../../api/poDeliveryWorkflow";
 import { getInvoicesForPO } from "../../api/accounts";
@@ -145,6 +147,8 @@ const GRN_STATUS_OPTIONS: Array<"" | PurchaseReceiptStatus> = [
 interface WarehouseRow {
   name: string;
   warehouse_name?: string;
+  company?: string;
+  is_rejected_warehouse?: 0 | 1;
 }
 
 interface GrnLineRow {
@@ -176,6 +180,7 @@ interface AttachmentEntry {
 
 interface FieldErrors {
   warehouse?: string;
+  rejectedWarehouse?: string;
   lines?: Record<string, string>;
   submit?: string;
 }
@@ -195,13 +200,16 @@ export default function WarehouseCreateGRNPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const initialPO = searchParams.get("po") ?? "";
+  const initialReturnFor = searchParams.get("returnFor") ?? "";
 
   const [tab, setTab] = useTabParam<ListTab>("upcoming");
   const [wizardActive, setWizardActive] = useState(!!initialPO);
 
   const [step, setStep] = useState(0);
   const [poName, setPoName] = useState(initialPO);
+  const [returnFor, setReturnFor] = useState(initialReturnFor);
   const [warehouse, setWarehouse] = useState("");
+  const [rejectedWarehouse, setRejectedWarehouse] = useState("");
   const [postingDate, setPostingDate] = useState(todayERPNextDate());
   /** Tracks whether the user changed the date picker (value still sent as YYYY-MM-DD). */
   const [postingDateTouched, setPostingDateTouched] = useState(false);
@@ -468,7 +476,7 @@ export default function WarehouseCreateGRNPage() {
             ["is_group", "=", 0],
             ["disabled", "=", 0],
           ]),
-          fields: JSON.stringify(["name", "warehouse_name"]),
+          fields: JSON.stringify(["name", "warehouse_name", "company", "is_rejected_warehouse"]),
           limit_page_length: 200,
           order_by: "warehouse_name asc",
         },
@@ -649,7 +657,7 @@ export default function WarehouseCreateGRNPage() {
     console.log(
       "Comparison:",
       `PO(${poPostingDate || "?"}) <= Today(${erpToday || "?"}) && ` +
-        `Posting(${postingDate}) >= PO && Posting <= Today`,
+      `Posting(${postingDate}) >= PO && Posting <= Today`,
     );
     console.log(
       "Result:",
@@ -704,8 +712,34 @@ export default function WarehouseCreateGRNPage() {
         return next;
       })
     );
-    setFieldErrors((prev) => ({ ...prev, lines: undefined }));
+    setFieldErrors((prev) => ({ ...prev, lines: undefined, rejectedWarehouse: undefined }));
   }
+
+  const hasRejectedQty = useMemo(
+    () => rows.some((row) => row.rejected_qty > 0),
+    [rows],
+  );
+
+  const rejectedWarehouseOptions = useMemo(
+    () => (warehousesQuery.data ?? []).filter((wh) => wh.name !== warehouse),
+    [warehousesQuery.data, warehouse],
+  );
+
+  // Auto-select default rejected/quarantine warehouse when rejected qty > 0
+  useEffect(() => {
+    if (!hasRejectedQty) return;
+    if (rejectedWarehouse && rejectedWarehouse !== warehouse) return;
+    const preferred =
+      rejectedWarehouseOptions.find((wh) => wh.is_rejected_warehouse === 1) ??
+      rejectedWarehouseOptions.find((wh) =>
+        /reject|quarantine|scrap|damage/i.test(`${wh.name} ${wh.warehouse_name ?? ""}`),
+      );
+    if (preferred) {
+      setRejectedWarehouse(preferred.name);
+    } else if (rejectedWarehouse === warehouse) {
+      setRejectedWarehouse("");
+    }
+  }, [hasRejectedQty, rejectedWarehouse, warehouse, rejectedWarehouseOptions]);
 
   function validateStep(targetStep: number): boolean {
     const errors: FieldErrors = {};
@@ -719,6 +753,13 @@ export default function WarehouseCreateGRNPage() {
         return false;
       }
       if (!warehouse) errors.warehouse = "Choose a target warehouse.";
+      if (hasRejectedQty) {
+        if (!rejectedWarehouse) {
+          errors.rejectedWarehouse = "Rejected Warehouse is required when any item has rejected quantity.";
+        } else if (rejectedWarehouse === warehouse) {
+          errors.rejectedWarehouse = "Rejected Warehouse cannot be the same as Target Warehouse.";
+        }
+      }
       const lineErrors: Record<string, string> = {};
       const activeLines = rows.filter((row) => row.received_qty > 0);
       if (activeLines.length === 0) {
@@ -730,12 +771,10 @@ export default function WarehouseCreateGRNPage() {
             row.pending_qty <= 0
               ? `This line is already fully received (${row.already_received_qty} of ${row.ordered_qty}). Pending quantity is 0.`
               : `Cannot receive more than the remaining ${row.pending_qty} pending on this PO line.`;
-        }
-        if (row.rejected_qty > 0 && !row.rejection_reason) {
-          lineErrors[row.itemId] = "Select a rejection reason when quantity is rejected.";
-        }
-        if (row.accepted_qty + row.rejected_qty !== row.received_qty) {
+        } else if (row.accepted_qty + row.rejected_qty !== row.received_qty) {
           lineErrors[row.itemId] = "Accepted + rejected must equal received quantity.";
+        } else if (row.rejected_qty > 0 && !row.rejection_reason) {
+          lineErrors[row.itemId] = "Select a rejection reason when quantity is rejected.";
         }
       }
       if (Object.keys(lineErrors).length) errors.lines = lineErrors;
@@ -812,8 +851,7 @@ export default function WarehouseCreateGRNPage() {
       .filter((row) => row.rejected_qty > 0)
       .map(
         (row) =>
-          `${row.item_code}: ${row.rejected_qty} rejected (${row.rejection_reason})${
-            row.batch_no ? ` batch ${row.batch_no}` : ""
+          `${row.item_code}: ${row.rejected_qty} rejected (${row.rejection_reason})${row.batch_no ? ` batch ${row.batch_no}` : ""
           }`
       )
       .join("; ");
@@ -821,16 +859,16 @@ export default function WarehouseCreateGRNPage() {
     const signState = signOverride ?? esign;
     const esignSummary = signState.signatureHash
       ? [
-          "— Warehouse Digital Signature —",
-          `Signed by: ${signState.fullName}`,
-          `Designation: ${signState.designation}`,
-          `Employee ID: ${signState.employeeId || "—"}`,
-          `Signed at: ${signState.signedAtIso || signState.signedAtDisplay}`,
-          `SHA256: ${signState.signatureHash}`,
-          signState.remarks ? `Inspection remarks: ${signState.remarks}` : "",
-        ]
-          .filter(Boolean)
-          .join("\n")
+        "— Warehouse Digital Signature —",
+        `Signed by: ${signState.fullName}`,
+        `Designation: ${signState.designation}`,
+        `Employee ID: ${signState.employeeId || "—"}`,
+        `Signed at: ${signState.signedAtIso || signState.signedAtDisplay}`,
+        `SHA256: ${signState.signatureHash}`,
+        signState.remarks ? `Inspection remarks: ${signState.remarks}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
       : "";
 
     const combinedRemarks = [notes.trim(), rejectionNotes, esignSummary]
@@ -846,6 +884,8 @@ export default function WarehouseCreateGRNPage() {
       company: selectedPO.company || COMPANY,
       currency: selectedPO.currency,
       remarks: combinedRemarks || undefined,
+      ...(hasRejectedQty && rejectedWarehouse ? { rejected_warehouse: rejectedWarehouse } : {}),
+      ...(returnFor ? { custom_replacement_for_return: returnFor } : {}),
       ...esignFields,
       items: rows
         .filter((row) => row.received_qty > 0)
@@ -859,6 +899,12 @@ export default function WarehouseCreateGRNPage() {
           rate: row.rate,
           uom: row.uom,
           warehouse: row.warehouse || warehouse,
+          ...(row.rejected_qty > 0 && rejectedWarehouse
+            ? { rejected_warehouse: rejectedWarehouse }
+            : {}),
+          ...(row.rejected_qty > 0 && row.rejection_reason
+            ? { custom_rejection_reason: row.rejection_reason }
+            : {}),
           purchase_order: selectedPO.name,
           purchase_order_item: row.po_item,
           batch_no: row.batch_no || undefined,
@@ -929,19 +975,19 @@ export default function WarehouseCreateGRNPage() {
 
       /* eslint-disable no-console */
       console.log("[GRN Submit] Exact payload sent to ERPNext:\n" +
-          JSON.stringify(
-            {
-              ...payload,
-              warehouse_signature_data: payload.warehouse_signature_data
-                ? `[${String(payload.warehouse_signature_data).length} chars]`
-                : undefined,
-              warehouse_esign_envelope: payload.warehouse_esign_envelope
-                ? `[${String(payload.warehouse_esign_envelope).length} chars]`
-                : undefined,
-            },
-            null,
-            2,
-          ),
+        JSON.stringify(
+          {
+            ...payload,
+            warehouse_signature_data: payload.warehouse_signature_data
+              ? `[${String(payload.warehouse_signature_data).length} chars]`
+              : undefined,
+            warehouse_esign_envelope: payload.warehouse_esign_envelope
+              ? `[${String(payload.warehouse_esign_envelope).length} chars]`
+              : undefined,
+          },
+          null,
+          2,
+        ),
       );
       /* eslint-enable no-console */
 
@@ -1107,6 +1153,19 @@ export default function WarehouseCreateGRNPage() {
       } catch (err) {
         // eslint-disable-next-line no-console
         console.warn("[GRN Submit] Post-submit PDF field stamp skipped:", err);
+      }
+
+      if (returnFor) {
+        try {
+          await completeReplacementForReturn({
+            return_name: returnFor,
+            replacement_grn_name: submitted.name || draft.name,
+            accepted_qty: rows.reduce((s, r) => s + r.accepted_qty, 0),
+          });
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.warn("[GRN Submit] Replacement return closure skipped:", err);
+        }
       }
 
       try {
@@ -1475,20 +1534,27 @@ export default function WarehouseCreateGRNPage() {
               </div>
             ) : null}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className={`grid gap-4 ${hasRejectedQty ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Target Warehouse
                 </label>
                 <select
                   value={warehouse}
-                  onChange={(e) => setWarehouse(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setWarehouse(next);
+                    if (next && next === rejectedWarehouse) {
+                      setRejectedWarehouse("");
+                    }
+                    setFieldErrors((prev) => ({ ...prev, warehouse: undefined, rejectedWarehouse: undefined }));
+                  }}
                   className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
                 >
                   <option value="">Select warehouse…</option>
                   {(warehousesQuery.data ?? []).map((wh) => (
                     <option key={wh.name} value={wh.name}>
-                      {wh.warehouse_name ?? wh.name}
+                      {formatWarehouseOptionLabel(wh)}
                     </option>
                   ))}
                 </select>
@@ -1496,6 +1562,32 @@ export default function WarehouseCreateGRNPage() {
                   <p className="mt-1 text-sm text-rose-600">{fieldErrors.warehouse}</p>
                 )}
               </div>
+              {hasRejectedQty && (
+                <div>
+                  <label className="text-xs font-semibold uppercase tracking-wide text-rose-600">
+                    Rejected Warehouse *
+                  </label>
+                  <select
+                    value={rejectedWarehouse}
+                    onChange={(e) => {
+                      setRejectedWarehouse(e.target.value);
+                      setFieldErrors((prev) => ({ ...prev, rejectedWarehouse: undefined }));
+                    }}
+                    className="mt-1 w-full rounded-lg border border-rose-200 bg-rose-50/30 px-3 py-2 text-sm"
+                  >
+                    <option value="">Select rejected warehouse…</option>
+                    {rejectedWarehouseOptions.map((wh) => (
+                      <option key={wh.name} value={wh.name}>
+                        {formatWarehouseOptionLabel(wh)}
+                        {wh.is_rejected_warehouse === 1 ? " (Quarantine)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.rejectedWarehouse && (
+                    <p className="mt-1 text-sm text-rose-600">{fieldErrors.rejectedWarehouse}</p>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Posting Date
@@ -1540,11 +1632,10 @@ export default function WarehouseCreateGRNPage() {
                 />
                 <p className="mt-1 text-xs text-slate-400">
                   {poPostingDate
-                    ? `Defaults to Purchase Order Date (${formatDate(poPostingDate)}). Allowed: PO date through today${
-                        erpToday || localToday
-                          ? ` (${formatDate(erpToday || localToday)})`
-                          : ""
-                      }.`
+                    ? `Defaults to Purchase Order Date (${formatDate(poPostingDate)}). Allowed: PO date through today${erpToday || localToday
+                      ? ` (${formatDate(erpToday || localToday)})`
+                      : ""
+                    }.`
                     : `Calendar date only (YYYY-MM-DD). Today and past dates allowed; future dates blocked.`}
                 </p>
                 {postingResolution.invalidWindow ? (
@@ -1563,9 +1654,9 @@ export default function WarehouseCreateGRNPage() {
                   </p>
                 ) : null}
                 {serverDateQuery.data?.systemSettingsTimeZone &&
-                /^(UTC|Etc\/UTC)$/i.test(
-                  serverDateQuery.data.systemSettingsTimeZone,
-                ) ? (
+                  /^(UTC|Etc\/UTC)$/i.test(
+                    serverDateQuery.data.systemSettingsTimeZone,
+                  ) ? (
                   <p className="mt-1 text-xs text-amber-700">
                     ERP System Settings time zone is{" "}
                     {serverDateQuery.data.systemSettingsTimeZone} (UTC day{" "}
@@ -1728,6 +1819,17 @@ export default function WarehouseCreateGRNPage() {
         {step === 1 && (
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
             <h2 className="text-lg font-semibold text-slate-900">Attachments & Notes</h2>
+            {hasRejectedQty && attachments.length === 0 && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <div>
+                  <p className="font-semibold">Damage photos recommended</p>
+                  <p className="text-xs text-amber-800">
+                    One or more items have rejected quantities. Please attach damage photos or an inspection report for the supplier Purchase Return &amp; Debit Note.
+                  </p>
+                </div>
+              </div>
+            )}
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Warehouse Remarks
@@ -1781,15 +1883,21 @@ export default function WarehouseCreateGRNPage() {
           <div className="space-y-4">
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
               <h2 className="text-lg font-semibold text-slate-900">Review & Submit</h2>
-              <div className="grid gap-3 sm:grid-cols-2 text-sm">
+              <div className={`grid gap-3 ${hasRejectedQty ? "sm:grid-cols-3" : "sm:grid-cols-2"} text-sm`}>
                 <div className="rounded-xl bg-slate-50 p-4">
                   <p className="text-xs uppercase tracking-wide text-slate-500">Purchase Order</p>
                   <p className="font-semibold text-slate-900">{poName}</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-4">
-                  <p className="text-xs uppercase tracking-wide text-slate-500">Warehouse</p>
+                  <p className="text-xs uppercase tracking-wide text-slate-500">Target Warehouse</p>
                   <p className="font-semibold text-slate-900">{warehouse}</p>
                 </div>
+                {hasRejectedQty && (
+                  <div className="rounded-xl bg-rose-50 p-4 border border-rose-200">
+                    <p className="text-xs uppercase tracking-wide text-rose-600">Rejected Warehouse</p>
+                    <p className="font-semibold text-rose-900">{rejectedWarehouse || "—"}</p>
+                  </div>
+                )}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -1799,6 +1907,7 @@ export default function WarehouseCreateGRNPage() {
                       <th className="py-2 text-right">Received</th>
                       <th className="py-2 text-right">Accepted</th>
                       <th className="py-2 text-right">Rejected</th>
+                      {hasRejectedQty && <th className="py-2 pl-4 text-left">Rejection Reason</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -1810,6 +1919,11 @@ export default function WarehouseCreateGRNPage() {
                           <td className="py-2 text-right tabular-nums">{row.received_qty}</td>
                           <td className="py-2 text-right tabular-nums">{row.accepted_qty}</td>
                           <td className="py-2 text-right tabular-nums">{row.rejected_qty}</td>
+                          {hasRejectedQty && (
+                            <td className="py-2 pl-4 text-xs text-rose-700">
+                              {row.rejected_qty > 0 ? row.rejection_reason || "—" : "—"}
+                            </td>
+                          )}
                         </tr>
                       ))}
                   </tbody>
@@ -2108,22 +2222,22 @@ export default function WarehouseCreateGRNPage() {
                               {(d.vehicle_number ||
                                 d.tracking_number ||
                                 d.dispatch_date) && (
-                                <p className="text-[11px] text-neutral-500">
-                                  {[
-                                    d.dispatch_date
-                                      ? `Dispatched ${formatDateTime(d.dispatch_date)}`
-                                      : null,
-                                    d.vehicle_number
-                                      ? `Vehicle ${d.vehicle_number}`
-                                      : null,
-                                    d.tracking_number
-                                      ? `Track ${d.tracking_number}`
-                                      : null,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </p>
-                              )}
+                                  <p className="text-[11px] text-neutral-500">
+                                    {[
+                                      d.dispatch_date
+                                        ? `Dispatched ${formatDateTime(d.dispatch_date)}`
+                                        : null,
+                                      d.vehicle_number
+                                        ? `Vehicle ${d.vehicle_number}`
+                                        : null,
+                                      d.tracking_number
+                                        ? `Track ${d.tracking_number}`
+                                        : null,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </p>
+                                )}
                             </div>
                           </td>
                           <td className="text-neutral-600">

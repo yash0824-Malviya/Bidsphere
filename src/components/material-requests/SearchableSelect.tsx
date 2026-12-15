@@ -89,6 +89,7 @@ export default function SearchableSelect({
   inputClassName,
 }: Props) {
   const [search, setSearch] = useState(selectedLabel ?? "");
+  const [isSearching, setIsSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dropdownStyle, setDropdownStyle] = useState<{
@@ -104,13 +105,14 @@ export default function SearchableSelect({
   const effectiveValue = value ?? selectedValue ?? "";
 
   // Reflect external selection changes (select / clear / hydrate) in the input.
-  // Keyed on the value only, so it never fights the user mid-typing.
   useEffect(() => {
     const matched = options.find((o) => o.value === effectiveValue);
     setSearch(selectedLabel ?? matched?.label ?? effectiveValue ?? "");
+    setIsSearching(false);
   }, [effectiveValue, selectedLabel, options]);
 
   const filtered = useMemo(() => {
+    if (!isSearching) return options;
     const query = search.trim().toLowerCase();
     if (!query) return options;
     return options.filter((opt) =>
@@ -118,7 +120,7 @@ export default function SearchableSelect({
         .filter(Boolean)
         .some((v) => v!.toLowerCase().includes(query)),
     );
-  }, [search, options]);
+  }, [search, options, isSearching]);
 
   const highlightedIndex =
     filtered.length > 0 ? Math.min(activeIndex, filtered.length - 1) : 0;
@@ -130,10 +132,13 @@ export default function SearchableSelect({
       const input = inputRef.current;
       if (!input) return;
       const rect = input.getBoundingClientRect();
+      const dropdownWidth = Math.max(rect.width, 340);
+      const viewportWidth = window.innerWidth;
+      const left = Math.max(8, Math.min(rect.left, viewportWidth - dropdownWidth - 16));
       setDropdownStyle({
         top: rect.bottom + 6,
-        left: rect.left,
-        width: rect.width,
+        left,
+        width: dropdownWidth,
       });
     }
 
@@ -146,6 +151,9 @@ export default function SearchableSelect({
         return;
       }
       setOpen(false);
+      setIsSearching(false);
+      const matched = options.find((o) => o.value === effectiveValue);
+      setSearch(selectedLabel ?? matched?.label ?? effectiveValue ?? "");
     }
 
     updatePosition();
@@ -157,7 +165,7 @@ export default function SearchableSelect({
       window.removeEventListener("scroll", updatePosition, true);
       document.removeEventListener("mousedown", handlePointerDown);
     };
-  }, [open]);
+  }, [open, effectiveValue, options, selectedLabel]);
 
   useEffect(() => {
     if (!open || !dropdownRef.current) return;
@@ -167,8 +175,18 @@ export default function SearchableSelect({
     el?.scrollIntoView({ block: "nearest" });
   }, [highlightedIndex, open]);
 
+  function handleOpen() {
+    if (disabled) return;
+    setOpen(true);
+    if (effectiveValue) {
+      const idx = options.findIndex((o) => o.value === effectiveValue);
+      if (idx >= 0) setActiveIndex(idx);
+    }
+  }
+
   function handleSearchChange(value: string) {
     setSearch(value);
+    setIsSearching(true);
     setOpen(true);
     setActiveIndex(0);
     if (!value.trim() && selectedValue) onClear?.();
@@ -179,12 +197,13 @@ export default function SearchableSelect({
     onSelect?.(option);
     onChange?.(option.value);
     setSearch(option.label);
+    setIsSearching(false);
     setOpen(false);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (!open && ["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) {
-      setOpen(true);
+      handleOpen();
     }
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -207,7 +226,10 @@ export default function SearchableSelect({
       if (opt) handleSelect(opt);
       return;
     }
-    if (event.key === "Escape") setOpen(false);
+    if (event.key === "Escape") {
+      setOpen(false);
+      setIsSearching(false);
+    }
   }
 
   const resolvedPlaceholder = disabled
@@ -219,81 +241,81 @@ export default function SearchableSelect({
   const dropdown =
     open && dropdownStyle
       ? createPortal(
-          <div
-            ref={dropdownRef}
-            className="z-[1000] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl"
-            style={{
-              position: "fixed",
-              top: dropdownStyle.top,
-              left: dropdownStyle.left,
-              width: dropdownStyle.width,
-              maxHeight: 300,
-            }}
-            role="listbox"
-            aria-label={ariaLabel}
-          >
-            <div className="max-h-[300px] overflow-y-auto py-1">
-              {loading ? (
-                <div className="flex items-center justify-center gap-2 px-3 py-6 text-xs text-neutral-500">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {loadingPlaceholder}
-                </div>
-              ) : error ? (
-                <div className="flex items-center justify-center gap-2 px-3 py-6 text-center text-xs text-danger-600">
-                  <AlertTriangle className="h-4 w-4" />
-                  {errorText}
-                </div>
-              ) : filtered.length === 0 ? (
-                <div className="px-3 py-6 text-center text-xs text-neutral-500">
-                  {emptyText}
-                </div>
-              ) : (
-                <ul>
-                  {filtered.map((opt, index) => {
-                    const isActive = index === highlightedIndex;
-                    const isSelected = opt.value === selectedValue;
-                    return (
-                      <li key={opt.value}>
-                        <button
-                          type="button"
-                          data-index={index}
-                          disabled={opt.disabled}
-                          onMouseEnter={() => setActiveIndex(index)}
-                          onClick={() => handleSelect(opt)}
-                          className={[
-                            "flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition",
-                            opt.disabled
-                              ? "cursor-not-allowed opacity-50"
-                              : isActive || isSelected
-                                ? "bg-primary-50"
-                                : "hover:bg-neutral-50",
-                          ].join(" ")}
-                          role="option"
-                          aria-selected={isSelected}
-                        >
-                          <span className="text-sm font-semibold text-neutral-900">
-                            {opt.label}
+        <div
+          ref={dropdownRef}
+          className="z-[1000] overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl"
+          style={{
+            position: "fixed",
+            top: dropdownStyle.top,
+            left: dropdownStyle.left,
+            width: dropdownStyle.width,
+            maxHeight: 300,
+          }}
+          role="listbox"
+          aria-label={ariaLabel}
+        >
+          <div className="max-h-[300px] overflow-y-auto py-1">
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 px-3 py-6 text-xs text-neutral-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {loadingPlaceholder}
+              </div>
+            ) : error ? (
+              <div className="flex items-center justify-center gap-2 px-3 py-6 text-center text-xs text-danger-600">
+                <AlertTriangle className="h-4 w-4" />
+                {errorText}
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="px-3 py-6 text-center text-xs text-neutral-500">
+                {emptyText}
+              </div>
+            ) : (
+              <ul>
+                {filtered.map((opt, index) => {
+                  const isActive = index === highlightedIndex;
+                  const isSelected = opt.value === effectiveValue;
+                  return (
+                    <li key={opt.value}>
+                      <button
+                        type="button"
+                        data-index={index}
+                        disabled={opt.disabled}
+                        onMouseEnter={() => setActiveIndex(index)}
+                        onClick={() => handleSelect(opt)}
+                        className={[
+                          "flex w-full flex-col items-start gap-0.5 px-3 py-2.5 text-left transition",
+                          opt.disabled
+                            ? "cursor-not-allowed opacity-50"
+                            : isActive || isSelected
+                              ? "bg-primary-50 text-primary-900"
+                              : "hover:bg-neutral-50 text-neutral-900",
+                        ].join(" ")}
+                        role="option"
+                        aria-selected={isSelected}
+                      >
+                        <span className="break-words whitespace-normal text-sm font-semibold leading-snug">
+                          {opt.label}
+                        </span>
+                        {opt.sublabel && opt.sublabel !== opt.label && (
+                          <span className="break-words whitespace-normal text-xs text-neutral-500">
+                            {opt.sublabel}
                           </span>
-                          {opt.sublabel && opt.sublabel !== opt.label && (
-                            <span className="text-xs text-neutral-500">
-                              {opt.sublabel}
-                            </span>
-                          )}
-                          {opt.detail && opt.detail !== opt.sublabel && (
-                            <span className="line-clamp-1 text-[11px] text-neutral-400">
-                              {opt.detail}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )
+                        )}
+                        {opt.detail && opt.detail !== opt.sublabel && (
+                          <span className="break-words whitespace-normal text-[11px] text-neutral-400">
+                            {opt.detail}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )
       : null;
 
   return (
@@ -306,7 +328,10 @@ export default function SearchableSelect({
           value={search}
           disabled={disabled}
           onChange={(e) => handleSearchChange(e.target.value)}
-          onFocus={() => !disabled && setOpen(true)}
+          onFocus={(e) => {
+            handleOpen();
+            e.target.select();
+          }}
           onKeyDown={handleKeyDown}
           aria-invalid={invalid}
           aria-expanded={open}
@@ -317,7 +342,20 @@ export default function SearchableSelect({
         {loading ? (
           <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-neutral-400" />
         ) : (
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400" />
+          <ChevronDown
+            onClick={() => {
+              if (!disabled) {
+                if (open) {
+                  setOpen(false);
+                  setIsSearching(false);
+                } else {
+                  handleOpen();
+                  inputRef.current?.select();
+                }
+              }
+            }}
+            className="cursor-pointer absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition"
+          />
         )}
       </div>
       {dropdown}

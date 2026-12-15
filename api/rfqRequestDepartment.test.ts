@@ -7,6 +7,9 @@ function fixture() {
   const rfq: ClmRecord = { name: "RFQ98", company: "Netlink", items: [{ item_code: "AP001", material_request: "MR38", material_request_item: "LINE38" }] };
   const mr: ClmRecord = { name: "MR38", company: "Bidsphere", custom_department: "Production", items: [{ name: "LINE38", item_code: "AP001" }] };
   const departments = [{ name: "Production - B", department_name: "Production", company: "Bidsphere" }, { name: "Production - N", department_name: "Production", company: "Netlink" }];
+<<<<<<< HEAD
+  const deps = { load: vi.fn(async (dt, name) => { const row = dt === "Material Request" && name === mr.name ? mr : departments.find(row => row.name === name); if (!row) throw new ClmError("Not found", 404); return row; }), list: vi.fn(async () => departments) } as unknown as ClmDeps;
+=======
   const deps = { load: vi.fn(async (dt, name) => { const row = dt === "Material Request" && name === mr.name ? mr : departments.find(row => row.name === name); if (!row) throw new ClmError("Not found", 404); return row; }), list: vi.fn(async (_dt, filters) => {
     if (filters?.[0]?.[0] === "department_name") {
       const val = filters[0][2];
@@ -14,6 +17,7 @@ function fixture() {
     }
     return departments;
   }) } as unknown as ClmDeps;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   return { rfq, mr, departments, deps, run: () => resolveInitialRequestDepartment(rfq, deps) };
 }
 describe("initial RFQ Contract Request Department", () => {
@@ -30,6 +34,8 @@ describe("initial RFQ Contract Request Department", () => {
     m.deps.load = vi.fn((dt, name) => dt === "Material Request" && name === "MR39" ? Promise.resolve({ name: "MR39", department: "Production - N", items: [{ name: "LINE39", item_code: "AP001" }] }) : load(dt, name));
     expect(await m.run()).toBe("Production - N");
   });
+<<<<<<< HEAD
+=======
   it("resolves Department from shortfall origin MR when linked MR lacks direct department", async () => {
     const m = fixture(), load = m.deps.load;
     m.mr.custom_department = "";
@@ -127,4 +133,5 @@ describe("initial RFQ Contract Request Department", () => {
     });
     expect(await m.run()).toBe("Production - N");
   });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 });

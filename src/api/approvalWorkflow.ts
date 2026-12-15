@@ -21,6 +21,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { getAllLegalDocs, type LegalDocumentSet } from "./legalDocs";
 import { isLegalReviewExecuted } from "../types/legalEsign";
 
+<<<<<<< HEAD
+=======
 /** UI readiness only; the backend revalidates the current private PDF bytes.
  * An RFQ is ready for Finance only after:
  *   1. All required documents verified (viewed + approved + hash match)
@@ -31,6 +33,7 @@ import { isLegalReviewExecuted } from "../types/legalEsign";
  * Finance Review is NOT triggered by a manual Legal Final Approval click.
  * The e-signature completion IS the trigger that hands off to Finance.
  */
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 export function isRfqReadyForFinance(doc: LegalDocumentSet | null | undefined): boolean {
   return !!doc && doc.review_status === "Approved" && doc.workflow_state === "Finance Review" &&
     doc.finance_status === "Pending" && isLegalReviewExecuted(doc);

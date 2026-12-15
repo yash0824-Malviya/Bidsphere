@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 [
   {
     "Path": "C:\\Users\\VICTUS\\Desktop\\Netlink @7\\Bidsphere\\src\\pages\\supplier-portal\\SupplierDashboard.tsx",
@@ -8,3 +9,15 @@
     "Hash": "D81BE177A08B48E381BCCCEDE23AFDF2420BA1B0059E0B9C166CC77B09CA383A"
   }
 ]
+=======
+[
+  {
+    "Path": "C:\\Users\\VICTUS\\Desktop\\Netlink @7\\Bidsphere\\src\\pages\\supplier-portal\\SupplierDashboard.tsx",
+    "Hash": "7ADED96045E273CBFCEBA9C5DE45E12FAA35FCE69B0E23C0F725B5F62F384E6C"
+  },
+  {
+    "Path": "C:\\Users\\VICTUS\\Desktop\\Netlink @7\\Bidsphere\\src\\pages\\supplier-portal\\SupplierDashboard.css",
+    "Hash": "D81BE177A08B48E381BCCCEDE23AFDF2420BA1B0059E0B9C166CC77B09CA383A"
+  }
+]
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

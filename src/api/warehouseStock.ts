@@ -6,14 +6,17 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { getCount, COMPANY } from "./erpnext";
 import {
+  DEFAULT_PAGE_SIZE,
+  paginateRows,
+  type StandardPagedResult,
+} from "../hooks/usePagination";
+import {
   fetchInventorySnapshot,
   fetchErpStockBalanceQty,
   resolveInventoryWarehouses,
   type InventoryStockRow,
   type InventoryStockStatus,
 } from "./warehouseInventoryService";
-
-const DEFAULT_PAGE_SIZE = 100;
 
 export type WarehouseStockStatus = InventoryStockStatus;
 
@@ -45,6 +48,11 @@ export interface WarehouseStockSummary {
   };
 }
 
+export interface WarehouseStockPagedSummary
+  extends StandardPagedResult<WarehouseStockRow> {
+  kpis: WarehouseStockSummary["kpis"];
+}
+
 function thirtyDaysAgoIso(): string {
   const d = new Date();
   d.setDate(d.getDate() - 30);
@@ -74,6 +82,8 @@ export interface FetchWarehouseStockParams {
   search?: string;
   warehouse?: string;
   status?: WarehouseStockStatus | "";
+  page?: number;
+  page_size?: number;
 }
 
 function toWarehouseRow(row: InventoryStockRow): WarehouseStockRow {
@@ -147,6 +157,32 @@ export async function fetchWarehouseStockSummary(
       outOfStockCount: snapshot.kpis.outOfStockCount,
       grnsLast30Days,
     },
+  };
+}
+
+/**
+ * Server-side paginated Stock Overview: filters/aggregates first, computes KPIs
+ * across the full filtered dataset, stably sorts by item_name + item_code + warehouse,
+ * and returns `{ data, total, page, page_size, total_pages, kpis }`.
+ */
+export async function fetchWarehouseStockSummaryPaged(
+  params: FetchWarehouseStockParams = {},
+): Promise<WarehouseStockPagedSummary> {
+  const summary = await fetchWarehouseStockSummary(params);
+  const sorted = [...summary.rows].sort(
+    (a, b) =>
+      a.item_name.localeCompare(b.item_name) ||
+      a.item_code.localeCompare(b.item_code) ||
+      a.warehouse.localeCompare(b.warehouse),
+  );
+  const paged = paginateRows(
+    sorted,
+    params.page ?? 1,
+    params.page_size ?? DEFAULT_PAGE_SIZE,
+  );
+  return {
+    ...paged,
+    kpis: summary.kpis,
   };
 }
 

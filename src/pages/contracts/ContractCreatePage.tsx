@@ -1,5 +1,9 @@
 import ClmSourcePicker, { isRfqRequestSource, type ContractSourceSelection } from "../../components/contracts/ClmSourcePicker";
+<<<<<<< HEAD
 import ContractCreationWizard from "../../components/contracts/ContractCreationWizard";
+=======
+import ContractCreationWizard from "../../components/contracts/ContractCreationWizard";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,9 +13,15 @@ import ClmFields, { CLM_BUTTON, CLM_PRIMARY, clmFormPayload, initialClmValues } 
 import { applyClmAction, clmError, clmViewerKey, clmRecordRoute, getClmMetadata, prefillClm } from "../../api/clm";
 import { useAuthStore } from "../../store/authStore";
 
+<<<<<<< HEAD
 export default function ContractCreatePage({ doctype = "Contract" }: { doctype?: string }) {
   return doctype === "Contract" ? <ContractCreationWizard /> : <OtherContractCreatePage doctype={doctype} />;
 }
+=======
+export default function ContractCreatePage({ doctype = "Contract" }: { doctype?: string }) {
+  return doctype === "Contract" ? <ContractCreationWizard /> : <OtherContractCreatePage doctype={doctype} />;
+}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 function OtherContractCreatePage({ doctype }: { doctype: string }) {
   const navigate = useNavigate(); const qc = useQueryClient(); const user = useAuthStore(state => state.user); const [params] = useSearchParams();
   const metadata = useQuery({ queryKey: ["clm", "metadata", clmViewerKey()], queryFn: getClmMetadata, staleTime: 60_000 });

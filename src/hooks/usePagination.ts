@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 /** Standard page-size choices offered across every paginated list page. */
-export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
+export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
 export type PageSizeOption = (typeof PAGE_SIZE_OPTIONS)[number];
 
-export const DEFAULT_PAGE_SIZE: PageSizeOption = 10;
+export const DEFAULT_PAGE_SIZE: PageSizeOption = 20;
 
 const PAGE_SIZE_STORAGE_KEY = "bidsphere.pagination.pageSize";
 
@@ -52,6 +52,41 @@ export function totalPagesFromCount(
     1,
     Math.ceil(Math.max(0, totalRecords) / Math.max(1, pageSize)),
   );
+}
+
+export interface StandardPagedResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  page_size: PageSizeOption;
+  total_pages: number;
+}
+
+/**
+ * Normalize and slice an already-filtered, stably-sorted dataset into the
+ * standard `{ data, total, page, page_size, total_pages }` response shape.
+ */
+export function paginateRows<T>(
+  rows: readonly T[],
+  page = 1,
+  pageSize: number = DEFAULT_PAGE_SIZE,
+): StandardPagedResult<T> {
+  const safeSize: PageSizeOption = (
+    PAGE_SIZE_OPTIONS as readonly number[]
+  ).includes(pageSize)
+    ? (pageSize as PageSizeOption)
+    : DEFAULT_PAGE_SIZE;
+  const total = rows.length;
+  const total_pages = totalPagesFromCount(total, safeSize);
+  const safePage = Math.min(Math.max(1, Math.floor(page) || 1), total_pages);
+  const start = (safePage - 1) * safeSize;
+  return {
+    data: rows.slice(start, start + safeSize) as T[],
+    total,
+    page: safePage,
+    page_size: safeSize,
+    total_pages,
+  };
 }
 
 export interface PaginatedResponse<T> {

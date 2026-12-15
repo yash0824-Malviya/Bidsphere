@@ -20,6 +20,10 @@ import { DASHBOARD_QUERY_OPTIONS } from "../../api/queryPresets";
 import FinanceECRDashboard from "../ecr/dashboards/FinanceECRDashboard";
 import { clmViewerKey, getClmList } from "../../api/clm";
 import FinanceContractQueue from "./FinanceContractQueue";
+<<<<<<< HEAD
+import OnboardingAwaitingReviewWidget from "../supplier-onboarding/OnboardingAwaitingReviewWidget";
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 interface Props {
   greetingName: string;
@@ -191,6 +195,10 @@ export default function FinanceDashboard({ greetingName: _greetingName }: Props)
       ) : null}
 
       {/* Grid of Analytical Panels, Queues, Pipelines & Summary */}
+<<<<<<< HEAD
+      <OnboardingAwaitingReviewWidget />
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       <FinanceContractQueue records={contractsQuery.data?.records || []} loading={contractsQuery.isLoading} error={contractsQuery.isError ? contractsQuery.error : undefined} />
       <FinanceECRDashboard />
       <FinanceDashboardGrid />

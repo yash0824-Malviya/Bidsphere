@@ -15,6 +15,10 @@ import {
   readSupplierSession,
 } from "../../hooks/useSupplierSession";
 import { countUnread } from "../../utils/notificationAccess";
+<<<<<<< HEAD
+import { isModuleUnlocked } from "../../config/supplierOnboardingStages";
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import SupplierPortalSidebar from "./SupplierPortalSidebar";
 import "./SupplierPortalShell.css";
 import SupplierPortalHeaderActions from "./SupplierPortalHeaderActions";
@@ -41,6 +45,7 @@ const LOCKED_PATH_PREFIXES = [
   "/supplier/purchase-orders",
   "/supplier/delivery-schedule",
   "/supplier/grn",
+  "/supplier/returns",
   "/supplier/invoices",
   "/supplier/payments",
   "/supplier/vouchers",
@@ -138,11 +143,7 @@ export default function SupplierPortalLayout({
     statusBadgeProp ??
     session?.displayStatus ??
     (session?.unlocked || session?.authMode === "pin" ? "Approved" : undefined);
-  const unlocked =
-    unlockedProp ??
-    (!!session?.unlocked ||
-      session?.authMode === "pin" ||
-      session?.displayStatus === "Approved");
+  const unlocked = unlockedProp ?? isModuleUnlocked(session);
   const erpSupplierId = (
     session?.linkedSupplier ||
     session?.supplierName ||

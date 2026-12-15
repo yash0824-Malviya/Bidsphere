@@ -15,17 +15,35 @@ import type {
 } from "../types/erpnext";
 import { formatCurrency } from "../utils/format";
 import { isSubmittedQuoteAmount, priceFromLines } from "../utils/quotePrice";
+<<<<<<< HEAD
+import { scoreSuppliers, type ScoringEngineResult } from "./supplierScoringEngine";
+import type { SupplierPerformanceData } from "./supplierPerformance";
+import { parseQuotationToStructuredFields } from "../utils/quotationParser";
+import { recordAiTokenUsage } from "./aiTokenLogger";
+=======
 import type { ScoringEngineResult } from "./supplierScoringEngine";
 import type { SupplierPerformanceData } from "./supplierPerformance";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { applyEvaluationDecisionProjection } from "../utils/aiEvaluationDecision";
 import {
   validateAndScoreEvaluation,
   type EvaluationContext,
 } from "../utils/aiEvaluationScore";
+<<<<<<< HEAD
+
+import { ANTHROPIC_MODEL } from "../config/aiConfig";
+import {
+  AIEvaluationCategorizedError,
+  type AIEvaluationErrorCategory,
+  isCategoryRetryable,
+} from "../types/aiEvaluationErrors";
+import { recordAIEvaluationDiagnostic } from "./aiEvaluationDiagnostics";
+=======
 import { evaluateQuotationCompleteness } from "../utils/quotationCompleteness";
 
 import { ANTHROPIC_MODEL } from "../config/aiConfig";
 import { generateId } from "../utils/id";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 const OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions";
 
@@ -35,8 +53,12 @@ const OPENAI_MODEL =
   (import.meta.env.VITE_OPENAI_MODEL as string | undefined)?.trim() ||
   DEFAULT_OPENAI_MODEL;
 
-/** Backoff delays before retry attempts 2, 3, and 4 (ms). */
-const RETRY_BACKOFF_MS = [2_000, 5_000, 10_000] as const;
+/** Backoff delays before retry attempts 2, 3, and 4 (ms). Short in test environments. */
+const RETRY_BACKOFF_MS =
+  (typeof process !== "undefined" && process.env?.NODE_ENV === "test") ||
+  import.meta.env?.MODE === "test"
+    ? ([5, 10, 15] as const)
+    : ([2_000, 5_000, 10_000] as const);
 
 export type AIProvider = "claude" | "openai" | "local";
 
@@ -101,20 +123,66 @@ export interface AIAnalysisResponse {
   tokensUsed: number;
 }
 
+<<<<<<< HEAD
+export function inferCategoryFromStatus(
+  statusCode?: number,
+  message = ""
+): AIEvaluationErrorCategory {
+  if (
+    statusCode === 502 ||
+    /unable to reach the application server|proxyupstreamerror|backend unreachable/i.test(message)
+  ) {
+    return "BACKEND_UNAVAILABLE";
+  }
+  if (
+    statusCode === 401 ||
+    statusCode === 403 ||
+    /unauthorized|invalid x-api-key|api key|authentication/i.test(message)
+  ) {
+    return "AI_PROVIDER_AUTH_ERROR";
+  }
+  if (statusCode === 429 || /rate limit|quota/i.test(message)) {
+    return "AI_PROVIDER_RATE_LIMIT";
+  }
+  if (statusCode === 504 || /timeout|timed out|abort/i.test(message)) {
+    return "AI_PROVIDER_TIMEOUT";
+  }
+  if (statusCode === 422 || /schema|incomplete/i.test(message)) {
+    return "AI_RESPONSE_SCHEMA_ERROR";
+  }
+  if (/non-json|syntaxerror|invalid json|no json|json parse/i.test(message)) {
+    return "AI_RESPONSE_INVALID";
+  }
+  return "AI_PROVIDER_UNAVAILABLE";
+}
+
+export class AIRecommendationError extends AIEvaluationCategorizedError {
+=======
 export class AIRecommendationError extends Error {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   cause?: unknown;
-  retryable: boolean;
-  statusCode?: number;
 
   constructor(
     message: string,
-    options?: { cause?: unknown; retryable?: boolean; statusCode?: number }
+    options?: {
+      cause?: unknown;
+      retryable?: boolean;
+      statusCode?: number;
+      category?: AIEvaluationErrorCategory;
+      technicalDetails?: string;
+    }
   ) {
-    super(message);
+    const category =
+      options?.category || inferCategoryFromStatus(options?.statusCode, message);
+    super({
+      category,
+      message,
+      statusCode: options?.statusCode,
+      retryable: options?.retryable ?? isCategoryRetryable(category),
+      technicalDetails: options?.technicalDetails,
+    });
     this.name = "AIRecommendationError";
     this.cause = options?.cause;
-    this.retryable = options?.retryable ?? false;
-    this.statusCode = options?.statusCode;
   }
 }
 
@@ -150,11 +218,11 @@ function readOpenAIKey(): string {
   return key;
 }
 
-async function generateWithRetry(
+async function generateWithRetry<T extends { text: string; tokensUsed: number }>(
   label: string,
-  fn: (prompt: string) => Promise<{ text: string; tokensUsed: number }>,
+  fn: (prompt: string) => Promise<T>,
   prompt: string
-): Promise<{ text: string; tokensUsed: number }> {
+): Promise<T> {
   const maxAttempts = RETRY_BACKOFF_MS.length + 1;
   let lastError: unknown;
 
@@ -191,7 +259,10 @@ function isolateJson(raw: string): string {
   const firstBrace = text.indexOf("{");
   const lastBrace = text.lastIndexOf("}");
   if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
-    throw new AIRecommendationError("No JSON object found in AI response.");
+    throw new AIRecommendationError("No JSON object found in AI response.", {
+      category: "AI_RESPONSE_INVALID",
+      retryable: false,
+    });
   }
   return text.slice(firstBrace, lastBrace + 1);
 }
@@ -216,8 +287,10 @@ function parseAiJson(rawText: string): unknown {
       cleaned,
       raw: rawText,
     });
+    if (err instanceof AIRecommendationError) throw err;
     throw new AIRecommendationError("AI response JSON parse failed", {
       cause: err,
+      category: "AI_RESPONSE_INVALID",
       retryable: false,
     });
   }
@@ -236,11 +309,17 @@ function verdictFromRank(
   rank: number,
   total: number,
   hasValidPrice: boolean = true,
+<<<<<<< HEAD
+  score?: number
+): SupplierVerdict {
+  if (!hasValidPrice) return "QUOTE INCOMPLETE";
+=======
   score?: number,
   risk?: string
 ): SupplierVerdict {
   if (!hasValidPrice) return "QUOTE INCOMPLETE";
   if (risk === "High" || risk === "HIGH RISK") return "HIGH RISK / REVIEW";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (rank === 1) return "BEST VALUE";
   if (rank === 2) return "GOOD OPTION";
   if (score !== undefined && score >= 70) {
@@ -434,9 +513,22 @@ function coerceFromRankingFormat(
         "EXPENSIVE",
         "AVOID",
         "QUOTE INCOMPLETE",
+<<<<<<< HEAD
+        "NOT EVALUATED",
+      ];
+      const rawVerdict = typeof row.verdict === "string" ? row.verdict.toUpperCase().trim() : "";
+      let verdict: SupplierVerdict = validVerdicts.includes(rawVerdict as SupplierVerdict)
+        ? (rawVerdict as SupplierVerdict)
+        : verdictFromRank(rank, ranking.length, hasValidPrice, score);
+      if (!hasValidPrice && verdict !== "AVOID") {
+        verdict = "QUOTE INCOMPLETE";
+      }
+
+=======
         "HIGH RISK / REVIEW",
         "NOT EVALUATED",
       ];
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       const rawRisk = typeof row.risk === "string" ? row.risk.trim() : "";
       const risk: SupplierAnalysisRow["risk"] =
         rawRisk === "Low" || rawRisk === "Medium" || rawRisk === "High"
@@ -445,6 +537,8 @@ function coerceFromRankingFormat(
       const quotationId = String(row.quotation_id ?? quote?.quotation_id ?? "");
       const supplierId = String(row.supplier_id ?? quote?.supplier_id ?? "");
 
+<<<<<<< HEAD
+=======
       const completeness = evaluateQuotationCompleteness(quote || {
         supplier: name,
         supplier_id: supplierId,
@@ -464,6 +558,7 @@ function coerceFromRankingFormat(
         verdict = "QUOTE INCOMPLETE";
       }
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return {
         name,
         rank,
@@ -471,9 +566,12 @@ function coerceFromRankingFormat(
         risk,
         grand_total: grandTotal,
         quote_price_status: quotePriceStatus(quote),
+<<<<<<< HEAD
+=======
         quotation_status: completeness.quotation_status,
         is_complete: completeness.is_complete,
         missing_fields: completeness.missing_fields,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         // General reasoning can describe a serious concern. Do not relabel it
         // as a positive strength; preserve explicit evidence lists separately.
         strengths: asStringArray(row.strengths),
@@ -582,7 +680,10 @@ function coerceSupplierAnalysis(
     "EXPENSIVE",
     "AVOID",
     "QUOTE INCOMPLETE",
+<<<<<<< HEAD
+=======
     "HIGH RISK / REVIEW",
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     "NOT EVALUATED",
   ];
   return val
@@ -595,6 +696,12 @@ function coerceSupplierAnalysis(
       const quote = findQuote(name, quotations);
       const grandTotal = findQuoteTotal(name, quotations);
       const hasValidPrice = isSubmittedQuoteAmount(grandTotal);
+<<<<<<< HEAD
+      let rowVerdict: SupplierVerdict = verdicts.includes(verdict as SupplierVerdict)
+        ? (verdict as SupplierVerdict)
+        : "GOOD OPTION";
+      if (!hasValidPrice && rowVerdict !== "AVOID") {
+=======
       const rowRisk = String(r.risk ?? "");
       const completeness = evaluateQuotationCompleteness(quote || {
         supplier: name,
@@ -607,6 +714,7 @@ function coerceSupplierAnalysis(
       if (completeness.is_complete && rowVerdict === "QUOTE INCOMPLETE") {
         rowVerdict = (rowRisk === "High" || rowRisk === "HIGH RISK") ? "HIGH RISK / REVIEW" : "GOOD OPTION";
       } else if (!completeness.is_complete && rowVerdict !== "AVOID") {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         rowVerdict = "QUOTE INCOMPLETE";
       }
       return {
@@ -617,9 +725,12 @@ function coerceSupplierAnalysis(
         // zero for a supplier whose price is absent.
         grand_total: grandTotal,
         quote_price_status: quotePriceStatus(quote),
+<<<<<<< HEAD
+=======
         quotation_status: completeness.quotation_status,
         is_complete: completeness.is_complete,
         missing_fields: completeness.missing_fields,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         strengths: asStringArray(r.strengths),
         weaknesses: !hasValidPrice
           ? [...asStringArray(r.weaknesses), "Quotation pricing was not provided"]
@@ -951,8 +1062,12 @@ SCORING RULES — FOLLOW STRICTLY:
 - "quality_score": use the existing quoted-item coverage score (direct linear comparison of item coverage across quotations; equal coverage=100). If has_quality_data is true and historical_data.quality_score is valid, preserve the existing blend: round(coverageScore * 0.30 + historical_data.quality_score * 0.70). Otherwise use coverageScore and explicitly say historical quality is unavailable. Item coverage is a proxy, not an inspection result or technical-compliance verification.
 - "reliability_score": if has_reliability_data is true and historical_data.reliability_score is valid, use that supplied historical score unchanged. Only when reliability history is unavailable, apply the existing quotation-completeness assessment using payment terms, notes, delivery information, and attached warranty/insurance/terms evidence. Attachment presence does not verify its contents.
 - "risk": exactly "Low", "Medium", or "High", assessed from the supplier-specific evidence. A high numerical score does not mean Low risk. Explain the actual reason for risk in this same supplier's "reason"; do not invent compliance failures or evidence.
+<<<<<<< HEAD
+- "verdict": exactly one of "BEST VALUE", "GOOD OPTION", "EXPENSIVE", "AVOID", "QUOTE INCOMPLETE".
+=======
 - "verdict": exactly one of "BEST VALUE", "GOOD OPTION", "EXPENSIVE", "AVOID", "HIGH RISK / REVIEW", "QUOTE INCOMPLETE".
 - Complete quotations MUST NOT be marked "QUOTE INCOMPLETE". Only use "QUOTE INCOMPLETE" if mandatory quotation fields or quotation submission are missing. If a quotation is complete but carries high risk, assign "HIGH RISK / REVIEW" or "GOOD OPTION".
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 - A supplier must NEVER be labeled "AVOID" simply for being lowest-ranked. Only assign "AVOID" if there is severe risk, non-compliance, missing quote, or unacceptable terms.
 - An AVOID verdict makes the supplier ineligible for supplier selection, reverse bidding and purchase order creation under the application's award policy. Preserve its numerical score and rank; explain the restriction in its reason and the summary. Do not invent an authorized risk-override workflow or describe AVOID as eligible for award.
 - Equal scores are valid when the supplier-specific scoring criteria genuinely match. Never force differences. Compare actual delivery, quality, warranty evidence, documentation, payment terms and history independently; do not invent missing data.
@@ -966,11 +1081,144 @@ SCORING RULES — FOLLOW STRICTLY:
 - Use supplier names, quotation_id, and supplier_id EXACTLY as shown in SUPPLIER QUOTATIONS.`;
 }
 
+<<<<<<< HEAD
+export interface CompactPromptParts {
+  system: string;
+  rfqContext: string;
+  prompt: string;
+  topPayload: AIRequest;
+  engineResult: ScoringEngineResult;
+}
+
+const COMPACT_SYSTEM_PROMPT = `You are a procurement analyst. All numeric scores, totals, GST, and rankings are precomputed in code.
+Return ONLY valid raw JSON (no markdown, no backticks, first char { and last char }):
+{
+  "rfq_id": "<exact rfq_id>",
+  "evaluation_run_id": "<exact evaluation_run_id>",
+  "ranking": [
+    {
+      "evaluation_run_id": "<exact evaluation_run_id>",
+      "quotation_id": "<exact quotation_id>",
+      "supplier_id": "<exact supplier_id>",
+      "supplier": "<exact supplier name>",
+      "rank": 1,
+      "score": 85,
+      "price_score": 92,
+      "delivery_score": 78,
+      "quality_score": 85,
+      "reliability_score": 80,
+      "risk": "Low",
+      "verdict": "BEST VALUE",
+      "reason": "Concise reason citing price, delivery, terms, warranty, and risks"
+    }
+  ],
+  "recommendedSupplier": "<exact rank 1 supplier name>",
+  "summary": "2-sentence executive summary of best quotation and key trade-offs/risks"
+}
+Rules:
+- Preserve exact quotation_id, supplier_id, supplier, evaluation_run_id, and precomputed scores.
+- "risk": "Low" | "Medium" | "High". "verdict": "BEST VALUE" | "GOOD OPTION" | "EXPENSIVE" | "AVOID" | "QUOTE INCOMPLETE".
+- Never invent missing data or label a quote AVOID just for rank.`;
+
+/**
+ * Two-step quotation analysis prompt builder:
+ * 1. Code scores and ranks all quotations (totals, unit cost, GST, lowest price, delivery/price rank).
+ * 2. Sends AI only the cached RFQ context + computed table & qualitative fields for the top 3 quotations.
+ */
+export function buildCompactAnalysisPromptParts(
+  payload: AIRequest,
+  weights?: AnalysisWeights,
+): CompactPromptParts {
+  const w = weights ?? { price: 40, delivery: 25, quality: 20, reliability: 15 };
+  const engineResult = scoreSuppliers(payload.quotations, 1, {
+    price_weight: w.price,
+    delivery_weight: w.delivery,
+    quality_weight: w.quality,
+    reliability_weight: w.reliability,
+  });
+
+  const topScored = engineResult.suppliers.slice(0, 3);
+  const topQuotations = topScored
+    .map((s) =>
+      payload.quotations.find(
+        (q) =>
+          (s.quotation_id && q.quotation_id === s.quotation_id) ||
+          (s.supplier_id && q.supplier_id === s.supplier_id) ||
+          q.supplier_name === s.supplier_name,
+      ),
+    )
+    .filter((q): q is AIQuotation => Boolean(q));
+
+  const selectedQuotations = topQuotations.length > 0 ? topQuotations : payload.quotations.slice(0, 3);
+  const topPayload: AIRequest = { ...payload, quotations: selectedQuotations };
+
+  const totals = selectedQuotations.map((q) => q.total_value).filter(isSubmittedQuoteAmount);
+  const lowestTotal = totals.length ? Math.min(...totals) : 0;
+
+  const itemsBlock = payload.items_requested
+    .map((i) => `- ${i.item}: ${i.qty} ${i.uom ?? ""}`.trim())
+    .join("\n");
+
+  const rfqContext = [
+    `RFQ: ${JSON.stringify(payload.rfq_name)} | Run: ${JSON.stringify(payload.evaluation_run_id)}`,
+    `Weights: Price ${w.price}%, Delivery ${w.delivery}%, Quality ${w.quality}%, Reliability ${w.reliability}%`,
+    `Items:\n${itemsBlock}`,
+  ].join("\n");
+
+  const rowsBlock = selectedQuotations
+    .map((q, idx) => {
+      const parsed = parseQuotationToStructuredFields(q);
+      const scored = topScored[idx];
+      const isLowest =
+        isSubmittedQuoteAmount(parsed.total_value) &&
+        parsed.total_value === lowestTotal &&
+        totals.length > 1;
+      const totalStr = isSubmittedQuoteAmount(parsed.total_value)
+        ? `${formatCurrency(parsed.total_value)}${isLowest ? " (LOWEST)" : ""}`
+        : "Price Not Provided";
+      const dims = scored?.dimensions;
+      const itemSummary = parsed.items
+        .map((i) => `${i.item} x${i.qty} @${i.unit_price ?? "N/A"}`)
+        .join("; ");
+      return [
+        `#${scored?.ranking ?? idx + 1} ${q.supplier_name} | q_id=${JSON.stringify(q.quotation_id ?? "")} | s_id=${JSON.stringify(q.supplier_id ?? "")}`,
+        `Total=${totalStr} | GST=${parsed.gst_pct}% | Delivery=${parsed.avg_delivery_days ? `${parsed.avg_delivery_days}d` : "N/A"} | Items=[${itemSummary}]`,
+        `PrecomputedScores: overall=${scored?.final_score ?? 0}, price=${dims?.price_score ?? -1}, delivery=${dims?.delivery_score ?? 0}, quality=${dims?.quality_score ?? 0}, reliability=${dims?.reliability_score ?? 0}`,
+        `Terms=${parsed.payment_terms} | Warranty=${parsed.warranty} | Risks=${parsed.risk_signals.join(", ") || "None"}${parsed.notes ? ` | Notes=${parsed.notes}` : ""}`,
+      ].join("\n");
+    })
+    .join("\n---\n");
+
+  const prompt = `Evaluate top ${selectedQuotations.length} of ${payload.quotations.length} quotations for rfq_id=${JSON.stringify(payload.rfq_name)}, evaluation_run_id=${JSON.stringify(payload.evaluation_run_id)}:\n${rowsBlock}`;
+
+  return {
+    system: COMPACT_SYSTEM_PROMPT,
+    rfqContext,
+    prompt,
+    topPayload,
+    engineResult,
+  };
+}
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 /** Generate raw model text from Claude via the BidSphere server (single attempt — use generateWithRetry). */
 async function generateWithClaudeOnce(
   prompt: string,
   context: EvaluationContext,
+<<<<<<< HEAD
+  cacheParts?: { system?: string; rfqContext?: string },
+): Promise<{
+  text: string;
+  tokensUsed: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadInputTokens?: number;
+  cacheCreationInputTokens?: number;
+}> {
+=======
 ): Promise<{ text: string; tokensUsed: number }> {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const startTime = Date.now();
   // Safe diagnostic logging — never logs keys, secrets, or quote contents.
   // eslint-disable-next-line no-console
@@ -986,7 +1234,14 @@ async function generateWithClaudeOnce(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         prompt,
+<<<<<<< HEAD
+        ...(cacheParts?.system ? { system: cacheParts.system } : {}),
+        ...(cacheParts?.rfqContext ? { rfq_context: cacheParts.rfqContext } : {}),
+        cache_control: true,
+        max_tokens: 800,
+=======
         max_tokens: 2048,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         rfq_id: context.rfq_id,
         evaluation_context: context,
         ...(import.meta.env.DEV ? { evaluation_debug: { enabled: true, evaluation_run_id: context.evaluation_run_id } } : {}),
@@ -994,6 +1249,106 @@ async function generateWithClaudeOnce(
       }),
     });
   } catch (err) {
+<<<<<<< HEAD
+    const isTimeout = err instanceof Error && /timeout|abort|timed out/i.test(err.message);
+    const isNetwork = err instanceof Error && /failed to fetch|network|econnrefused|err_network|unreachable/i.test(err.message);
+    throw new AIRecommendationError(
+      isTimeout
+        ? "Claude backend request timed out"
+        : isNetwork
+        ? "Unable to reach the application server. Please try again in a few seconds."
+        : "Claude backend network error",
+      {
+        cause: err,
+        retryable: true,
+        statusCode: isTimeout ? 504 : 502,
+        category: isTimeout
+          ? "AI_PROVIDER_TIMEOUT"
+          : isNetwork
+          ? "BACKEND_UNAVAILABLE"
+          : "AI_PROVIDER_UNAVAILABLE",
+      }
+    );
+  }
+
+  const latency = Date.now() - startTime;
+  let body: {
+    success?: boolean;
+    text?: string;
+    tokensUsed?: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    cacheReadInputTokens?: number;
+    cacheCreationInputTokens?: number;
+    message?: string;
+    error?: string;
+    exc_type?: string;
+    category?: AIEvaluationErrorCategory;
+    statusCode?: number;
+    retryable?: boolean;
+    technicalDetails?: string;
+    evaluation_debug?: unknown;
+  };
+  try {
+    body = (await response.json()) as typeof body;
+  } catch (err) {
+    const status = response.status;
+    const isRetryable = isRetryableHttpStatus(status);
+    const category: AIEvaluationErrorCategory = status === 502 ? "BACKEND_UNAVAILABLE" : inferCategoryFromStatus(status);
+    throw new AIRecommendationError(
+      status === 502
+        ? "Unable to reach the application server. Please try again in a few seconds."
+        : "Claude non-JSON response from backend",
+      {
+        cause: err,
+        retryable: isRetryable,
+        statusCode: status,
+        category,
+      }
+    );
+  }
+
+  if (!response.ok || !body.success || !body.text) {
+    const status = body.statusCode || response.status;
+    const apiMessage = body.message || body.error || response.statusText || "Claude error";
+    const isBackendUnavailable =
+      status === 502 ||
+      body.category === "BACKEND_UNAVAILABLE" ||
+      body.exc_type === "ProxyUpstreamError" ||
+      /unable to reach the application server/i.test(apiMessage);
+    const category: AIEvaluationErrorCategory =
+      body.category ||
+      (isBackendUnavailable
+        ? "BACKEND_UNAVAILABLE"
+        : inferCategoryFromStatus(status, apiMessage));
+    const retryable =
+      body.retryable !== undefined
+        ? body.retryable
+        : (status === 429 || status === 502 || status === 503 || status === 504);
+
+    recordAIEvaluationDiagnostic({
+      evaluation_id: context.evaluation_run_id,
+      rfq_id: context.rfq_id,
+      active_round_id: null,
+      quotation_ids: context.quotations.map((q) => q.quotation_id),
+      provider_name: "Claude",
+      model_name: ANTHROPIC_MODEL,
+      request_timestamp: new Date(startTime).toISOString(),
+      response_timestamp: new Date().toISOString(),
+      execution_duration_ms: latency,
+      http_status: status,
+      validation_stage: "provider_request",
+      failure_category: category,
+      persistence_status: "pending",
+      error_message: apiMessage,
+      timestamp: new Date().toISOString(),
+    });
+
+    // eslint-disable-next-line no-console
+    console.error("[AI API] Claude backend error:", {
+      status,
+      category,
+=======
     throw new AIRecommendationError("Claude backend network error", {
       cause: err,
       retryable: true,
@@ -1018,15 +1373,18 @@ async function generateWithClaudeOnce(
     // eslint-disable-next-line no-console
     console.error("[AI API] Claude backend error:", {
       status,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       model: ANTHROPIC_MODEL,
       rfq_id: context.rfq_id,
       latency_ms: latency,
       error: apiMessage,
     });
 
-    throw new AIRecommendationError(`Claude HTTP ${status}: ${apiMessage}`, {
-      retryable: isRetryableHttpStatus(status),
+    throw new AIRecommendationError(apiMessage, {
+      retryable,
       statusCode: status,
+      category,
+      technicalDetails: body.technicalDetails,
     });
   }
 
@@ -1042,7 +1400,18 @@ async function generateWithClaudeOnce(
     console.log("[AI EVALUATION DEBUG] Claude gateway", body.evaluation_debug);
   }
 
+<<<<<<< HEAD
+  return {
+    text: body.text,
+    tokensUsed: body.tokensUsed ?? 0,
+    inputTokens: body.inputTokens ?? 0,
+    outputTokens: body.outputTokens ?? 0,
+    cacheReadInputTokens: body.cacheReadInputTokens ?? 0,
+    cacheCreationInputTokens: body.cacheCreationInputTokens ?? 0,
+  };
+=======
   return { text: body.text, tokensUsed: body.tokensUsed ?? 0 };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 
 interface OpenAIChatResponse {
@@ -1118,11 +1487,17 @@ async function generateWithOpenAIOnce(
 function verdictFromEngineRank(
   rank: number,
   total: number,
+<<<<<<< HEAD
+  hasValidPrice: boolean = true
+): SupplierVerdict {
+  if (!hasValidPrice) return "QUOTE INCOMPLETE";
+=======
   hasValidPrice: boolean = true,
   risk?: string
 ): SupplierVerdict {
   if (!hasValidPrice) return "QUOTE INCOMPLETE";
   if (risk === "High" || risk === "HIGH RISK") return "HIGH RISK / REVIEW";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (rank === 1) return "BEST VALUE";
   if (rank === 2) return "GOOD OPTION";
   if (rank >= total) return "AVOID";
@@ -1235,6 +1610,8 @@ export function buildLocalProcurementRecommendation(
       const quote = findQuote(s.supplier_name, payload.quotations);
       const grandTotal = findQuoteTotal(s.supplier_name, payload.quotations);
       const hasValidPrice = isSubmittedQuoteAmount(grandTotal);
+<<<<<<< HEAD
+=======
       const completeness = evaluateQuotationCompleteness(quote || {
         supplier: s.supplier_name,
         supplier_id: s.supplier_id,
@@ -1246,6 +1623,7 @@ export function buildLocalProcurementRecommendation(
       if (completeness.is_complete && verdict === "QUOTE INCOMPLETE") {
         verdict = (s.risk_level === "High" || (s.risk_level as string) === "HIGH RISK") ? "HIGH RISK / REVIEW" : (s.ranking === 1 ? "BEST VALUE" : "GOOD OPTION");
       }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       const strengths: string[] = [];
       const weaknesses: string[] = [];
       if (!hasValidPrice || s.dimensions.price_score < 0) weaknesses.push("quotation pricing not provided");
@@ -1261,6 +1639,11 @@ export function buildLocalProcurementRecommendation(
         evaluation_run_id: s.evaluation_run_id ?? payload.evaluation_run_id,
         name: s.supplier_name,
         rank: s.ranking,
+<<<<<<< HEAD
+        verdict: verdictFromEngineRank(s.ranking, engineResult.suppliers.length, hasValidPrice),
+        grand_total: grandTotal,
+        quote_price_status: quotePriceStatus(quote),
+=======
         verdict,
         grand_total: grandTotal,
         quote_price_status: quotePriceStatus(quote),
@@ -1268,6 +1651,7 @@ export function buildLocalProcurementRecommendation(
         is_complete: completeness.is_complete,
         missing_fields: completeness.missing_fields,
         risk: s.risk_level === "Low" || s.risk_level === "Medium" || s.risk_level === "High" ? s.risk_level : undefined,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         strengths,
         weaknesses,
         score: {
@@ -1370,8 +1754,41 @@ export function parseGeneratedRecommendation(
   const parsed = parseAiJson(rawText);
   // eslint-disable-next-line no-console
   if (import.meta.env.DEV) console.log("[AI PARSED]", parsed);
+<<<<<<< HEAD
+  let validated: unknown;
+  try {
+    validated = validateAndScoreEvaluation(parsed, buildEvaluationContext(payload, weights));
+  } catch (err) {
+    if (err instanceof AIRecommendationError) throw err;
+    throw new AIRecommendationError(
+      err instanceof Error ? err.message : "AI evaluation response schema validation failed",
+      {
+        cause: err,
+        category: "AI_RESPONSE_SCHEMA_ERROR",
+        statusCode: 422,
+        retryable: false,
+      }
+    );
+  }
+  let recommendation: AIRecommendation;
+  try {
+    recommendation = applyEvaluationDecisionProjection(coerceRecommendation(validated, payload.quotations));
+  } catch (err) {
+    if (err instanceof AIRecommendationError) throw err;
+    throw new AIRecommendationError(
+      err instanceof Error ? err.message : "Failed to structure AI evaluation recommendation",
+      {
+        cause: err,
+        category: "AI_RESPONSE_SCHEMA_ERROR",
+        statusCode: 422,
+        retryable: false,
+      }
+    );
+  }
+=======
   const validated = validateAndScoreEvaluation(parsed, buildEvaluationContext(payload, weights));
   const recommendation = applyEvaluationDecisionProjection(coerceRecommendation(validated, payload.quotations));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (import.meta.env.DEV) console.log("[AI EVALUATION DEBUG] Parsed supplier evaluations", {
     rfq_id: payload.rfq_name,
     evaluation_run_id: payload.evaluation_run_id,
@@ -1406,6 +1823,54 @@ export async function resolveAIRecommendation(
   payload: AIRequest,
   weights?: AnalysisWeights
 ): Promise<ResolvedAIAnalysis | null> {
+<<<<<<< HEAD
+  payload = { ...payload, evaluation_run_id: payload.evaluation_run_id ?? crypto.randomUUID() };
+  // eslint-disable-next-line no-console
+  if (import.meta.env.DEV) console.log("AI Request", payload);
+
+  const parts = buildCompactAnalysisPromptParts(payload, weights);
+  const topContext = buildEvaluationContext(parts.topPayload, weights);
+
+  let primaryError: unknown = null;
+  try {
+    const generated = await generateWithRetry(
+      "Claude",
+      (p) =>
+        generateWithClaudeOnce(p, topContext, {
+          system: parts.system,
+          rfqContext: parts.rfqContext,
+        }),
+      parts.prompt
+    );
+    let recommendation = parseGeneratedRecommendation(
+      generated.text,
+      parts.topPayload,
+      weights
+    );
+    if (payload.quotations.length > parts.topPayload.quotations.length) {
+      const fullDeterministic = buildLocalProcurementRecommendation(payload, parts.engineResult);
+      const topKeys = new Set(
+        recommendation.supplier_analysis.map((r) => r.quotation_id || r.supplier_id || r.name),
+      );
+      const remaining = fullDeterministic.supplier_analysis.filter(
+        (r) => !topKeys.has(r.quotation_id || r.supplier_id || r.name),
+      );
+      recommendation = {
+        ...recommendation,
+        supplier_analysis: [...recommendation.supplier_analysis, ...remaining],
+      };
+    }
+    recordAiTokenUsage({
+      rfq_id: payload.rfq_name,
+      quotation_count: payload.quotations.length,
+      top_k_sent: parts.topPayload.quotations.length,
+      cache_hit: false,
+      input_tokens: generated.inputTokens ?? 0,
+      output_tokens: generated.outputTokens ?? 0,
+      cache_read_input_tokens: generated.cacheReadInputTokens ?? 0,
+      cache_creation_input_tokens: generated.cacheCreationInputTokens ?? 0,
+    });
+=======
   payload = { ...payload, evaluation_run_id: payload.evaluation_run_id ?? generateId() };
   // eslint-disable-next-line no-console
   if (import.meta.env.DEV) console.log("AI Request", payload);
@@ -1424,6 +1889,7 @@ export async function resolveAIRecommendation(
       payload,
       weights
     );
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     // eslint-disable-next-line no-console
     if (import.meta.env.DEV) console.log("AI Response", recommendation);
     return {
@@ -1432,6 +1898,10 @@ export async function resolveAIRecommendation(
       tokensUsed: generated.tokensUsed,
     };
   } catch (err) {
+<<<<<<< HEAD
+    primaryError = err;
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     // eslint-disable-next-line no-console
     console.error("[AI] Claude exhausted retries:", err);
   }
@@ -1441,11 +1911,15 @@ export async function resolveAIRecommendation(
       const generated = await generateWithRetry(
         "OpenAI",
         generateWithOpenAIOnce,
-        prompt
+        parts.prompt
       );
       const recommendation = parseGeneratedRecommendation(
         generated.text,
+<<<<<<< HEAD
+        parts.topPayload,
+=======
         payload,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         weights
       );
       // eslint-disable-next-line no-console
@@ -1461,12 +1935,33 @@ export async function resolveAIRecommendation(
     }
   } else {
     // eslint-disable-next-line no-console
-    console.warn("[AI] OpenAI skipped — VITE_OPENAI_API_KEY not set");
+    if (import.meta.env.DEV) console.warn("[AI] OpenAI skipped — VITE_OPENAI_API_KEY not set");
+  }
+
+  if (primaryError instanceof AIEvaluationCategorizedError) {
+    throw primaryError;
+  }
+  if (primaryError instanceof Error) {
+    throw new AIRecommendationError(primaryError.message, {
+      cause: primaryError,
+      category: "AI_PROVIDER_UNAVAILABLE",
+      retryable: true,
+    });
   }
 
   // eslint-disable-next-line no-console
   console.warn("[AI] All cloud providers failed — evaluation unavailable");
+<<<<<<< HEAD
+  throw new AIRecommendationError(
+    "All cloud AI providers failed — evaluation unavailable",
+    {
+      category: "AI_PROVIDER_UNAVAILABLE",
+      retryable: true,
+    }
+  );
+=======
   return null;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 
 /**

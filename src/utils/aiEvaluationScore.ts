@@ -1,6 +1,11 @@
+<<<<<<< HEAD
+import type { SupplierAnalysisRow } from "../types/erpnext";
+import { buildEvaluationSummary, projectSupplierDecision } from "./aiEvaluationDecision";
+=======
 import type { SupplierAnalysisRow, SupplierVerdict } from "../types/erpnext";
 import { buildEvaluationSummary, projectSupplierDecision } from "./aiEvaluationDecision";
 import { evaluateQuotationCompleteness } from "./quotationCompleteness";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 /** Shared by the Claude gateway and browser parser; no provider or UI dependency. */
 export interface EvaluationWeights {
@@ -102,7 +107,11 @@ export function validateAndScoreEvaluation(
     }
     seen.add(quotationId);
     if (!["Low", "Medium", "High"].includes(String(row.risk)) ||
+<<<<<<< HEAD
+        !["BEST VALUE", "GOOD OPTION", "EXPENSIVE", "AVOID", "QUOTE INCOMPLETE"].includes(String(row.verdict))) {
+=======
         !["BEST VALUE", "GOOD OPTION", "EXPENSIVE", "AVOID", "QUOTE INCOMPLETE", "HIGH RISK / REVIEW"].includes(String(row.verdict))) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       throw new Error(`AI evaluation incomplete: risk and verdict are required for ${quotationId}.`);
     }
     const rawScore = scoreNumber(row.score, `${quotationId}.score`);
@@ -115,6 +124,8 @@ export function validateAndScoreEvaluation(
     if ((quote.total_value === null) !== (dimensions.price_score === -1)) {
       throw new Error(`AI evaluation price availability does not match quotation ${quotationId}.`);
     }
+<<<<<<< HEAD
+=======
     const completeness = evaluateQuotationCompleteness(quote);
     const computedScore = calculateWeightedEvaluationScore(dimensions, context.weights);
     const isEvaluationIncomplete =
@@ -122,17 +133,23 @@ export function validateAndScoreEvaluation(
       !Number.isFinite(computedScore) ||
       computedScore < 0 ||
       row.verdict === "NOT EVALUATED";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     return {
       ...row,
       ...dimensions,
       supplier: quote.supplier_name,
       raw_ai_score: typeof row.raw_ai_score === "number"
         ? scoreNumber(row.raw_ai_score, `${quotationId}.raw_ai_score`) : rawScore,
+<<<<<<< HEAD
+      score: calculateWeightedEvaluationScore(dimensions, context.weights),
+      evaluation_status: dimensions.price_score < 0 ? "incomplete" : "complete",
+=======
       score: computedScore,
       evaluation_status: isEvaluationIncomplete ? "incomplete" : "complete",
       quotation_status: completeness.quotation_status,
       is_complete: completeness.is_complete,
       missing_fields: completeness.missing_fields,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     };
   });
   ranking.sort((left, right) => Number(right.price_score !== -1) - Number(left.price_score !== -1) ||
@@ -141,6 +158,13 @@ export function validateAndScoreEvaluation(
     String(left.quotation_id).localeCompare(String(right.quotation_id)));
   const projectedRows: SupplierAnalysisRow[] = [];
   const projectedRanking = ranking.map((row, index) => {
+<<<<<<< HEAD
+    // Preserve the established verdict normalization. BEST VALUE is a scoring
+    // label here, not a compliance or award decision; AVOID remains unchanged.
+    const verdict = row.price_score === -1 && row.verdict !== "AVOID" ? "QUOTE INCOMPLETE"
+      : index === 0 && row.verdict !== "AVOID" && row.verdict !== "QUOTE INCOMPLETE" ? "BEST VALUE"
+        : row.verdict === "BEST VALUE" ? "GOOD OPTION" : row.verdict;
+=======
     const completeness = evaluateQuotationCompleteness(row);
     let verdict: SupplierVerdict;
     if (row.verdict === "AVOID") {
@@ -164,28 +188,40 @@ export function validateAndScoreEvaluation(
       Number(row.score) < 0 ||
       row.verdict === "NOT EVALUATED" ||
       row.evaluation_status === "incomplete";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     const decision = projectSupplierDecision({
       name: String(row.supplier), rank: index + 1,
       quotation_id: String(row.quotation_id), supplier_id: String(row.supplier_id),
       evaluation_run_id: context.evaluation_run_id,
       risk: row.risk as SupplierAnalysisRow["risk"], verdict: verdict as SupplierAnalysisRow["verdict"],
       grand_total: quotes.get(String(row.quotation_id))!.total_value,
+<<<<<<< HEAD
+      score: { cost: Number(row.price_score), delivery: Number(row.delivery_score),
+        quality: Number(row.quality_score), reliability: Number(row.reliability_score), overall: Number(row.score) },
+      evaluation_status: row.evaluation_status as SupplierAnalysisRow["evaluation_status"],
+=======
       quotation_status: completeness.quotation_status,
       is_complete: completeness.is_complete,
       missing_fields: completeness.missing_fields,
       score: { cost: Number(row.price_score), delivery: Number(row.delivery_score),
         quality: Number(row.quality_score), reliability: Number(row.reliability_score), overall: Number(row.score) },
       evaluation_status: (isRowEvaluationIncomplete ? "incomplete" : "complete") as SupplierAnalysisRow["evaluation_status"],
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       why_best_or_worst: typeof row.reason === "string" ? row.reason : "",
       strengths: [], weaknesses: [],
     }, index === 0);
     projectedRows.push(decision);
     return {
+<<<<<<< HEAD
+      ...row, rank: index + 1, verdict,
+      grand_total: decision.grand_total,
+=======
       ...row, rank: index + 1, verdict: decision.verdict,
       grand_total: decision.grand_total,
       quotation_status: decision.quotation_status,
       is_complete: decision.is_complete,
       missing_fields: decision.missing_fields,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       is_top_ranked: decision.is_top_ranked,
       recommendation_status: decision.recommendation_status,
       recommendation_basis: decision.recommendation_basis,

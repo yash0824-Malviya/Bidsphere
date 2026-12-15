@@ -114,6 +114,7 @@ export const ROLE_ALLOWED_MODULES: Record<
     "Material Issue Receipt",
   ]),
   department: new Set(["Purchase Order", "Material Issue Receipt"]),
+  department_head: new Set(["Purchase Order", "Material Issue Receipt", "Budget"]),
   executive: new Set(["System", "Audit", "Workflow", "Budget"]),
   manufacturing: new Set(["Inventory"]),
   engineer: new Set(["Workflow", "System", "Engineering Change"]),
@@ -121,6 +122,10 @@ export const ROLE_ALLOWED_MODULES: Record<
   operations: new Set(["Workflow", "System"]),
   quality: new Set(["Workflow", "System", "Engineering Change"]),
   program_manager: new Set(["Workflow", "System", "Engineering Change"]),
+<<<<<<< HEAD
+  crm_manager: new Set(["Workflow", "System"]),
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 };
 
 export const SUPPLIER_ALLOWED_MODULES = new Set<NotificationModule>([

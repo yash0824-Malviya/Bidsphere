@@ -113,6 +113,7 @@ const CUSTOM_FIELDS = [
     label: "Requested By",
     fieldtype: "Data",
     insert_after: "custom_priority",
+    allow_on_submit: 1,
   },
   {
     dt: "Material Request",

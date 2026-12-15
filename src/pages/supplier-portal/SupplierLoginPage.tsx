@@ -44,6 +44,7 @@ import { NETLINK_LOGO_PATH, COMPANY_NAME } from "../../config/branding";
 const SUPPORT_EMAIL = "support@bidsphere.com";
 const SUPPORT_PHONE = "+91 98765 43210";
 const TAB_STORAGE_KEY = "supplier_login_tab";
+const PIN_LENGTH = 4;
 
 type LoginTab = "account" | "pin";
 
@@ -85,6 +86,14 @@ function PinInput({ value, onChange, disabled }: PinInputProps) {
   const digits = Array.from({ length: PIN_LENGTH }, (_, i) => value[i] || "");
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
 
+  const applyPastedPin = (raw: string) => {
+    const pasted = raw.replace(/\D/g, "").slice(0, PIN_LENGTH);
+    if (!pasted) return;
+    onChange(pasted);
+    const nextFocus = Math.min(pasted.length, PIN_LENGTH - 1);
+    inputsRef.current[nextFocus]?.focus();
+  };
+
   const handleChange = (index: number, val: string) => {
     const numericVal = val.replace(/\D/g, "");
     if (!numericVal) {
@@ -95,10 +104,14 @@ function PinInput({ value, onChange, disabled }: PinInputProps) {
     }
 
     if (numericVal.length > 1) {
+<<<<<<< HEAD
+      applyPastedPin(numericVal);
+=======
       const pasted = numericVal.slice(0, PIN_LENGTH);
       onChange(pasted);
       const nextFocus = Math.min(pasted.length, PIN_LENGTH - 1);
       inputsRef.current[nextFocus]?.focus();
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return;
     }
 
@@ -110,6 +123,11 @@ function PinInput({ value, onChange, disabled }: PinInputProps) {
     if (index < PIN_LENGTH - 1) {
       inputsRef.current[index + 1]?.focus();
     }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    applyPastedPin(e.clipboardData.getData("text"));
   };
 
   const handleKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
@@ -145,7 +163,11 @@ function PinInput({ value, onChange, disabled }: PinInputProps) {
       <div className="flex h-[48px] w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#D0D5DD] bg-[#F9FAFB] text-[#667085] supplier-login-field-icon">
         <KeyRound className="h-4 w-4" />
       </div>
+<<<<<<< HEAD
+      <div className="flex flex-1 items-center justify-between gap-1 sm:gap-1.5">
+=======
       <div className="grid grid-cols-4 gap-2 flex-1">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         {Array.from({ length: PIN_LENGTH }).map((_, i) => (
           <input
             key={i}
@@ -158,6 +180,7 @@ function PinInput({ value, onChange, disabled }: PinInputProps) {
             value={digits[i]}
             disabled={disabled}
             onChange={(e) => handleChange(i, e.target.value)}
+            onPaste={handlePaste}
             onKeyDown={(e) => handleKeyDown(i, e)}
             onPaste={handlePaste}
             onFocus={(e) => e.target.select()}
@@ -273,32 +296,39 @@ export default function SupplierLoginPage() {
     );
   }, [suppliersQuery.data]);
 
+  function stripSurroundingQuotes(val: string): string {
+    return val.replace(/^"+|"+$/g, "").trim();
+  }
+
   function handleCompanyChange(name: string) {
     setSupplierName(name);
-    setSupplierCode(name);
+    setSupplierCode(name ? stripSurroundingQuotes(name) : "");
   }
 
   function handleSupplierCodeChange(code: string) {
     setSupplierCode(code);
-    const match = suppliers.find(
-      (s) =>
-        s.name.toLowerCase() === code.trim().toLowerCase() ||
-        (s.supplier_name ?? "").toLowerCase() === code.trim().toLowerCase(),
-    );
+    const normalized = stripSurroundingQuotes(code).toLowerCase();
+    const match = normalized
+      ? suppliers.find(
+        (s) =>
+          stripSurroundingQuotes(s.name).toLowerCase() === normalized ||
+          stripSurroundingQuotes(s.supplier_name ?? "").toLowerCase() === normalized,
+      )
+      : undefined;
     if (match) setSupplierName(match.name);
-    else if (!code.trim()) setSupplierName("");
+    else if (!normalized) setSupplierName("");
   }
 
   function resolveSupplier(): SupplierOption | undefined {
     if (supplierName) {
       return suppliers.find((s) => s.name === supplierName);
     }
-    const code = supplierCode.trim();
-    if (!code) return undefined;
+    const normalized = stripSurroundingQuotes(supplierCode).toLowerCase();
+    if (!normalized) return undefined;
     return suppliers.find(
       (s) =>
-        s.name.toLowerCase() === code.toLowerCase() ||
-        (s.supplier_name ?? "").toLowerCase() === code.toLowerCase(),
+        stripSurroundingQuotes(s.name).toLowerCase() === normalized ||
+        stripSurroundingQuotes(s.supplier_name ?? "").toLowerCase() === normalized,
     );
   }
 
@@ -371,8 +401,13 @@ export default function SupplierLoginPage() {
       toast.error("Please select your company or enter a valid supplier code.");
       return;
     }
+<<<<<<< HEAD
+    if (!pin || pin.length !== PIN_LENGTH) {
+      toast.error(`Portal PIN must be ${PIN_LENGTH} digits.`);
+=======
     if (!pin || pin.length !== 4 || !/^\d{4}$/.test(pin)) {
       toast.error("Portal PIN must be 4 digits.");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return;
     }
 
@@ -1038,7 +1073,7 @@ export default function SupplierLoginPage() {
                     type="text"
                     value={supplierCode}
                     onChange={(e) => handleSupplierCodeChange(e.target.value)}
-                    placeholder="e.g. SUP-00001"
+                    placeholder="Enter supplier code"
                     autoComplete="organization"
                     disabled={suppliersQuery.isLoading}
                     style={{
@@ -1080,7 +1115,7 @@ export default function SupplierLoginPage() {
               {/* Sign In - 48px height */}
               <button
                 type="submit"
-                disabled={pinSubmitting || suppliersQuery.isLoading}
+                disabled={pinSubmitting || suppliersQuery.isLoading || pin.length !== PIN_LENGTH}
                 style={{
                   width: "100%",
                   height: "48px",
@@ -1090,8 +1125,8 @@ export default function SupplierLoginPage() {
                   fontWeight: 600,
                   fontSize: "14px",
                   border: "none",
-                  cursor: pinSubmitting || suppliersQuery.isLoading ? "not-allowed" : "pointer",
-                  opacity: pinSubmitting || suppliersQuery.isLoading ? 0.6 : 1,
+                  cursor: pinSubmitting || suppliersQuery.isLoading || pin.length !== PIN_LENGTH ? "not-allowed" : "pointer",
+                  opacity: pinSubmitting || suppliersQuery.isLoading || pin.length !== PIN_LENGTH ? 0.6 : 1,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",

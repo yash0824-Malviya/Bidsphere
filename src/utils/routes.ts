@@ -60,10 +60,16 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ShoppingCart,
         children: P2P_CHILDREN,
       },
-      { label: "Suppliers", to: "/suppliers", icon: Users,
+      {
+        label: "Suppliers", to: "/suppliers", icon: Users,
         children: [
-          { label: "Supplier Directory", to: "/suppliers" },
+          { label: "Supplier Dashboard", to: "/suppliers" },
+          { label: "All Suppliers", to: "/suppliers?tab=directory" },
           { label: "Supplier Onboarding", to: "/suppliers/onboarding" },
+          { label: "Pending Verification", to: "/suppliers/onboarding?status=pending_review" },
+          { label: "Approved Suppliers", to: "/suppliers/onboarding?status=Approved" },
+          { label: "Rejected Suppliers", to: "/suppliers/onboarding?status=Rejected" },
+          { label: "Supplier Documents", to: "/legal/supplier-documents" },
           { label: "Supplier Performance", to: "/suppliers?tab=performance" },
         ],
       },
@@ -104,6 +110,18 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 export const ROUTE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
+  "/crm": "Dashboard",
+  "/crm/leads": "Leads",
+  "/crm/leads/new": "New Lead",
+  "/crm/opportunities": "Opportunities",
+  "/crm/opportunities/new": "New Opportunity",
+  "/crm/customers": "Customers",
+  "/crm/customers/new": "New Customer",
+  "/crm/pipeline": "Sales Pipeline",
+  "/crm/campaigns": "Campaigns",
+  "/crm/campaigns/new": "New Campaign",
+  "/crm/reports": "CRM Reports",
+  "/crm/setup": "CRM Setup",
   "/ecr": "ECR",
   "/ecr/new": "New Change Request",
   "/ecr/purchase-requisitions": "Purchase Requisitions",
@@ -167,11 +185,34 @@ export const ROUTE_TITLES: Record<string, string> = {
   "/finance": "Finance",
   "/finance/reviews": "Finance Reviews",
   "/budget": "Budget Dashboard",
+  "/budget/department-requirements": "Department Requirements",
+  "/budget/department-requirements/new": "New Department Requirement",
+  "/budget/department-requirements/edit": "Edit Department Requirement",
+  "/budget/procurement-requirements": "Procurement Requirements",
+  "/budget/procurement-requirements/new": "New Procurement Requirement",
+  "/budget/procurement-requirements/edit": "Edit Procurement Requirement",
+  "/budget/additional-requests": "Additional Budget Requests",
+  "/budget/additional-requests/new": "New Additional Budget Request",
   "/budget/plans": "Budget Plans",
   "/budget/monitoring": "Budget Monitoring",
   "/budget/approvals": "Budget Approvals",
   "/budget/pending-reviews": "RFQ Financial Review",
   "/contracts": "Contracts",
+  "/contracts/dashboard": "Contract Dashboard",
+  "/contracts/repository": "Contract Repository",
+  "/contracts/requests": "Contract Requests",
+  "/contracts/obligations": "Contract Obligations",
+  "/contracts/sourcing-documents": "Sourcing Documents",
+  "/contracts/esignatures": "E-Signature",
+  "/contracts/esignature": "E-Signature",
+  "/contracts/expiring": "Expiry & Notifications",
+  "/contracts/ai-assistant": "AI Contract Assistant",
+  "/contracts/rules": "Contract Rules & Obligations",
+  "/contracts/audit": "Contract Audit History",
+  "/contracts/new": "New Contract",
+  "/contracts/settings": "Contract Configuration",
+  "/contract-requests": "Contract Requests",
+  "/contract-requests/new": "New Contract Request",
   "/inventory": "Inventory",
   "/manufacturing": "Manufacturing",
   "/manufacturing/boms": "BOM Management",
@@ -190,6 +231,8 @@ export const ROUTE_TITLES: Record<string, string> = {
   "/warehouse/grn-list": "GRN List",
   "/warehouse/inventory/items": "Item Master",
   "/warehouse/inventory/items/new": "Add Item",
+  "/warehouse/inventory/warehouses": "Warehouses",
+  "/warehouse/inventory/transfers": "Stock Transfer",
   "/warehouse/reports": "Warehouse Reports",
   "/admin": "Admin",
   "/admin/approvals": "Approval Center",
@@ -234,7 +277,7 @@ function decodePathSegment(segment: string): string {
   }
 }
 
-export function getBreadcrumbs(pathname: string): Breadcrumb[] {
+export function getBreadcrumbs(pathname: string, role?: string, search?: string): Breadcrumb[] {
   const segments = pathname.split("/").filter(Boolean);
   const crumbs: Breadcrumb[] = [];
   let acc = "";
@@ -243,7 +286,31 @@ export function getBreadcrumbs(pathname: string): Breadcrumb[] {
     acc += `/${seg}`;
     const decoded = decodePathSegment(seg);
     let label: string;
-    if (ROUTE_TITLES[acc]) {
+    if (
+      acc === "/intake/business-cases" &&
+      (role === "procurement" || role === "procurement_team")
+    ) {
+      label = "Procurement Reviews";
+    } else if (acc === "/ecr" && (role === "procurement" || role === "procurement_team") && idx === segments.length - 1) {
+      const currentFilter = search ? new URLSearchParams(search).get("filter") || "all" : "all";
+      const ecrSubLabels: Record<string, string> = {
+        "procurement-bc-review": "Business Case Reviews",
+        "procurement-decision": "Procurement Decisions",
+        "rfq-pending": "RFQ Pending",
+        "all": "All ECRs",
+      };
+      const subLabel = ecrSubLabels[currentFilter];
+      crumbs.push({ label: "ECR Reference", to: "/ecr" });
+      if (subLabel) {
+        crumbs.push({
+          label: subLabel,
+          to: currentFilter === "all" ? "/ecr" : `/ecr?filter=${currentFilter}`,
+        });
+      }
+      continue;
+    } else if (acc === "/ecr" && (role === "procurement" || role === "procurement_team")) {
+      label = "ECR Reference";
+    } else if (ROUTE_TITLES[acc]) {
       // Prefer static module titles (e.g. /sourcing → "Sourcing (RFx)", /ecr → "ECR").
       label = ROUTE_TITLES[acc];
     } else if (segments[0] === "ecr" && idx === 1 && decoded !== "new" && decoded !== "purchase-requisitions" && decoded !== "rfq-master") {
@@ -309,6 +376,7 @@ export function getPageTitle(pathname: string): string {
 /** Landing page — no breadcrumb trail in the global header. */
 export function isDashboardRoute(pathname: string, role?: AppRole): boolean {
   if (pathname === "/dashboard" || pathname === "/") return true;
+  if (pathname === "/admin/dashboard" || pathname === "/admin") return true;
   if (role === "finance_executive" && pathname === "/budget") return true;
   if ((role === "finance" || role === "admin") && pathname === "/budget") return true;
   return false;

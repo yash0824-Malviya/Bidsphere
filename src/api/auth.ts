@@ -2,6 +2,7 @@ import type { AxiosError, AxiosResponse } from "axios";
 import erpnext, { apiGet } from "./erpnext";
 import {
   displayNameForAuthenticatedUser,
+  normalizeAppRole,
   resolveRoleFromUser,
   type AppRole,
 } from "../config/roles";
@@ -275,10 +276,16 @@ export async function loginWithPassword(
 export function restoreAuthenticatedUserProfile(
   user: AuthUserProfile,
 ): AuthUserProfile {
+  const role = normalizeAppRole(user.role);
   return {
     ...user,
+<<<<<<< HEAD
+    role,
+    full_name: displayNameForAuthenticatedUser({ ...user, role }),
+=======
     role: user.role,
     full_name: displayNameForAuthenticatedUser(user),
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     access_token: user.access_token,
   };
 }

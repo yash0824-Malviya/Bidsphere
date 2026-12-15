@@ -10,7 +10,11 @@ import { readErpAuthConfig } from "./authSession.js";
 import { clmAlertsForRecords, runClmMonitoring } from "./clmNotifications.js";
 import { uploadClmSupplierEvidence } from "./clmSupplierUpload.js";
 import { SecureUploadError } from "./secureUploadGuard.js";
+<<<<<<< HEAD
+import { decideRfqContractRequirement, getRfqClmSummary, guardRfqContractRequestSave, resolveAvailableRfqAward, type RfqClmDeps } from "./rfqClmCore.js";
+=======
 import { decideRfqContractRequirement, getRfqClmSummary, guardRfqContractRequestSave, resolveAvailableRfqAward, resolveDesignatedLegalSignatory, type RfqClmDeps } from "./rfqClmCore.js";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { commitRfqClmDecision } from "./rfqClmErp.js";
 import { collectInitialRfqDocuments, collectRfqAwardDocuments } from "./rfqClmDocuments.js";
 import { isInitialRfqRequest, isInvalidatedPreawardRequest } from "./rfqInitialClmRequest.js";
@@ -28,7 +32,11 @@ import { getClmSupplierPoWorkflow } from "./clmSupplierPoWorkflow.js";
 export const config = { api: { bodyParser: false } };
 
 const relatedTypes: ClmDoctype[] = ["Contract Risk", "Contract Obligation", "Contract Milestone", "Contract Renewal", "Contract Amendment"];
+<<<<<<< HEAD
+const coordinators = (principal: AccessPrincipal) => principal.typ === "internal" && ["admin", "procurement", "procurement_team", "legal"].includes(principal.role);
+=======
 const coordinators = (principal: AccessPrincipal) => principal.typ === "internal" && ["admin", "procurement", "procurement_team"].includes(principal.role);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 const rfqClmDependencies = (): RfqClmDeps => ({ ...createClmDependencies(), fields: getClmFields, decide: commitRfqClmDecision });
 function editableFields(doctype: ClmDoctype, fields: ClmField[]): string[] {
   const permitted = clmEditableFields(doctype);
@@ -90,6 +98,10 @@ async function rfqSourceDocumentProjection(record: ClmRecord): Promise<{ record:
       const available = source?.available_award as ClmRecord | undefined;
       const award = available ? await resolveAvailableRfqAward(rfq, { ...deps, fields: getClmFields }) : undefined;
       if (available && (!award || ["award", "quotation", "supplier"].some(key => available[key] !== award.source[key]))) throw new ClmError(unavailable, 409);
+<<<<<<< HEAD
+      const verified = award ? await collectRfqAwardDocuments({ rfq, quotation: award.quotation, review: award.review, supplier: await deps.load("Supplier", clean(award.prefill.supplier)) }, deps) : await collectInitialRfqDocuments(rfq, deps);
+      const documents = verified.documents.filter(document => stored.some(old => old.file_id === document.file_id && old.source_doctype === document.source_doctype && old.source_name === document.source_name));
+=======
       const poName = clean(record.custom_purchase_order || record.purchase_order);
       let po: ClmRecord | undefined;
       if (poName) {
@@ -106,15 +118,19 @@ async function rfqSourceDocumentProjection(record: ClmRecord): Promise<{ record:
           if (old && !("document_type" in old) && !("file_url" in old)) return old as RfqClmSourceDocument;
           return { ...old, ...document };
         });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return { record: { ...projected, custom_clm_data: JSON.stringify({ ...data, source_documents: documents }) }, warnings: verified.warnings, filePaths: Object.fromEntries(documents.map(document => [document.file_id, verified.filePaths[document.file_id]])) };
     }
     if (!quotationName || !supplierName || source && (source.rfq !== rfqName || source.quotation !== quotationName)) throw new ClmError(unavailable, 409);
     const deps = createClmDependencies();
+<<<<<<< HEAD
+=======
     const poName = clean(record.custom_purchase_order || record.purchase_order);
     let po: ClmRecord | undefined;
     if (poName) {
       try { po = await deps.load("Purchase Order", poName); } catch { /* optional */ }
     }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     const [rfq, quotation, supplier, reviews] = await Promise.all([
       deps.load("Request for Quotation", rfqName), deps.load("Supplier Quotation", quotationName), deps.load("Supplier", supplierName),
       deps.list("Legal Document Review", [["rfq_name", "=", rfqName]]),
@@ -122,6 +138,11 @@ async function rfqSourceDocumentProjection(record: ClmRecord): Promise<{ record:
     if (rfq.name !== rfqName || quotation.name !== quotationName || supplier.name !== supplierName || reviews.length > 1) throw new ClmError(unavailable, 409);
     const review = reviews.length ? await deps.load("Legal Document Review", clean(reviews[0].name)) : undefined;
     if (source?.legal_review && source.legal_review !== review?.name || review && (review.rfq_name !== rfqName || review.sq_name !== quotationName)) throw new ClmError(unavailable, 409);
+<<<<<<< HEAD
+    const verified = await collectRfqAwardDocuments({ rfq, quotation, review, supplier }, deps);
+    const documents = verified.documents.filter(document => stored.some(old => old &&
+      old.file_id === document.file_id && old.source_doctype === document.source_doctype && old.source_name === document.source_name));
+=======
     const verified = await collectRfqAwardDocuments({ rfq, quotation, review, supplier, po }, deps);
     const documents = verified.documents
       .filter(document => stored.some(old => old &&
@@ -134,6 +155,7 @@ async function rfqSourceDocumentProjection(record: ClmRecord): Promise<{ record:
         if (old && !("document_type" in old) && !("file_url" in old)) return old as RfqClmSourceDocument;
         return { ...old, ...document };
       });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     projected.custom_clm_data = JSON.stringify({ ...data, source_documents: documents });
     const omitted = stored.some(old => !old || !documents.some(document => document.file_id === old.file_id));
     return { record: projected, filePaths: Object.fromEntries(documents.map(document => [document.file_id, verified.filePaths[document.file_id]])), warnings: [...verified.warnings, ...(omitted ? ["Some saved source document references no longer match verified documents for this RFQ award and were omitted from this view."] : [])] };
@@ -306,10 +328,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     if (view === "purchase_order_contract") { res.status(200).json({ data: await getPurchaseOrderContract(principal, single(req, "name"), createClmDependencies()) }); return; }
     if (view === "purchase_order") { res.status(200).json({ data: await getClmPurchaseOrder(principal, single(req, "name"), createClmPurchaseOrderDependencies()) }); return; }
     if (view === "rfq_contract") { res.status(200).json({ data: await getRfqClmSummary(principal, single(req, "rfq"), rfqClmDependencies()) }); return; }
+<<<<<<< HEAD
+=======
     if (view === "legal_signatory") {
       if (principal.typ !== "internal") throw new ClmError("Supplier access is restricted.", 403);
       res.status(200).json({ data: await resolveDesignatedLegalSignatory(rfqClmDependencies()) }); return;
     }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (view === "metadata") {
       if (principal.typ !== "internal") {
         const contractFields = await getClmFields("Contract");

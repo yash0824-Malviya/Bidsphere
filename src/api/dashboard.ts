@@ -6,7 +6,7 @@
 import { format, startOfMonth, startOfYear, subMonths } from "date-fns";
 
 import { getPaymentEntries, getPurchaseInvoices } from "./accounts";
-import { getPurchaseOrders } from "./purchasing";
+import { getPurchaseOrder, getPurchaseOrders } from "./purchasing";
 import {
   apiGet,
   COMPANY,
@@ -112,6 +112,7 @@ export interface DashboardFetchResult {
   invoices: DashboardInvoiceLite[];
   poSamples: DashboardPoLite[];
   invoiceItems: DashboardInvoiceItemLite[];
+  poItems?: DashboardPoItemLite[];
   recentRfqs: DashboardRfqLite[];
   recentPos: DashboardPoLite[];
   recentInvoices: DashboardInvoiceLite[];
@@ -417,7 +418,7 @@ async function runChildLineQuery(
       },
     });
 
-  let rows: Awaited<ReturnType<typeof run>> = [];
+  let rows: Awaited<ReturnType<typeof run>>;
   try {
     rows = await run([
       "item_code",
@@ -558,23 +559,49 @@ export async function fetchCategorySpendFiltered(
  * summing `base_net_amount` (company currency). Always scopes via parent PO
  * names so child-table `docstatus` quirks cannot empty the widget.
  */
-export async function fetchProcurementCategorySpend(): Promise<CategorySpendSource> {
+export async function fetchProcurementCategorySpend(
+  f: CategorySpendBreakdownFilters = { fromDate: dashboardYtdStart() }
+): Promise<CategorySpendSource> {
   const currency = await fetchDefaultCurrency();
 
   const poNames = await fetchSpendParentNames(
     "Purchase Order",
     "transaction_date",
-    {},
+    f,
   );
   if (poNames.length === 0) {
     return { items: [], currency, basis: "none" };
   }
 
-  const lines = await fetchSpendChildLinesByParents(
-    "Purchase Order Item",
-    poNames,
+  // Fetch submitted PO details in parallel to retrieve line items
+  // (Frappe child table list queries strip child attributes on this install).
+  const pos = await Promise.all(
+    poNames.map((name) => getPurchaseOrder(name).catch(() => null))
   );
-  if (!lines.some((l) => (l.base_amount ?? 0) > 0)) {
+
+  const lines: DashboardPoItemLite[] = [];
+  for (const po of pos) {
+    if (!po?.items) continue;
+    for (const item of po.items) {
+      const lineItem = item as {
+        base_net_amount?: number;
+        base_amount?: number;
+        amount?: number;
+        item_code?: string;
+        item_group?: string;
+      };
+      const amt = Number(lineItem.base_net_amount ?? lineItem.base_amount ?? lineItem.amount ?? 0);
+      if (!(amt > 0)) continue;
+      lines.push({
+        item_code: lineItem.item_code,
+        item_group: (lineItem.item_group || "").trim() || "Uncategorized",
+        base_amount: amt,
+        parent: po.name,
+      });
+    }
+  }
+
+  if (lines.length === 0) {
     return { items: [], currency, basis: "none" };
   }
 
@@ -1239,6 +1266,9 @@ export async function fetchProcurementSecondaryAnalytics(): Promise<
         order_by: "creation desc",
       }),
     ),
+    timedDashApi("Procurement Charts · Category spend", () =>
+      fetchProcurementCategorySpend({ fromDate: ytd }),
+    ),
   ]);
 
   if (import.meta.env.DEV) {
@@ -1247,9 +1277,13 @@ export async function fetchProcurementSecondaryAnalytics(): Promise<
     );
   }
 
+  const categorySpendRes = settled(results[4], { items: [], currency: "USD", basis: "none" } as CategorySpendSource);
+  const items = categorySpendRes.items ?? [];
+
   return {
     invoices: settled(results[0], [] as DashboardInvoiceLite[]),
-    invoiceItems: [],
+    invoiceItems: items as DashboardInvoiceItemLite[],
+    poItems: items,
     poSamples: settled(results[1], [] as DashboardPoLite[]),
     recentRfqs: settled(results[2], [] as DashboardRfqLite[]),
     recentPos: settled(results[3], [] as DashboardPoLite[]),

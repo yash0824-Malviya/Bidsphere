@@ -123,6 +123,11 @@ function extractTotals(quotations: AIQuotation[]): Array<number | null> {
 
 function extractAvgDeliveryDays(quotations: AIQuotation[]): number[] {
   return quotations.map((q) => {
+<<<<<<< HEAD
+    const days = q.items.map((i) =>
+      i.delivery_days && i.delivery_days > 0 ? i.delivery_days : 7
+    );
+=======
     const days = q.items.map((i) => {
       if (typeof i.delivery_days === "number" && i.delivery_days > 0) {
         return i.delivery_days;
@@ -142,6 +147,7 @@ function extractAvgDeliveryDays(quotations: AIQuotation[]): number[] {
       }
       return 7;
     });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     return days.length > 0
       ? days.reduce((a, b) => a + b, 0) / days.length
       : 7;

@@ -96,6 +96,7 @@ const NAV: NavGroup[] = [
         lockedUntilApproved: true,
       },
       { labelKey: "supplierNav.goodsReceipts", to: "/supplier/grn", lockedUntilApproved: true },
+      { labelKey: "Returns", to: "/supplier/returns", lockedUntilApproved: true },
     ],
   },
   {

@@ -26,15 +26,24 @@ export default function RfqStatusPipelineCard({
           </p>
         </div>
         <span className="rounded-md bg-[#EEF4FF] px-2 py-0.5 text-[12px] font-bold text-[#1554D1]">
+<<<<<<< HEAD
+          {hasData ? `${total} Active RFQs` : "—"}
+=======
           {hasData ? `${total} Total RFQs` : "—"}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         </span>
       </div>
 
       {hasData ? (
         <div className="my-2 grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
           {/* Donut Chart with Center Total */}
+<<<<<<< HEAD
+          <div className="relative flex h-[180px] w-full min-w-0 items-center justify-center sm:col-span-6">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+=======
           <div className="relative flex h-[180px] items-center justify-center sm:col-span-6">
             <ResponsiveContainer width="100%" height="100%">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               <PieChart>
                 <Tooltip
                   formatter={(val, name) => [`${val} RFQs`, name]}
@@ -67,7 +76,11 @@ export default function RfqStatusPipelineCard({
                 {total}
               </span>
               <span className="text-[10px] font-medium text-[#64748B]">
+<<<<<<< HEAD
+                Active RFQs
+=======
                 Total RFQs
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               </span>
             </div>
           </div>

@@ -2,35 +2,38 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatReorderLevelDisplay,
+  getStockStatus,
   isEligibleForAutoMaterialRequest,
   listItemsEligibleForAutoReorderMr,
+  LOW_STOCK_THRESHOLD,
+  matchesStockStatusFilter,
   resolveReorderStockStatus,
   shouldHighlightReorderLevel,
 } from "./reorderPlanning";
 
 describe("reorderPlanning", () => {
-  it("marks zero stock as Out of Stock", () => {
-    expect(resolveReorderStockStatus(0, 10)).toBe("Out of Stock");
+  it("uses LOW_STOCK_THRESHOLD = 20 and computes getStockStatus(qty) accurately", () => {
+    expect(LOW_STOCK_THRESHOLD).toBe(20);
+    expect(getStockStatus(0)).toBe("Out of Stock");
+    expect(getStockStatus(1)).toBe("Low Stock");
+    expect(getStockStatus(19)).toBe("Low Stock");
+    expect(getStockStatus(20)).toBe("In Stock");
+    expect(getStockStatus(111)).toBe("In Stock");
+    // Alias stays aligned
+    expect(resolveReorderStockStatus(15, 50)).toBe("Low Stock");
   });
 
-  it("marks stock at/below reorder as Reorder Required", () => {
-    expect(resolveReorderStockStatus(5, 10)).toBe("Reorder Required");
-    expect(resolveReorderStockStatus(10, 10)).toBe("Reorder Required");
+  it("displays '20 (default)' when reorder level is not configured", () => {
+    expect(formatReorderLevelDisplay(0)).toBe("20 (default)");
+    expect(formatReorderLevelDisplay(null)).toBe("20 (default)");
+    expect(formatReorderLevelDisplay(50, "Nos")).toBe("50 Nos");
   });
 
-  it("marks stock above reorder as In Stock", () => {
-    expect(resolveReorderStockStatus(11, 10)).toBe("In Stock");
-  });
-
-  it("treats missing reorder as In Stock when qty > 0", () => {
-    expect(resolveReorderStockStatus(3, 0)).toBe("In Stock");
-    expect(formatReorderLevelDisplay(0)).toBe("Not Configured");
-  });
-
-  it("highlights reorder column only when configured and breached", () => {
+  it("highlights reorder column when current stock is below active threshold", () => {
     expect(shouldHighlightReorderLevel(5, 10)).toBe(true);
     expect(shouldHighlightReorderLevel(20, 10)).toBe(false);
-    expect(shouldHighlightReorderLevel(0, 0)).toBe(false);
+    expect(shouldHighlightReorderLevel(0, 0)).toBe(true);
+    expect(shouldHighlightReorderLevel(20, 0)).toBe(false);
   });
 
   it("selects auto-MR candidates when below reorder", () => {
@@ -59,5 +62,18 @@ describe("reorderPlanning", () => {
         reorder_level: 5,
       }),
     ).toBe(true);
+  });
+
+  it("filters items accurately across in_stock, low_stock, and out_of_stock", () => {
+    const items = [
+      { id: "A", current_stock: 0 },
+      { id: "B", current_stock: 1 },
+      { id: "C", current_stock: 19 },
+      { id: "D", current_stock: 20 },
+      { id: "E", current_stock: 111 },
+    ];
+    expect(items.filter((i) => matchesStockStatusFilter(i.current_stock, "out_of_stock")).map((i) => i.id)).toEqual(["A"]);
+    expect(items.filter((i) => matchesStockStatusFilter(i.current_stock, "low_stock")).map((i) => i.id)).toEqual(["B", "C"]);
+    expect(items.filter((i) => matchesStockStatusFilter(i.current_stock, "in_stock")).map((i) => i.id)).toEqual(["D", "E"]);
   });
 });

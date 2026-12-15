@@ -66,13 +66,25 @@ const USERS = [
     email: "finance.executive@netlink.com",
     first_name: "Finance",
     last_name: "Executive",
-    roles: ["Finance Executive"],
+    roles: ["Accounts User"],
   },
   {
     email: "warehouse@netlink.com",
     first_name: "Warehouse",
     last_name: "Manager",
     roles: ["Stock Manager", "Stock User"],
+  },
+  {
+    email: "legal@netlink.com",
+    first_name: "Legal",
+    last_name: "Manager",
+    roles: ["Legal Reviewer", "Legal User"],
+  },
+  {
+    email: "crm@netlink.com",
+    first_name: "CRM",
+    last_name: "Manager",
+    roles: ["CRM Manager", "Sales Manager", "Sales User"],
   },
   {
     email: "admin@netlink.com",

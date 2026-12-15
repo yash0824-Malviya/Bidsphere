@@ -15,7 +15,11 @@ function isDraftRfq(context: RfqClmSummary): boolean {
 }
 const hasValue = (value: unknown) => value !== undefined && value !== null && (typeof value !== "string" || !!value.trim());
 const awardDetailLabels: Record<string, string> = { contract_type: "Contract Type", contract_purpose: "Contract Purpose", description: "Contract Description", contract_start_date: "Contract Start Date", contract_end_date: "Contract End Date" };
+<<<<<<< HEAD
+const contractReviewLabels: Record<string, string> = { custom_risk_level: "Assessed Contract Risk", custom_inteva_signatory: "Legal Manager Signatory" };
+=======
 const contractReviewLabels: Record<string, string> = { custom_inteva_signatory: "Legal Manager Signatory" };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 export function RfqContractRequestEditor({ context: initialContext, mode, onSaved, onCancel, onOpenRequest }: {
   context: RfqClmSummary; mode: "request" | "create_contract"; onSaved: (result: RfqClmCreateResult) => void; onCancel: () => void; onOpenRequest?: (requestName: string) => void;
@@ -24,7 +28,12 @@ export function RfqContractRequestEditor({ context: initialContext, mode, onSave
   const canInitiate = canPrepareRfqContract(useAuthStore(state => state.user?.role));
   const [context, setContext] = useState(initialContext);
   const metadata = useQuery({ queryKey: ["clm", "metadata", clmViewerKey()], queryFn: getClmMetadata, staleTime: 60_000 });
+<<<<<<< HEAD
+  // An RFQ award never selects a legal contract type on the user's behalf.
+  const [values, setValues] = useState<Record<string, unknown>>({ ...context.prefill, contract_type: context.request ? context.prefill.contract_type || "" : "", custom_risk_level: "", custom_inteva_signatory: "" });
+=======
   const [values, setValues] = useState<Record<string, unknown>>({ ...context.prefill, contract_type: context.request ? context.prefill.contract_type || "" : "", custom_inteva_signatory: context.designated_legal_signatory?.signatory?.name || "" });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const [initialized, setInitialized] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -78,7 +87,10 @@ export function RfqContractRequestEditor({ context: initialContext, mode, onSave
       setValues(previous => ({ ...fresh.prefill,
         ...Object.fromEntries(Object.entries(previous).filter(([field]) => !context.locked_fields.includes(field) && (field === "contract_type" || editedFields.current.has(field) || !(field in fresh.prefill)))),
         ...Object.fromEntries(Object.entries(fresh.prefill).filter(([field]) => fresh.locked_fields.includes(field))),
+<<<<<<< HEAD
+=======
         custom_inteva_signatory: String(previous.custom_inteva_signatory || fresh.designated_legal_signatory?.signatory?.name || ""),
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       }));
       setContext(fresh); setError(""); setErrors({});
       setNotice(fresh.recovery_required ? "Contract creation is incomplete. Resume the saved handoff before Legal Review can begin." : fresh.contract ? "Contract already exists." : fresh.request_needs_details ? "Award refreshed. Complete the existing Contract Request details before creating its Contract." : fresh.request?.assigned_role === "procurement_team" ? "CLM Request already exists in Procurement Team's queue." : fresh.request ? "Contract Request already exists. No Contract is linked yet." : fresh.can_create || fresh.can_request ? "Award refreshed. Review the source information before continuing." : fresh.reason || "This RFQ cannot currently initiate a Contract Request.");
@@ -109,7 +121,11 @@ export function RfqContractRequestEditor({ context: initialContext, mode, onSave
   </div>;
 }
 
+<<<<<<< HEAD
+export default function RfqContractPanel({ rfqName, refreshToken, expectedRequestName, onOpenRequest }: { rfqName: string; refreshToken?: string; expectedRequestName?: string; onOpenRequest?: (requestName: string) => void }) {
+=======
 export default function RfqContractPanel({ rfqName, refreshToken, expectedRequestName, onOpenRequest, hidden = false }: { rfqName: string; refreshToken?: string; expectedRequestName?: string; onOpenRequest?: (requestName: string) => void; hidden?: boolean }) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const canInitiate = canPrepareRfqContract(useAuthStore(state => state.user?.role));
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -151,13 +167,24 @@ export default function RfqContractPanel({ rfqName, refreshToken, expectedReques
     finally { deciding.current = false; setBusy(false); }
   }
   if (expectedRequestName && summary && summary.request?.name !== expectedRequestName) return <p role="alert" className="text-sm text-rose-700">The RFQ does not reference this Contract Request. Refresh its saved source before continuing.</p>;
+<<<<<<< HEAD
+=======
   if (hidden) return null;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   return <section aria-label="Contract Management" className="min-w-0 rounded-xl border border-neutral-200 bg-white p-4 sm:p-5">
     <h2 className="text-sm font-semibold text-neutral-800">Contract Management</h2>
     {query.isLoading ? <p role="status" className="mt-3 text-sm text-neutral-500">Loading contract status…</p> : query.isError || !summary ? <div role="alert" className="mt-3 text-sm text-rose-700">{clmError(query.error)}<button type="button" className={`${CLM_BUTTON} ml-3`} onClick={() => void query.refetch()}>Retry</button></div> : <>
       {canInitiate && !awaitingSubmission && summary.can_decide && summary.source?.award && (summary.decision === "Pending" || summary.recovery_required) && (!summary.request || summary.recovery_required) && !summary.contract && <div className="mt-3"><button type="button" className={CLM_PRIMARY} disabled={busy} onClick={() => void confirmAwardDecision()}>{busy ? "Confirming…" : "Retry Contract Handoff"}</button></div>}
       {canInitiate && !awaitingSubmission && summary.can_create && summary.decision === "Yes" && summary.request && (!summary.contract || summary.recovery_required) && <div className="mt-3"><button type="button" className={CLM_PRIMARY} disabled={busy} onClick={() => setEditing({ context: summary, mode: "create_contract" })}>{summary.recovery_required ? "Resume Contract creation" : "Review & Create Contract"}</button></div>}
       {canInitiate && !awaitingSubmission && summary.can_request && summary.decision === "Yes" && summary.request && !summary.contract && <div className="mt-3"><button type="button" className={CLM_PRIMARY} disabled={busy} onClick={() => setEditing({ context: summary, mode: "request" })}>{summary.request_needs_details ? "Complete Contract Request" : "Route CLM Request to Procurement Team"}</button></div>}
+<<<<<<< HEAD
+      <dl className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4"><div><dt className="text-xs font-medium text-neutral-500">Contract Required (saved on RFQ)</dt><dd className="mt-1 text-sm font-semibold text-neutral-800">{historicalOrder ? "No (existing purchase order)" : summary.contract_required}</dd></div><div><dt className="text-xs font-medium text-neutral-500">CLM Status</dt><dd className="mt-1 break-words text-sm font-semibold text-neutral-800">{summary.status}</dd></div>{summary.request && <div className="min-w-0"><dt className="text-xs font-medium text-neutral-500">Contract Request</dt><dd className="mt-1 break-words text-sm text-neutral-800">{summary.request.name}</dd></div>}{summary.contract && <div className="min-w-0"><dt className="text-xs font-medium text-neutral-500">CLM ID</dt><dd className="mt-1 break-words text-sm font-semibold text-neutral-800">{summary.contract.name}</dd></div>}</dl>
+      {summary.request?.assigned_role && <dl className="mt-3 grid gap-3 sm:grid-cols-2"><div><dt className="text-xs font-medium text-neutral-500">Assigned Role</dt><dd className="mt-1 text-sm font-semibold text-neutral-800">Procurement Team</dd></div><div><dt className="text-xs font-medium text-neutral-500">Current Stage</dt><dd className="mt-1 text-sm font-semibold text-neutral-800">{summary.request.current_stage}</dd></div></dl>}
+      {!awaitingSubmission && summary.blocks_procurement && <p className="mt-3 text-sm text-amber-800">{summary.recovery_required ? "Contract creation is incomplete. Procurement Team must resume the saved handoff before Legal review, e-signature and Finance approval can begin." : summary.decision === "Pending" ? summary.source?.award ? "Retry the saved RFQ contract requirement handoff before continuing procurement." : "The saved RFQ contract requirement applies after supplier award." : summary.request && !summary.contract ? "Procurement Team must create the Contract before Legal review, e-signature and Finance approval can begin." : "CLM Legal review, e-signature and Finance approval must be complete before purchase order creation can continue."}</p>}
+      {summary.reason && <p className="mt-3 text-xs text-neutral-500">{summary.reason}</p>}
+      {summary.contract && !summary.recovery_required && <p className="mt-3 text-sm text-neutral-700">Contract already exists.</p>}
+      {!awaitingSubmission && summary.request && !summary.contract && <p className="mt-3 text-sm text-amber-800">{summary.request_needs_details ? "Procurement Team must complete this request with the saved award and contract details before creating its Contract." : summary.request.current_stage === "Procurement" && !summary.source?.award ? "Contract Request is pending with Procurement Team. Actual Contract creation follows supplier award and completed contract details." : summary.request.assigned_role === "procurement_team" ? "Pending Procurement Team. Review the request and create its Contract before Legal Review begins." : "No Contract is linked yet. Route the existing Contract Request to Procurement Team before continuing."}</p>}
+=======
       <dl className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4"><div><dt className="text-xs font-medium text-neutral-500">Contract Required (saved on RFQ)</dt><dd className="mt-1 text-sm font-semibold text-neutral-800">{historicalOrder ? "No (existing purchase order)" : summary.contract_required}</dd></div><div><dt className="text-xs font-medium text-neutral-500">CLM Status</dt><dd className="mt-1 break-words text-sm font-semibold text-neutral-800">{summary.status}</dd></div>{summary.request && <div className="min-w-0"><dt className="text-xs font-medium text-neutral-500">Contract Request</dt><dd className="mt-1 break-words text-sm font-semibold text-neutral-800">{summary.request.name}</dd></div>}{summary.contract ? <div className="min-w-0"><dt className="text-xs font-medium text-neutral-500">Contract ID</dt><dd className="mt-1 break-words text-sm font-semibold text-neutral-800">{summary.contract.name}</dd></div> : <div className="min-w-0"><dt className="text-xs font-medium text-neutral-500">Contract Status</dt><dd className="mt-1 text-xs font-medium text-neutral-500">Awaiting Creation</dd></div>}</dl>
       {summary.request?.assigned_role && <dl className="mt-3 grid gap-3 sm:grid-cols-2"><div><dt className="text-xs font-medium text-neutral-500">Assigned Role</dt><dd className="mt-1 text-sm font-semibold text-neutral-800">Procurement Team</dd></div><div><dt className="text-xs font-medium text-neutral-500">Current Stage</dt><dd className="mt-1 text-sm font-semibold text-neutral-800">{summary.request.current_stage || "Contract Creation"}</dd></div></dl>}
       {!awaitingSubmission && summary.blocks_procurement && (summary.recovery_required ? <p className="mt-3 text-xs text-amber-800">Contract creation is incomplete. Procurement Team must resume the saved handoff before Legal review, e-signature and Finance approval can begin.</p> : !summary.request ? <p className="mt-3 text-xs text-neutral-500">{summary.decision === "Pending" ? summary.source?.award ? "Retry the saved RFQ contract requirement handoff before continuing procurement." : "The saved RFQ contract requirement applies after supplier award." : "CLM Legal review, e-signature and Finance approval must be complete before purchase order creation can continue."}</p> : null)}
@@ -175,6 +202,7 @@ export default function RfqContractPanel({ rfqName, refreshToken, expectedReques
           </div>
         )
       )}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       {summary.warnings.map((warning, index) => <p className="mt-2 text-xs text-amber-800" key={index}>{warning}</p>)}
       {(summary.can_open_request && summary.request || summary.can_open_contract && summary.contract) && <div className="mt-3 flex flex-wrap gap-2">{summary.can_open_request && summary.request && (onOpenRequest ? <button type="button" className={CLM_BUTTON} onClick={() => onOpenRequest(summary.request!.name)}>Open Contract Request</button> : <Link className={CLM_BUTTON} to={clmRecordRoute(requestType, summary.request.name)}>Open Contract Request</Link>)}{summary.can_open_contract && summary.contract && <Link className={CLM_BUTTON} to={clmRecordRoute("Contract", summary.contract.name )}>View Contract</Link>}</div>}
     </>}

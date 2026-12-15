@@ -142,5 +142,10 @@
 .supplier-dashboard-shell a:focus-visible,
 .supplier-dashboard-shell button:focus-visible { outline: 2px solid #146ce8; outline-offset: 3px; }
 .supplier-dashboard-shell .supplier-dashboard-sidebar a:focus-visible,
+<<<<<<< HEAD
 .supplier-dashboard-shell .supplier-dashboard-sidebar button:focus-visible { outline-color: #8cb8ff; }
 
+=======
+.supplier-dashboard-shell .supplier-dashboard-sidebar button:focus-visible { outline-color: #8cb8ff; }
+
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

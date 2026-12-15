@@ -16,9 +16,17 @@ function quote(id: string, name = id): SupplierQuoteView {
   return { sqName: `Q-${id}`, supplier: id, supplier_name: name, total: 15, priceStatus: "submitted", notes: "", byItem: new Map() };
 }
 function row(id: string, score: number, rank: number): SupplierAnalysisRow {
+<<<<<<< HEAD
+  return {
+    quotation_id: `Q-${id}`, supplier_id: id, name: id, score: { overall: score, cost: 100, delivery: 100, reliability: 100 },
+    rank, evaluation_run_id: "RUN-current", rfq_id: "RFQ-91", verdict: "GOOD OPTION", grand_total: 15,
+    strengths: [], weaknesses: [], why_best_or_worst: ""
+  };
+=======
   return { quotation_id: `Q-${id}`, supplier_id: id, name: id, score: { overall: score, cost: 100, delivery: 100, reliability: 100 },
     rank, evaluation_run_id: "RUN-current", rfq_id: "RFQ-91", verdict: "GOOD OPTION", grand_total: 15,
     strengths: [], weaknesses: [], why_best_or_worst: "" };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 function display(suppliers: RFQSupplier[], quotes: SupplierQuoteView[], rows: SupplierAnalysisRow[], rfqId = "RFQ-91") {
   return buildSubmittedSupplierScores({
@@ -32,8 +40,15 @@ describe("RFQ current supplier score and rank display", () => {
     const apex = { ...row("Apex Fasteners Ltd", 88, 1), quotation_id: "PUR-SQTN-2026-00271", risk: "High" as const, verdict: "QUOTE INCOMPLETE" as const };
     const blue = { ...row("Blue Ridge Manufacturing Inc", 85, 2), supplier_id: '"Blue Ridge Manufacturing Inc"', quotation_id: "PUR-SQTN-2026-00270", risk: "Low" as const };
     const redwood = { ...row("Redwood Supply Chain Partners", 81, 3), supplier_id: '"Redwood Supply Chain Partners"', quotation_id: "PUR-SQTN-2026-00272", risk: "Medium" as const };
+<<<<<<< HEAD
+    const rows: SupplierAnalysisRow[] = [apex, blue, redwood].map(item => ({
+      ...item, rfq_id: "PUR-RFQ-2026-00095",
+      evaluation_run_id: "SCORE-PUR-RFQ-2026-00095-00123", evaluation_status: "complete", quote_price_status: "submitted"
+    }));
+=======
     const rows: SupplierAnalysisRow[] = [apex, blue, redwood].map(item => ({ ...item, rfq_id: "PUR-RFQ-2026-00095",
       evaluation_run_id: "SCORE-PUR-RFQ-2026-00095-00123", evaluation_status: "complete", quote_price_status: "submitted" }));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     const suppliers = rows.map(item => supplier(item.supplier_id!, item.name));
     const quotes = rows.map(item => ({ ...quote(item.supplier_id!, item.name), sqName: item.quotation_id! }));
     const props = {
@@ -91,10 +106,21 @@ describe("RFQ current supplier score and rank display", () => {
   });
 
   it("shows the selected supplier's own score, risk, verdict and reasoning", () => {
+<<<<<<< HEAD
+    const atlantic = {
+      ...row("Atlantic", 91.05, 1), risk: "High" as const, verdict: "AVOID" as const,
+      why_best_or_worst: "Atlantic has an overdue open purchase order.", grand_total: 2500
+    };
+    const femsa = {
+      ...row("FEMSA", 87, 2), risk: "Low" as const,
+      why_best_or_worst: "FEMSA current evaluation reason.", grand_total: 2600
+    };
+=======
     const atlantic = { ...row("Atlantic", 91.05, 1), risk: "High" as const, verdict: "AVOID" as const,
       why_best_or_worst: "Atlantic has an overdue open purchase order.", grand_total: 2500 };
     const femsa = { ...row("FEMSA", 87, 2), risk: "Low" as const,
       why_best_or_worst: "FEMSA current evaluation reason.", grand_total: 2600 };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     const suppliers = [supplier("Atlantic"), supplier("FEMSA")];
     const quotes = new Map(suppliers.map((s) => [s.supplier, { ...quote(s.supplier), total: s.supplier === "FEMSA" ? 2600 : 2500 }]));
     const props = {
@@ -201,3 +227,222 @@ describe("RFQ current supplier score and rank display", () => {
     expect(display([supplier("A")], [quote("A")], [legacy]).get("supplier:A")).toMatchObject({ score: 75, rank: 2 });
   });
 });
+<<<<<<< HEAD
+
+describe("RFQ Detail Header Action Visibility", () => {
+  const baseLayoutProps: RFQDetailEnterpriseLayoutProps = {
+    rfq: { name: "PUR-RFQ-2026-00100", status: "Draft", docstatus: 0, items: [], suppliers: [], transaction_date: "2026-11-18" },
+    isReadOnly: false,
+    isCompleted: false,
+    companyLabel: "Netlink",
+    departmentLabel: "Procurement",
+    ownerLabel: "Buyer",
+    materialRequestLabel: "MAT-MR-2026-0001",
+    validTillDisplay: "2026-12-31",
+    currencyLabel: "USD",
+    expectedDelivery: "2026-12-31",
+    deliveryLocation: "Warehouse A",
+    estimatedBudget: 10000,
+    totalQty: 10,
+    workflow: {
+      currentStage: "Budget Check",
+      nextApprover: "Procurement",
+      purchaseOrderStatus: "Pending",
+      legalStatus: "Pending",
+      financeStatus: "Pending",
+      stages: [],
+      businessStages: [],
+      actionGuidance: {
+        stageNumber: 2,
+        stageName: "Budget Check",
+        heading: "Check Budget",
+        guidanceText: "Check budget",
+        actionType: "check_budget",
+        primaryButtonLabel: "Check Budget",
+        isPrimaryDisabled: false,
+      },
+      currentStageId: "rfq_created",
+      workflowStatus: "In Progress",
+      documentStatus: "Draft",
+      currentOwner: "Procurement",
+      supplierSelectionStatus: "Pending",
+      legalApproved: false,
+      financeApproved: false,
+      legalRejected: false,
+      financeRejected: false,
+      hasSelectedSupplier: false,
+      hasAnalysis: false,
+      canCreatePO: false,
+      aiButtonMode: "perform",
+    },
+    timeline: [],
+    supplierCount: 0,
+    quotedCount: 0,
+    respondedCount: 0,
+    declinedCount: 0,
+    awaitingCount: 0,
+    responseRate: 0,
+    lowestQuote: 0,
+    avgQuote: 0,
+    highestQuote: 0,
+    allSuppliersResponded: false,
+    hasSelectedSupplier: false,
+    resolvedSelectedSupplier: "",
+    selectedSupplierTotal: 0,
+    legalDoc: null,
+    poExists: false,
+    poName: null,
+    fullyApproved: false,
+    canCreatePO: false,
+    procurementFinalized: false,
+    legalRejectedActions: null,
+    financeRejectedActions: null,
+    copilotHasAnalysis: false,
+    copilotRiskLevel: null,
+    copilotSavings: null,
+    recommendedSupplierLabel: "—",
+    aiReady: false,
+    aiLoading: false,
+    aiButtonMode: "perform",
+    hasQuotations: false,
+    hasAnthropicKey: true,
+    canCompareQuotations: false,
+    canViewQuotations: false,
+    canInviteMoreSuppliers: false,
+    showSubmitRFQ: false,
+    submittingRFQ: false,
+    creatingPO: false,
+    aiNeedsRerun: false,
+    onRerunAiAnalysis: () => { },
+    localQuotes: new Map(),
+    declineBySupplier: new Map(),
+    supplierAnalysisRows: [],
+    quotesQueryError: false,
+    onRetryQuotes: () => { },
+    onCheckBudget: () => { },
+    onSubmitRFQ: () => { },
+    onCompareQuotations: () => { },
+    onViewQuotation: () => { },
+    onViewDeclineReason: () => { },
+    onPerformAnalysis: () => { },
+    onViewAnalysis: () => { },
+    onReAnalyze: () => { },
+    onCreatePO: () => { },
+    onPrint: () => { },
+    onExportPdf: () => { },
+    onInviteMoreSuppliers: () => { },
+    pendingInvitationSupplierIds: new Set(),
+    resolveSupplierStatus: () => "Draft",
+    supplierStatusTone: () => "neutral",
+    quoteForSupplier: () => undefined,
+    rejectionBanners: null,
+    reverseBiddingSlot: null,
+    checkBudgetModal: null,
+    modals: null,
+    budgetValidation: {
+      status: "Pending",
+      rfqAmount: 10000,
+      availableBudget: 0,
+      shortfall: 0,
+    },
+  };
+
+  it("renders Edit button in Draft state before budget validation", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(RFQDetailEnterpriseLayout, {
+          ...baseLayoutProps,
+          budgetValidation: { status: "Pending", rfqAmount: 10000, availableBudget: 0, shortfall: 0 },
+        }),
+      ),
+    );
+    expect(html).toContain("Edit");
+    expect(html).toContain("PDF");
+    expect(html).toContain("Print");
+  });
+
+  it("HIDES Edit button when RFQ reaches Ready to Submit state (budget validated)", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(RFQDetailEnterpriseLayout, {
+          ...baseLayoutProps,
+          budgetValidation: { status: "Validated", rfqAmount: 10000, availableBudget: 25000, shortfall: 0 },
+        }),
+      ),
+    );
+    const editBtn = html.match(/<a\b[^>]*title="Edit RFQ"[^>]*>[\s\S]*?Edit<\/a>/);
+    expect(editBtn).toBeNull();
+    expect(html).toContain("PDF");
+    expect(html).toContain("Print");
+    expect(html).toContain("Submit RFQ");
+  });
+
+  it("HIDES Edit button when RFQ is submitted", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(RFQDetailEnterpriseLayout, {
+          ...baseLayoutProps,
+          rfq: { ...baseLayoutProps.rfq, docstatus: 1, status: "Submitted" },
+          budgetValidation: { status: "Validated", rfqAmount: 10000, availableBudget: 25000, shortfall: 0 },
+        }),
+      ),
+    );
+    const editBtn = html.match(/<a\b[^>]*title="Edit RFQ"[^>]*>[\s\S]*?Edit<\/a>/);
+    expect(editBtn).toBeNull();
+    expect(html).toContain("PDF");
+    expect(html).toContain("Print");
+  });
+
+  it("displays EXACTLY ONE Submit RFQ button in Ready to Submit state (in the header only)", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(RFQDetailEnterpriseLayout, {
+          ...baseLayoutProps,
+          rfq: {
+            ...baseLayoutProps.rfq,
+            items: [{ item_code: "ITEM-01", qty: 10, rate: 100 } as never],
+          },
+          budgetValidation: { status: "Validated", rfqAmount: 1000, availableBudget: 5000, shortfall: 0 },
+        }),
+      ),
+    );
+
+    const submitMatches = html.match(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*Submit RFQ[\s\S]*?<\/button>/g);
+    expect(submitMatches).not.toBeNull();
+    // Exactly ONE Submit RFQ button on the entire page!
+    expect(submitMatches?.length).toBe(1);
+
+    // Green banner is an informational success message only
+    expect(html).toContain("Budget verified — ready for RFQ submission to suppliers.");
+  });
+
+  it("HIDES Submit RFQ button completely after RFQ submission", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(RFQDetailEnterpriseLayout, {
+          ...baseLayoutProps,
+          rfq: { ...baseLayoutProps.rfq, docstatus: 1, status: "Submitted" },
+          supplierCount: 3,
+          budgetValidation: { status: "Validated", rfqAmount: 1000, availableBudget: 5000, shortfall: 0 },
+        }),
+      ),
+    );
+
+    const submitMatches = html.match(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*Submit RFQ[\s\S]*?<\/button>/g);
+    expect(submitMatches).toBeNull();
+    expect(html).not.toContain("Submit RFQ");
+  });
+});
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

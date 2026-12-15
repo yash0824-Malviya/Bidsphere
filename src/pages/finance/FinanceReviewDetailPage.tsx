@@ -114,13 +114,13 @@ function toWorkspaceState(doc: LegalDocumentSet): FinanceWorkspaceState {
     finance_review_date: doc.finance_approved_on,
     finance_comments: doc.finance_comments
       ? [
-          {
-            comment: doc.finance_comments,
-            comment_by: doc.finance_approved_by ?? "",
-            comment_date: doc.finance_approved_on ?? "",
-            action: financeStatus,
-          },
-        ]
+        {
+          comment: doc.finance_comments,
+          comment_by: doc.finance_approved_by ?? "",
+          comment_date: doc.finance_approved_on ?? "",
+          action: financeStatus,
+        },
+      ]
       : [],
     workflow_step:
       isRfqReadyForPurchaseOrder(doc)
@@ -359,8 +359,19 @@ export default function FinanceReviewDetailPage() {
     }
   }, [currentFinanceStatus]);
 
+  const isFinanceRole = FINANCE_APPROVER_ROLES.includes(user?.role ?? "");
+
   const canSubmit = (action: string) => {
     if (submitted) return false;
+<<<<<<< HEAD
+    if (!isFinanceRole) return false;
+    if (!legalApprovedForFinance) return false;
+    if (!hasBudget) return false;
+    if (!actionReason.trim()) return false;
+    // A rejection requires at least 5 characters for audit justification;
+    // approval requires every checklist item — auto + manual — to pass.
+    if (action === "reject") return actionReason.trim().length >= 5;
+=======
     if (!FINANCE_APPROVER_ROLES.includes(user?.role ?? "")) return false;
     if (!legalApprovedForFinance) return false;
     if (!hasBudget) return false;
@@ -368,6 +379,7 @@ export default function FinanceReviewDetailPage() {
     // A rejection requires at least 10 characters for audit justification;
     // approval requires every checklist item — auto + manual — to pass.
     if (action === "reject") return actionReason.trim().length >= 10;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     return checklistComplete;
   };
 
@@ -388,7 +400,19 @@ export default function FinanceReviewDetailPage() {
         .join("\n\n");
 
       try {
+<<<<<<< HEAD
+        if (!isFinanceRole) {
+          throw new Error("Only authorized Finance Managers can approve or reject this financial review.");
+        }
+        if (!legalApprovedForFinance) {
+          throw new Error("Legal e-signatures and current document integrity must be verified before Finance can decide.");
+        }
+        if (action === "reject" && !actionReason.trim()) {
+          throw new Error("A rejection reason is required.");
+        }
+=======
         if (!legalApprovedForFinance) throw new Error("Legal e-signatures and current document integrity must be verified before Finance can decide.");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         if (action === "approve" && budgetCheckQuery.data?.found && !budgetCheckQuery.data.withinBudget) {
           toast(BUDGET_EXCEEDED_WARNING, {
             icon: "⚠️",
@@ -405,7 +429,7 @@ export default function FinanceReviewDetailPage() {
         await legalDocQuery.refetch();
         // Refresh Legal + Finance queues/counters from the shared workflow.
         invalidateApprovalWorkflow(queryClient);
-        const labels = { approve: "budget approved", reject: "rejected" };
+        const labels = { approve: "Approved by Finance — ready for PO creation", reject: "Rejected by Finance" };
         toast.success(`RFQ ${decodedId} ${labels[action]}`);
         setSubmitted(true);
       } catch (err) {
@@ -414,7 +438,11 @@ export default function FinanceReviewDetailPage() {
         setSubmitting(null);
       }
     },
+<<<<<<< HEAD
+    [decodedId, user?.email, isFinanceRole, reviewNotes, actionReason, budgetCheckQuery.data, legalDocQuery, queryClient, legalApprovedForFinance]
+=======
     [decodedId, user?.email, reviewNotes, actionReason, budgetCheckQuery.data, legalDocQuery, queryClient, legalApprovedForFinance]
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   );
 
   /* ── Loading / error states ── */
@@ -551,6 +579,141 @@ export default function FinanceReviewDetailPage() {
         </div>
       )}
 
+<<<<<<< HEAD
+      {/* ── Finance Review — Pending Approval Overview Card ── */}
+      <div className="rounded-xl border border-neutral-200 bg-white p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3.5 border-b border-neutral-100 gap-2">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`flex h-9 w-9 items-center justify-center rounded-xl ring-1 ${currentFinanceStatus === "Budget Approved"
+                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                  : currentFinanceStatus === "Rejected"
+                    ? "bg-rose-50 text-rose-700 ring-rose-200"
+                    : "bg-amber-50 text-amber-700 ring-amber-200"
+                }`}
+            >
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-neutral-900 leading-tight">
+                {currentFinanceStatus === "Budget Approved"
+                  ? "Finance Review — Budget Approved"
+                  : currentFinanceStatus === "Rejected"
+                    ? "Finance Review — Rejected"
+                    : "Finance Review — Pending Approval"}
+              </h2>
+              <p className="text-xs text-neutral-500">
+                {currentFinanceStatus === "Pending Finance Review"
+                  ? "Manual review and explicit Finance Manager approval required before PO generation"
+                  : "Financial decision recorded in ERPNext audit trail"}
+              </p>
+            </div>
+          </div>
+          <FinanceStatusBadge status={currentFinanceStatus} />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pt-4">
+          {/* 1. RFQ Number */}
+          <div className="rounded-lg border border-neutral-200/70 bg-neutral-50/60 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">1. RFQ Number</p>
+            <p className="mt-1 text-sm font-bold text-neutral-900">{rfq.name}</p>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              {rfq.company || "—"} · {formatDate(rfq.transaction_date)}
+            </p>
+          </div>
+
+          {/* 2. Supplier Information */}
+          <div className="rounded-lg border border-neutral-200/70 bg-neutral-50/60 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">2. Supplier Information</p>
+            <p className="mt-1 text-sm font-bold text-neutral-900 truncate">
+              {selectedSupplier || "No supplier selected"}
+            </p>
+            <p className="mt-0.5 text-xs text-neutral-500 truncate">
+              Submitted By: {approvalState?.submitted_by || formatRfqOwnerFromDoc(rfq) || "Procurement Team"}
+            </p>
+          </div>
+
+          {/* 3. Quotation Details */}
+          <div className="rounded-lg border border-neutral-200/70 bg-neutral-50/60 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">3. Quotation Details</p>
+            <p className="mt-1 text-sm font-bold text-emerald-700">
+              {formatCurrency(rfqValue)}
+            </p>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              {selectedQuote?.name || legalDoc?.sq_name || "Quotation"} · {rfqItems.length} items ({(selectedQuote as Record<string, unknown> | undefined)?.currency as string | undefined || "INR"})
+            </p>
+          </div>
+
+          {/* 4. Legal Review Status */}
+          <div className="rounded-lg border border-neutral-200/70 bg-neutral-50/60 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">4. Legal Review Status</p>
+            <div className="mt-1 flex items-center gap-1.5">
+              <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${approvalState?.legal_status === "Approved"
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-amber-50 text-amber-700 border border-amber-200"
+                }`}>
+                {approvalState?.legal_status === "Approved" ? (
+                  <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                ) : (
+                  <Clock className="h-3 w-3 text-amber-600" />
+                )}
+                {approvalState?.legal_status ?? "Pending"}
+              </span>
+              <span className="text-xs text-neutral-500 truncate">
+                by {approvalState?.legal_reviewer ? approvalState.legal_reviewer.split("@")[0] : "Legal"}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-neutral-500">
+              {legalApprovedForFinance ? "E-Signatures Completed & Verified" : "Awaiting Legal Signatures"}
+            </p>
+          </div>
+
+          {/* 5. Budget Information */}
+          <div className="rounded-lg border border-neutral-200/70 bg-neutral-50/60 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">5. Budget Information</p>
+            <p className="mt-1 text-sm font-bold text-neutral-900 truncate">
+              {budgetCheck?.costCenter || "Cost Center Not Assigned"}
+            </p>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              {hasBudget ? (
+                <>Available: <span className="font-semibold text-neutral-800">{formatCurrency(budgetCheck?.availableBudget ?? 0)}</span> {budgetCheck?.withinBudget ? "(Within Budget)" : "(Exceeds Budget)"}</>
+              ) : (
+                <span className="text-amber-700 font-medium">No Active Budget Assigned</span>
+              )}
+            </p>
+          </div>
+
+          {/* 6. Finance Approval Status */}
+          <div className="rounded-lg border border-neutral-200/70 bg-neutral-50/60 p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">6. Finance Approval Status</p>
+            <div className="mt-1 flex items-center gap-1.5">
+              <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${currentFinanceStatus === "Budget Approved"
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : currentFinanceStatus === "Rejected"
+                    ? "bg-rose-50 text-rose-700 border border-rose-200"
+                    : "bg-amber-50 text-amber-700 border border-amber-200"
+                }`}>
+                {currentFinanceStatus === "Budget Approved" ? (
+                  <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                ) : currentFinanceStatus === "Rejected" ? (
+                  <XCircle className="h-3 w-3 text-rose-600" />
+                ) : (
+                  <Clock className="h-3 w-3 text-amber-600" />
+                )}
+                {currentFinanceStatus === "Pending Finance Review" ? "Pending Approval" : currentFinanceStatus}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-neutral-500">
+              {currentFinanceStatus === "Pending Finance Review"
+                ? "Manual Decision Required"
+                : `Decided by ${approvalState?.finance_reviewer || "Finance"}`}
+            </p>
+          </div>
+        </div>
+      </div>
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       <div className="space-y-3">
         {/* ═══════════════ Section: RFQ Summary ═══════════════ */}
         <CollapsibleSection
@@ -729,6 +892,14 @@ export default function FinanceReviewDetailPage() {
                     {(aiAnalysis.risk_flags ?? []).map((flag, idx) => (
                       <div
                         key={idx}
+<<<<<<< HEAD
+                        className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${flag.severity === "high"
+                            ? "border-rose-200 bg-rose-50 text-rose-800"
+                            : flag.severity === "medium"
+                              ? "border-amber-200 bg-amber-50 text-amber-800"
+                              : "border-neutral-200 bg-neutral-50 text-neutral-700"
+                          }`}
+=======
                         className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
                           flag.severity === "high"
                             ? "border-rose-200 bg-rose-50 text-rose-800"
@@ -736,6 +907,7 @@ export default function FinanceReviewDetailPage() {
                             ? "border-amber-200 bg-amber-50 text-amber-800"
                             : "border-neutral-200 bg-neutral-50 text-neutral-700"
                         }`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                       >
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
                         <span>{flag.message}</span>
@@ -781,6 +953,78 @@ export default function FinanceReviewDetailPage() {
 
         {/* ═══════════════ Section: Finance Review Checklist ═══════════════ */}
         {!budgetMissing && (
+<<<<<<< HEAD
+          <CollapsibleSection
+            id="checklist"
+            icon={ShieldCheck}
+            title="Finance Review Checklist"
+            expanded={expandedSections.checklist}
+            onToggle={toggleSection}
+            badge={
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${checklistComplete
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-amber-100 text-amber-700"
+                  }`}
+              >
+                {checklistDoneCount}/{CHECKLIST_ITEMS.length}
+              </span>
+            }
+          >
+            <div className="mb-2.5 flex items-center gap-2 rounded-lg bg-neutral-50/80 border border-neutral-200/70 px-3 py-2 text-xs font-medium text-neutral-600">
+              <Info className="h-4 w-4 flex-shrink-0 text-neutral-400" />
+              Budget Availability, Cost Center, Budget Limit and Approval Authority
+              are verified automatically from live data. Only Financial Compliance and
+              Final Approval are manual.
+            </div>
+            <div className="space-y-2">
+              {CHECKLIST_ITEMS.map((item) => {
+                const done = isChecklistItemDone(item);
+                if (item.auto) {
+                  const pending = budgetCheckQuery.isLoading;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 transition ${done
+                          ? "border-emerald-200 bg-emerald-50/40"
+                          : pending
+                            ? "border-neutral-200 bg-neutral-50/50"
+                            : "border-rose-200 bg-rose-50/40"
+                        }`}
+                    >
+                      <div className="pt-0.5">
+                        {pending ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-neutral-400" />
+                        ) : done ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <XCircle className="h-3.5 w-3.5 text-rose-500" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p
+                            className={`text-xs sm:text-sm font-semibold ${done ? "text-emerald-900" : "text-neutral-900"
+                              }`}
+                          >
+                            {item.label}
+                          </p>
+                          <span className="rounded-full bg-neutral-200/70 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-neutral-500">
+                            Auto
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-neutral-500">{item.description}</p>
+                      </div>
+                      <span
+                        className={`ml-auto mt-0.5 flex-shrink-0 text-xs font-bold ${done ? "text-emerald-600" : pending ? "text-neutral-400" : "text-rose-600"
+                          }`}
+                      >
+                        {pending ? "Checking…" : done ? "Verified" : "Attention"}
+                      </span>
+                    </div>
+                  );
+                }
+=======
         <CollapsibleSection
           id="checklist"
           icon={ShieldCheck}
@@ -810,9 +1054,40 @@ export default function FinanceReviewDetailPage() {
               const done = isChecklistItemDone(item);
               if (item.auto) {
                 const pending = budgetCheckQuery.isLoading;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 return (
-                  <div
+                  <label
                     key={item.id}
+<<<<<<< HEAD
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 transition ${checklist[item.id]
+                        ? "border-emerald-200 bg-emerald-50/40"
+                        : "border-neutral-200 bg-white hover:border-neutral-300"
+                      } ${submitted ? "pointer-events-none opacity-70" : ""}`}
+                  >
+                    <div className="pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={!!checklist[item.id]}
+                        onChange={(e) =>
+                          setChecklist((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                        }
+                        disabled={submitted}
+                        className="h-3.5 w-3.5 rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <p className={`text-xs sm:text-sm font-semibold ${checklist[item.id] ? "text-emerald-900" : "text-neutral-900"}`}>
+                        {item.label}
+                      </p>
+                      <p className="mt-0.5 text-xs text-neutral-500">{item.description}</p>
+                    </div>
+                    {checklist[item.id] && (
+                      <Check className="ml-auto mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-emerald-600" />
+                    )}
+                  </label>
+                );
+              })}
+=======
                     className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 transition ${
                       done
                         ? "border-emerald-200 bg-emerald-50/40"
@@ -894,9 +1169,17 @@ export default function FinanceReviewDetailPage() {
               {autoComplete
                 ? "Complete the manual checklist items (Financial Compliance, Final Approval) before approving."
                 : "Automatic budget verification must pass before this RFQ can be approved. You can still reject with a reason."}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             </div>
-          )}
-        </CollapsibleSection>
+            {!checklistComplete && !submitted && (
+              <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200/80 px-3 py-2 text-xs font-medium text-amber-800">
+                <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0 text-amber-600" />
+                {autoComplete
+                  ? "Complete the manual checklist items (Financial Compliance, Final Approval) before approving."
+                  : "Automatic budget verification must pass before this RFQ can be approved. You can still reject with a reason."}
+              </div>
+            )}
+          </CollapsibleSection>
         )}
 
         {/* ═══════════════ Section: Finance Notes & Reasoning ═══════════════ */}
@@ -1032,6 +1315,18 @@ export default function FinanceReviewDetailPage() {
           onToggle={toggleSection}
         >
           {submitted ? (
+<<<<<<< HEAD
+            <div className={`flex items-center gap-3 rounded-lg border p-3 ${currentFinanceStatus === "Budget Approved"
+                ? "border-emerald-200 bg-emerald-50/70"
+                : "border-rose-200 bg-rose-50/70"
+              }`}>
+              <StatusIcon status={currentFinanceStatus} />
+              <div>
+                <p className={`text-sm font-bold ${currentFinanceStatus === "Budget Approved"
+                    ? "text-emerald-900"
+                    : "text-rose-900"
+                  }`}>
+=======
             <div className={`flex items-center gap-3 rounded-lg border p-3 ${
               currentFinanceStatus === "Budget Approved"
                 ? "border-emerald-200 bg-emerald-50/70"
@@ -1044,6 +1339,7 @@ export default function FinanceReviewDetailPage() {
                     ? "text-emerald-900"
                     : "text-rose-900"
                 }`}>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                   {currentFinanceStatus === "Budget Approved"
                     ? "Budget Approved — Ready for PO Creation"
                     : "Finance Rejected"}
@@ -1057,11 +1353,31 @@ export default function FinanceReviewDetailPage() {
             </div>
           ) : (
             <div className="space-y-3">
+<<<<<<< HEAD
+              {/* RBAC Warning for non-Finance roles */}
+              {!isFinanceRole && (
+                <div className="flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-900">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <div>
+                    <p className="font-bold text-amber-900">Finance Manager Authorization Required</p>
+                    <p className="text-[11px] text-amber-800 leading-normal">
+                      Only authorized Finance Managers can approve or reject this financial review. Your logged-in role ({user?.role || "Guest"}) cannot approve or reject the Finance stage.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               <div className="rounded-lg border border-neutral-200/80 bg-neutral-50/70 p-2.5 sm:p-3">
                 <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                   Submission Requirements
                 </p>
                 <div className="space-y-0.5">
+<<<<<<< HEAD
+                  <RequirementRow met={isFinanceRole} label="Finance Manager authorization (finance or admin role)" />
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                   <RequirementRow met={legalApprovedForFinance} label="Legal e-signatures complete and document integrity verified" />
                   <RequirementRow met={hasBudget} label="Active Budget available" />
                   <RequirementRow met={checklistComplete} label="All checklist items completed" />
@@ -1074,37 +1390,55 @@ export default function FinanceReviewDetailPage() {
                   type="button"
                   onClick={() => handleAction("approve")}
                   disabled={!canApprove}
+<<<<<<< HEAD
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 h-12 text-xs sm:text-sm font-bold transition ${canApprove
+                      ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm cursor-pointer active:scale-[0.99]"
+                      : "bg-neutral-100 text-neutral-400 border border-neutral-200 cursor-not-allowed shadow-none"
+                    }`}
+=======
                   className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 h-12 text-xs sm:text-sm font-bold transition ${
                     canApprove
                       ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm cursor-pointer active:scale-[0.99]"
                       : "bg-neutral-100 text-neutral-400 border border-neutral-200 cursor-not-allowed shadow-none"
                   }`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 >
                   {submitting === "Budget Approved" ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <CheckCircle2 className="h-4 w-4" />
                   )}
-                  Approve Budget
+                  Approve
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAction("reject")}
                   disabled={!canReject}
+<<<<<<< HEAD
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 h-12 text-xs sm:text-sm font-bold transition ${canReject
+                      ? "bg-rose-600 text-white hover:bg-rose-700 shadow-sm cursor-pointer active:scale-[0.99]"
+                      : "bg-neutral-100 text-neutral-400 border border-neutral-200 cursor-not-allowed shadow-none"
+                    }`}
+=======
                   className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-4 h-12 text-xs sm:text-sm font-bold transition ${
                     canReject
                       ? "bg-rose-600 text-white hover:bg-rose-700 shadow-sm cursor-pointer active:scale-[0.99]"
                       : "bg-neutral-100 text-neutral-400 border border-neutral-200 cursor-not-allowed shadow-none"
                   }`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 >
                   {submitting === "Rejected" ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <XCircle className="h-4 w-4" />
                   )}
-                  Reject Budget
+                  Reject
                 </button>
               </div>
+
+              <p className="text-[11px] text-neutral-500 leading-normal text-center sm:text-left">
+                Manual action required: Clicking <span className="font-semibold text-emerald-700">Approve</span> validates budget availability, records your approver identity &amp; timestamp, and releases this RFQ to Procurement for PO creation. Clicking <span className="font-semibold text-rose-700">Reject</span> requires a rejection reason and records the decision in the audit trail.
+              </p>
             </div>
           )}
         </CollapsibleSection>
@@ -1448,11 +1782,18 @@ function AssignBudgetModal({
               {options.map((b) => (
                 <label
                   key={b.name}
+<<<<<<< HEAD
+                  className={`flex cursor-pointer items-center justify-between gap-3.5 rounded-xl border p-3.5 transition ${selected === b.name
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                      : "border-neutral-200 hover:border-neutral-300 bg-white"
+                    }`}
+=======
                   className={`flex cursor-pointer items-center justify-between gap-3.5 rounded-xl border p-3.5 transition ${
                     selected === b.name
                       ? "border-primary bg-primary/5 ring-1 ring-primary/30"
                       : "border-neutral-200 hover:border-neutral-300 bg-white"
                   }`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 >
                   <div className="flex items-center gap-3">
                     <input
@@ -1536,13 +1877,19 @@ function StatusIcon({ status }: { status: FinanceReviewStatus }) {
 function ActionBadge({ action }: { action: FinanceReviewStatus | "Comment" | "Resubmit" }) {
   const cls =
     action === "Budget Approved" ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+<<<<<<< HEAD
+      : action === "Rejected" ? "bg-rose-50 text-rose-700 border border-rose-200"
+        : action === "Resubmit" ? "bg-primary/10 text-primary border border-primary/20"
+          : "bg-neutral-100 text-neutral-600 border border-neutral-200";
+=======
     : action === "Rejected" ? "bg-rose-50 text-rose-700 border border-rose-200"
     : action === "Resubmit" ? "bg-primary/10 text-primary border border-primary/20"
     : "bg-neutral-100 text-neutral-600 border border-neutral-200";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const label =
     action === "Budget Approved" ? "Approved"
-    : action === "Resubmit" ? "Resubmit"
-    : action;
+      : action === "Resubmit" ? "Resubmit"
+        : action;
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${cls}`}>
       {label}
@@ -1558,9 +1905,8 @@ function TimelineStep({
 }) {
   return (
     <div className={`flex items-start gap-3 ${dimmed ? "opacity-40" : ""}`}>
-      <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${
-        active ? "bg-emerald-100 text-emerald-600" : "bg-neutral-100 text-neutral-400"
-      }`}>
+      <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${active ? "bg-emerald-100 text-emerald-600" : "bg-neutral-100 text-neutral-400"
+        }`}>
         <Icon className="h-4 w-4" />
       </div>
       <div className="flex-1 pt-1">

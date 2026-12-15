@@ -1,6 +1,9 @@
 /** Server-side CLM file authorization, shared by production and Vite. */
 import { RbacError, type AccessPrincipal } from "./rbacAuth.js";
+<<<<<<< HEAD
+=======
 import { supplierOwnsUploadTarget } from "./secureUploadGuard.js";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { canonicalErpFilePath, type FileProxyFileRecord } from "./fileProxyCore.js";
 import type { FileResourceDocument, FileResourceDocumentLoader } from "./fileResourceGuard.js";
 
@@ -122,10 +125,13 @@ export async function authorizeLegalFileIfApplicable(input: {
     throw new RbacError("Open this attachment through its current legal-review parent.", 403);
   }
   if (QUOTATION_FIELDS.includes(clean(file.attached_to_field)) || QUOTATION_FIELDS.some(field => pathOf(quotation[field]) === path)) {
+<<<<<<< HEAD
+=======
     // An authorized supplier may view compliance attachments on their own quotation
     if (principal.typ === "supplier" && supplierOwnsUploadTarget(principal.supplier, { doctype: QUOTATION, docname: clean(quotation.name) }, quotation)) {
       return true;
     }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     // A replacement upload may be verified before its URL is copied onto the
     // review. Require parent ownership/assignment or the assigned buyer.
     if (principal.typ === "internal" && (principal.role === "admin" ||

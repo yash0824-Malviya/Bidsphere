@@ -57,8 +57,8 @@ export function SpendTrendChart({ data, loading }: SpendTrendProps) {
           description="Submitted purchase invoices will populate this trend."
         />
       ) : (
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-72 w-full min-w-0">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart
               data={data}
               margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
@@ -153,8 +153,8 @@ export function SpendByCategoryChart({
         />
       ) : (
         <>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-52 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <PieChart>
                 <Pie
                   data={chartData}

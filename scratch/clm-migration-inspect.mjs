@@ -9,4 +9,8 @@ for (const dt of Object.keys(before.schema.doctypes)) {
  const a=before.schema.doctypes[dt].permissions,b=after.doctypes[dt].permissions;
  if(JSON.stringify(a)!==JSON.stringify(b)) console.log(JSON.stringify({doctype:dt,before:a,after:b}));
 }
+<<<<<<< HEAD
 console.log(JSON.stringify({remaining:planClmSchema(after).operations.length}));
+=======
+console.log(JSON.stringify({remaining:planClmSchema(after).operations.length}));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

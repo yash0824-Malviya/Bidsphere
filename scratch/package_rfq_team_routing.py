@@ -44,4 +44,8 @@ schema = package("bidsphere-rfq-team-routing-schema-2026-09-23.zip",
                  [("scripts/" + name, workspace / "scripts" / name) for name in scripts]
                  + [("RFQ_TEAM_ROUTING_DEPLOYMENT.md", report)])
 print(json.dumps({"app": app, "schema": schema}, indent=2))
+<<<<<<< HEAD
 
+=======
+
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

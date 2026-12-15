@@ -1,3 +1,14 @@
+<<<<<<< HEAD
+import { Link } from "react-router-dom";
+import type { ClmRecord } from "../../api/clm";
+import type { RfqClmSourceDocument } from "../../types/clm";
+import { canAccessPath } from "../../config/roles";
+import { useAuthStore } from "../../store/authStore";
+
+export function RfqSourceDocuments({ rfq, documents, canOpenSource }: { rfq: string; documents: RfqClmSourceDocument[]; canOpenSource: boolean }) {
+  if (!documents.length) return null;
+  return <section className="min-w-0" aria-label="Source supporting documents"><h3 className="text-sm font-semibold text-slate-800">Source supporting documents</h3><ul className="mt-2 space-y-2">{documents.map((document, index) => <li key={`${document.file_id}-${index}`} className="min-w-0 text-sm">{canOpenSource ? <Link className="break-words font-medium text-blue-700 hover:underline" to={`/sourcing/rfq/${encodeURIComponent(rfq)}`}>{document.file_name}</Link> : <span className="break-words font-medium text-slate-700">{document.file_name}</span>}<p className="break-words text-xs text-slate-500">{document.source_doctype} · {document.source_name}</p></li>)}</ul></section>;
+=======
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -180,6 +191,7 @@ export function RfqSourceDocuments({
       )}
     </section>
   );
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 
 export default function ClmSourceTraceability({ record, contractDocuments = false }: { record: ClmRecord; contractDocuments?: boolean }) {
@@ -189,14 +201,25 @@ export default function ClmSourceTraceability({ record, contractDocuments = fals
   try { source = typeof record.custom_clm_data === "string" ? JSON.parse(record.custom_clm_data) : record.custom_clm_data; }
   catch { source = undefined; }
   const rows = source && typeof source === "object" && "source_documents" in source ? source.source_documents : [];
+<<<<<<< HEAD
+  const documents = (Array.isArray(rows) ? rows : []).filter((row): row is RfqClmSourceDocument => !!row && typeof row === "object" && ["file_id", "file_name", "source_doctype", "source_name"].every(key => typeof row[key] === "string"));
+=======
   const documents = (Array.isArray(rows) ? rows : [])
     .filter((row): row is RfqClmSourceDocument => !!row && typeof row === "object" && ["file_id", "file_name", "source_doctype", "source_name"].every(key => typeof row[key] === "string"))
     .filter(doc => !(doc.source_doctype === "Supplier Quotation" && (/\bpo[_-]/i.test(doc.file_name) || /\bpur[_-]ord\b/i.test(doc.file_name) || /\bpurchase[_-]?order\b/i.test(doc.file_name))));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const evidence = source && typeof source === "object" && "rfq_source" in source && source.rfq_source && typeof source.rfq_source === "object" ? source.rfq_source as Record<string, unknown> : {};
   const available = evidence.available_award && typeof evidence.available_award === "object" && !Array.isArray(evidence.available_award) ? evidence.available_award as Record<string, unknown> : {};
   const currency = evidence.currency || available.currency, amount = evidence.amount ?? available.amount;
   const sourcePath = `/sourcing/rfq/${encodeURIComponent(record.custom_rfq)}`;
   const canOpenSource = canAccessPath(role, sourcePath);
+<<<<<<< HEAD
+  return <section aria-label="Source traceability" className="mt-6 min-w-0 space-y-4 border-t border-slate-200 pt-4"><h2 className="font-semibold text-slate-900">Source traceability</h2><p className="break-words text-sm"><span className="text-slate-500">RFQ: </span>{canOpenSource ? <Link className="font-semibold text-blue-700 hover:underline" to={sourcePath}>{record.custom_rfq}</Link> : <span>{record.custom_rfq}</span>}</p>
+    <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">{[["Business Case", evidence.business_case], ["ECR", evidence.ecr], ["Award", evidence.award || evidence.legal_review || available.award || evidence.quotation], ["Winning Quotation", evidence.quotation || available.quotation], ["Selected Supplier", evidence.supplier || available.supplier], ["Company", evidence.company || available.company], ["Department", evidence.department || available.department], ["Award Value", currency && amount != null ? `${currency} ${Number(amount).toLocaleString("en-US", { maximumFractionDigits: 6 })}` : ""]].filter(([, value]) => typeof value === "string" && value).map(([label, value]) => <div key={String(label)} className="min-w-0"><dt className="text-slate-500">{String(label)}</dt><dd className="break-words">{String(value)}</dd></div>)}</dl>
+    <RfqSourceDocuments rfq={record.custom_rfq} documents={documents} canOpenSource={canOpenSource} />
+    {documents.length > 0 && <p className="text-xs text-slate-500">{contractDocuments ? "Verified supporting documents are available in this contract's Documents tab." : canOpenSource ? "Open the source RFQ to view these documents with their existing access permissions." : "Source documents retain the RFQ's existing access permissions."}</p>}
+  </section>;
+=======
   return (
     <section aria-label="Source traceability" className="mt-6 min-w-0 space-y-4 border-t border-slate-200 pt-4">
       <h2 className="font-semibold text-slate-900">Source traceability</h2>
@@ -239,4 +262,5 @@ export default function ClmSourceTraceability({ record, contractDocuments = fals
       )}
     </section>
   );
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }

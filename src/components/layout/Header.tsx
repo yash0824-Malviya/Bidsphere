@@ -13,9 +13,9 @@ import UserProfileMenu from "./UserProfileMenu";
 
 export default function Header() {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const role = useAuthStore((s) => s.user?.role);
-  const breadcrumbs = getBreadcrumbs(pathname);
+  const breadcrumbs = getBreadcrumbs(pathname, role, search);
   const onDashboard = isDashboardRoute(pathname, role);
   const {
     toggleMobileNav,

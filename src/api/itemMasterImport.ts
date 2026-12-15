@@ -6,6 +6,8 @@
  * ERPNext Item remains the single source of truth.
  */
 import * as XLSX from "xlsx";
+import { computeBinAvailability } from "../utils/inventoryStock";
+import { getStockStatus } from "../utils/reorderPlanning";
 import type { AxiosError } from "axios";
 
 import {
@@ -389,6 +391,7 @@ export function downloadItemMasterExport(
     warehouse?: string;
     current_stock?: number;
     available_qty?: number;
+    reserved_qty?: number;
     lifecycle_status?: string;
     brand?: string;
     manufacturer?: string;
@@ -396,24 +399,33 @@ export function downloadItemMasterExport(
   }>,
   fileName = `Item_Master_Export_${new Date().toISOString().slice(0, 10)}.xlsx`,
 ): void {
-  const data = rows.map((r) => ({
-    "Item Code": r.item_code,
-    "Item Name": r.item_name,
-    Description: r.description || "",
-    "Procurement Type": r.procurement_type || "",
-    "Procurement Category": r.procurement_category || "",
-    "Item Group": r.item_group || "",
-    UOM: r.stock_uom || "",
-    "Item Type": r.is_stock_item === false ? "Non-Stock" : "Stock",
-    "Reorder Level": r.reorder_level ?? "",
-    "Default Warehouse": r.default_warehouse || r.warehouse || "",
-    "Stock Item": r.is_stock_item === false ? "No" : "Yes",
-    Brand: r.brand || "",
-    Manufacturer: r.manufacturer || "",
-    Status: r.lifecycle_status || "",
-    "Current Stock": r.current_stock ?? "",
-    "Available Qty": r.available_qty ?? "",
-  }));
+  const data = rows.map((r) => {
+    const availQty =
+      r.current_stock != null
+        ? computeBinAvailability(r.current_stock, r.reserved_qty ?? 0)
+            .availableQty
+        : (r.available_qty ?? 0);
+    return {
+      "Item Code": r.item_code,
+      "Item Name": r.item_name,
+      Description: r.description || "",
+      "Procurement Type": r.procurement_type || "",
+      "Procurement Category": r.procurement_category || "",
+      "Item Group": r.item_group || "",
+      UOM: r.stock_uom || "",
+      "Item Type": r.is_stock_item === false ? "Non-Stock" : "Stock",
+      "Default Warehouse": r.default_warehouse || r.warehouse || "",
+      "Stock Item": r.is_stock_item === false ? "No" : "Yes",
+      Brand: r.brand || "",
+      Manufacturer: r.manufacturer || "",
+      Status: r.lifecycle_status || "",
+      "Stock Status": getStockStatus(availQty),
+      "Current Stock": r.current_stock ?? "",
+      "Available Qty":
+        r.current_stock != null || r.available_qty != null ? availQty : "",
+      "Reserved Qty": r.reserved_qty ?? 0,
+    };
+  });
   const sheet = XLSX.utils.json_to_sheet(
     data.length
       ? data
@@ -427,12 +439,12 @@ export function downloadItemMasterExport(
             "Item Group": "",
             UOM: "",
             "Item Type": "",
-            "Reorder Level": "",
             "Default Warehouse": "",
             "Stock Item": "",
             Brand: "",
             Manufacturer: "",
             Status: "",
+            "Stock Status": "",
           },
         ],
   );

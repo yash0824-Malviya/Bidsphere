@@ -16,6 +16,7 @@ import {
   buildListConfig,
   buildResourceUrl,
   COMPANY,
+  getExactCount,
   isDocNotFoundError,
   withSilent,
   type Filter,
@@ -1629,12 +1630,20 @@ export async function getRfpStats(): Promise<{
   closed: number;
   total: number;
 }> {
-  const all = await listRfps();
+  const [draft, published, underReview, closed, total] = await Promise.allSettled([
+    getExactCount(RFP_DOCTYPE, [["status", "=", "Draft"]]),
+    getExactCount(RFP_DOCTYPE, [["status", "=", "Published"]]),
+    getExactCount(RFP_DOCTYPE, [["status", "=", "Under Review"]]),
+    getExactCount(RFP_DOCTYPE, [["status", "=", "Closed"]]),
+    getExactCount(RFP_DOCTYPE),
+  ]);
+  const val = (r: PromiseSettledResult<number>, fallback = 0): number =>
+    r.status === "fulfilled" ? r.value : fallback;
   return {
-    draft: all.filter((r) => r.status === "Draft").length,
-    published: all.filter((r) => r.status === "Published").length,
-    underReview: all.filter((r) => r.status === "Under Review").length,
-    closed: all.filter((r) => r.status === "Closed").length,
-    total: all.length,
+    draft: val(draft),
+    published: val(published),
+    underReview: val(underReview),
+    closed: val(closed),
+    total: val(total),
   };
 }

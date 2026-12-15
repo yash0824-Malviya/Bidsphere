@@ -59,6 +59,10 @@ export type RecommendedSupplierRow = {
   preferred: boolean;
   past_po_count: number;
   tier: "recommended" | "other";
+  procurement_type: "Direct" | "Indirect" | "Both";
+  rating?: number;
+  on_time_delivery_pct?: number;
+  has_price_history?: boolean;
 };
 
 export type RecommendSuppliersResult = {
@@ -84,6 +88,7 @@ type SupplierRow = {
   custom_supplier_category?: string;
   custom_procurement_categories?: string;
   custom_sourcing_type?: string;
+  custom_procurement_type?: string;
   country?: string;
   email_id?: string;
   disabled?: number;
@@ -183,6 +188,7 @@ async function listSuppliers(
     "custom_supplier_category",
     "custom_procurement_categories",
     "custom_sourcing_type",
+    "custom_procurement_type",
     "country",
     "email_id",
     "disabled",
@@ -272,12 +278,26 @@ function isPreferredSupplier(row: SupplierRow): boolean {
     .toLowerCase() === "direct";
 }
 
+export function resolveSupplierProcurementType(
+  row: SupplierRow,
+): "Direct" | "Indirect" | "Both" {
+  const custom = String(row.custom_procurement_type ?? "").trim();
+  if (custom === "Direct" || custom === "Indirect" || custom === "Both") {
+    return custom;
+  }
+  const sourcing = String(row.custom_sourcing_type ?? "").trim();
+  if (sourcing === "Direct" || sourcing === "Indirect") {
+    return sourcing;
+  }
+  return "Both";
+}
+
 function passesProcurementType(row: SupplierRow, procurementType: string): boolean {
   const want = procurementType.trim().toLowerCase();
   if (!want || (want !== "direct" && want !== "indirect")) return true;
-  const sourcing = String(row.custom_sourcing_type ?? "").trim().toLowerCase();
-  if (!sourcing) return true;
-  return sourcing === want;
+  const pType = resolveSupplierProcurementType(row).toLowerCase();
+  if (pType === "both") return true;
+  return pType === want;
 }
 
 function passesSearch(row: SupplierRow, search: string): boolean {
@@ -334,7 +354,7 @@ export async function runRecommendSuppliers(
     );
   }
 
-  let candidates: SupplierRow[] = [];
+  let candidates: SupplierRow[];
 
   if (showAll) {
     candidates = await listSuppliers(cfg, [["disabled", "=", 0]], limit);
@@ -386,7 +406,7 @@ export async function runRecommendSuppliers(
     candidates = candidates.filter((row) => passesSearch(row, search));
   }
 
-  if (procurementType) {
+  if (procurementType && !showAll) {
     const before = candidates.length;
     candidates = candidates.filter((row) =>
       passesProcurementType(row, procurementType),
@@ -420,17 +440,29 @@ export async function runRecommendSuppliers(
     }
     const categoryMatched =
       !category || supplierMatchesProcurementCategory(signals, category);
+    const poCount = poCounts.get(row.name) ?? 0;
+    const finalScore = categoryMatched ? score : Math.max(0, score - 30);
+    const rating = Math.min(
+      5,
+      Math.max(
+        3,
+        Math.round(((poCount > 0 ? 80 : 65) + finalScore * 0.2) / 20 * 10) / 10,
+      ),
+    );
     return {
       name: row.name,
       supplier_name: row.supplier_name || row.name,
       supplier_group: row.supplier_group,
       country: row.country,
       email_id: row.email_id,
-      score: categoryMatched ? score : Math.max(0, score - 30),
-      ai_match_pct: categoryMatched ? score : Math.max(0, score - 30),
+      procurement_type: resolveSupplierProcurementType(row),
+      rating,
+      has_price_history: poCount > 0,
+      score: finalScore,
+      ai_match_pct: finalScore,
       reasons: finalReasons,
       preferred,
-      past_po_count: poCounts.get(row.name) ?? 0,
+      past_po_count: poCount,
       categoryMatched,
     };
   });
@@ -444,18 +476,26 @@ export async function runRecommendSuppliers(
   const recommendedCutoff = Math.max(75, matching[0]?.score ?? 75);
   const recommended = matching
     .filter((s, i) => i < 8 && s.score >= Math.min(recommendedCutoff, 85))
-    .map(({ categoryMatched: _c, ...rest }) => ({
-      ...rest,
-      tier: "recommended" as const,
-    }));
+    .map((item) => {
+      const { categoryMatched, ...rest } = item;
+      void categoryMatched;
+      return {
+        ...rest,
+        tier: "recommended" as const,
+      };
+    });
 
   const recommendedNames = new Set(recommended.map((s) => s.name));
   const other_matching = matching
     .filter((s) => !recommendedNames.has(s.name))
-    .map(({ categoryMatched: _c, ...rest }) => ({
-      ...rest,
-      tier: "other" as const,
-    }));
+    .map((item) => {
+      const { categoryMatched, ...rest } = item;
+      void categoryMatched;
+      return {
+        ...rest,
+        tier: "other" as const,
+      };
+    });
 
   return {
     success: true,

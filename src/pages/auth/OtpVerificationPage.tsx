@@ -17,13 +17,12 @@ import {
 import AuthShell from "../../components/auth/AuthShell";
 import BrandLogo from "../../components/BrandLogo";
 import { APP_NAME } from "../../config/branding";
-import { POST_LOGIN_DESTINATION } from "../../utils/authRedirect";
 import {
   isDemoMfaEnabled,
   MFA_MAX_ATTEMPTS,
   MFA_OTP_LENGTH,
 } from "../../config/mfaConfig";
-import { type AppRole } from "../../config/roles";
+import { getRoleHome, type AppRole } from "../../config/roles";
 import { prefetchDashboardForRole } from "../../api/prefetchDashboard";
 import { sendOTP, verifyOTP } from "../../services/mfa/otpService";
 import {
@@ -202,7 +201,7 @@ export default function OtpVerificationPage() {
         navigate(loginPath, { replace: true });
         return;
       }
-      const target = POST_LOGIN_DESTINATION;
+      const target = getRoleHome(role ?? "");
       const previousPortal = getActivePortal();
       const newPortal = portalForRole(role) ?? requested;
       setActivePortal(newPortal);
@@ -428,7 +427,7 @@ export default function OtpVerificationPage() {
         return;
       }
 
-      const target = POST_LOGIN_DESTINATION;
+      const target = getRoleHome(role ?? "");
 
       if (role) prefetchDashboardForRole(role);
 

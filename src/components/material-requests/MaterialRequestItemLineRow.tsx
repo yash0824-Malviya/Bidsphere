@@ -15,11 +15,12 @@ import {
   type ItemGroupOption,
   type ItemSearchResult,
 } from "../../api/sourcing";
-import type { ProcurementCategory } from "../../config/procurementCategory";
 import {
-  filterItemGroupsForMrPicker,
-  itemGroupNamesForCategory,
-} from "../../utils/procurementCategoryMatch";
+  listItemGroupsByCategory,
+  listItemsByGroup,
+} from "../../api/procurementCategoryService";
+import type { ProcurementCategory } from "../../config/procurementCategory";
+import { filterItemGroupsForMrPicker } from "../../utils/procurementCategoryMatch";
 import type {
   MaterialRequestMode,
   MaterialRequestProcurementType,
@@ -85,7 +86,7 @@ interface Props {
    */
   procurementType: MaterialRequestProcurementType;
   /** Selected procurement category — drives automatic item filtering. */
-  procurementCategory?: ProcurementCategory | "";
+  procurementCategory?: ProcurementCategory | string | "";
   /**
    * Request Mode — Existing uses catalog/ERP dropdowns for Direct;
    * New and all Indirect modes use manual entry.
@@ -170,68 +171,72 @@ export default function MaterialRequestItemLineRow({
   const nameError = showErrors && !useDropdowns && !row.item_name.trim();
   const qtyError = showErrors && !(row.qty > 0);
 
-  const groupsQuery = useQuery<ItemGroupOption[]>({
-    queryKey: ["item-groups", procurementType, procurementCategory],
-    queryFn: () => getItemGroups(),
-    enabled: useDropdowns,
-    staleTime: 5 * 60_000,
+  const groupsQuery = useQuery<Array<{ name: string; item_group_name?: string }>>({
+    queryKey: ["mr-item-groups-by-category", procurementCategory, procurementType],
+    queryFn: async () => {
+      if (!procurementCategory) return [];
+      try {
+        const catGroups = await listItemGroupsByCategory(procurementCategory);
+        if (catGroups && catGroups.length > 0) {
+          return catGroups;
+        }
+      } catch {
+        // fallback to standard groups
+      }
+      const all = await getItemGroups();
+      return filterItemGroupsForMrPicker(all, {
+        procurementType,
+        procurementCategory: procurementCategory as any,
+      });
+    },
+    enabled: useDropdowns && Boolean(procurementCategory),
+    staleTime: 60_000,
   });
 
   const groups = groupsQuery.data ?? EMPTY_GROUPS;
 
-  const filteredGroups = useMemo(
-    () =>
-      filterItemGroupsForMrPicker(groups, {
-        procurementType,
-        procurementCategory: procurementCategory as ProcurementCategory | "",
-      }),
-    [groups, procurementType, procurementCategory],
-  );
-
-  const categoryItemGroups = useMemo(
-    () =>
-      itemGroupNamesForCategory(
-        groups,
-        procurementCategory as ProcurementCategory | "",
-      ),
-    [groups, procurementCategory],
-  );
-
   const groupOptions = useMemo<SearchableOption[]>(
     () =>
-      filteredGroups.map((g) => ({
+      groups.map((g) => ({
         value: g.name,
         label: g.item_group_name || g.name,
       })),
-    [filteredGroups],
+    [groups],
   );
 
   const itemsQuery = useQuery<ItemSearchResult[]>({
     queryKey: [
-      "mr-items",
+      "mr-items-by-group",
+      row.item_group,
       procurementType,
       procurementCategory,
-      row.item_group,
-      categoryItemGroups.join("|"),
     ],
     queryFn: async () => {
-      const pickerFilters = {
-        limit: 500,
-        procurementType,
-        procurementCategory: procurementCategory || undefined,
-        activeOnly: true,
-      };
-      if (row.item_group) {
-        return getItems({ ...pickerFilters, itemGroup: row.item_group });
+      if (!row.item_group) return [];
+      try {
+        const erpItems = await getItems({
+          limit: 1000,
+          itemGroup: row.item_group,
+          activeOnly: true,
+        });
+        if (erpItems && erpItems.length > 0) {
+          return erpItems;
+        }
+      } catch {
+        // fallback
       }
-      if (categoryItemGroups.length > 0) {
-        return getItems({ ...pickerFilters, itemGroups: categoryItemGroups });
-      }
-      return [];
+      const serviceItems = await listItemsByGroup(row.item_group);
+      return serviceItems.map((si) => ({
+        name: si.item_code,
+        item_code: si.item_code,
+        item_name: si.item_name,
+        item_group: si.item_group,
+        uom: si.stock_uom,
+        description: si.description || si.item_name,
+        is_stock_item: 1,
+      }));
     },
-    enabled:
-      useDropdowns &&
-      Boolean(row.item_group || categoryItemGroups.length > 0),
+    enabled: useDropdowns && Boolean(row.item_group),
     staleTime: 60_000,
   });
 
@@ -309,7 +314,7 @@ export default function MaterialRequestItemLineRow({
       item_code: item.item_code,
       item_name: item.item_name,
       description: item.description ?? item.item_name,
-      uom: item.uom,
+      uom: item.uom || (item as any).stock_uom || "Nos",
       item_group: item.item_group || row.item_group,
       warehouse: item.default_warehouse || row.warehouse || undefined,
       is_stock_item: item.is_stock_item,
@@ -354,7 +359,7 @@ export default function MaterialRequestItemLineRow({
       </td>
 
       {/* Item Group */}
-      <td className="w-[220px] px-3 py-2 align-middle">
+      <td className="w-[260px] px-3 py-2 align-middle">
         {useDropdowns ? (
           <SearchableSelect
             options={groupOptions}
@@ -362,10 +367,12 @@ export default function MaterialRequestItemLineRow({
             selectedLabel={selectedGroupLabel}
             onSelect={handleGroupSelect}
             onClear={handleGroupClear}
+            disabled={!procurementCategory}
             loading={groupsQuery.isLoading}
             error={groupsQuery.isError}
             invalid={groupError}
             placeholder="Search item group"
+            disabledPlaceholder="Select a procurement category first"
             ariaLabel={`Item group for row ${rowNumber}`}
             emptyText={
               procurementCategory
@@ -386,7 +393,7 @@ export default function MaterialRequestItemLineRow({
       </td>
 
       {/* Item code (+ name when manual) */}
-      <td className="w-[300px] px-3 py-2 align-middle">
+      <td className="w-[320px] px-3 py-2 align-middle">
         {useDropdowns ? (
           <SearchableSelect
             options={itemOptions}
@@ -394,10 +401,7 @@ export default function MaterialRequestItemLineRow({
             selectedLabel={selectedItemLabel}
             onSelect={handleItemSelect}
             onClear={handleItemClear}
-            disabled={
-              !procurementCategory ||
-              (!row.item_group && categoryItemGroups.length === 0)
-            }
+            disabled={!procurementCategory || !row.item_group}
             loading={itemsQuery.isLoading || itemsQuery.isFetching}
             error={itemsQuery.isError}
             invalid={itemError}

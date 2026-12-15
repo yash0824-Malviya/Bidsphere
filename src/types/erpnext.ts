@@ -46,6 +46,8 @@ export interface Supplier extends ErpDoc {
   supplier_type?: SupplierType;
   /** Custom: Direct / Indirect sourcing classification */
   custom_sourcing_type?: string;
+  /** Custom: Direct / Indirect / Both procurement type */
+  custom_procurement_type?: "Direct" | "Indirect" | "Both" | string;
   /** Custom: Link → Supplier Category */
   custom_supplier_category?: string;
   /** JSON array of Procurement Categories (multi-select). */
@@ -509,8 +511,12 @@ export type SupplierVerdict =
   | "EXPENSIVE"
   | "AVOID"
   | "QUOTE INCOMPLETE"
+<<<<<<< HEAD
+  | "NOT EVALUATED";
+=======
   | "NOT EVALUATED"
   | "HIGH RISK / REVIEW";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 export type QuotePriceStatus =
   | "submitted"
@@ -532,9 +538,12 @@ export interface SupplierAnalysisRow {
   verdict: SupplierVerdict;
   grand_total: number | null;
   quote_price_status?: QuotePriceStatus;
+<<<<<<< HEAD
+=======
   quotation_status?: "COMPLETE" | "INCOMPLETE";
   is_complete?: boolean;
   missing_fields?: string[];
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   strengths: string[];
   weaknesses: string[];
   score: SupplierAnalysisScore;
@@ -735,6 +744,9 @@ export interface PurchaseReceiptItem extends ErpDoc {
   amount?: number;
   warehouse?: string;
   rejected_warehouse?: string;
+  custom_rejection_reason?: string;
+  rejection_reason?: string;
+  returned_qty?: number;
   cost_center?: string;
   project?: string;
   purchase_order?: string;
@@ -752,6 +764,13 @@ export interface PurchaseReceipt extends ErpDoc {
   set_posting_time?: 0 | 1;
   /** Header default warehouse for received items. */
   set_warehouse?: string;
+  rejected_warehouse?: string;
+  is_return?: 0 | 1;
+  return_against?: string;
+  per_returned?: number;
+  custom_return_status?: string;
+  custom_return_meta_json?: string;
+  custom_replacement_for_return?: string;
   company: string;
   currency?: string;
   conversion_rate?: number;

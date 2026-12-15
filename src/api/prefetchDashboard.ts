@@ -5,6 +5,8 @@ import {
   fetchProcurementDashboardKpis,
   fetchProcurementTeamDashboardKpis,
 } from "./dashboard";
+import { fetchRfqListKpis } from "./rfqListKpiData";
+import { fetchECRList } from "./ecr";
 import {
   fetchProcurementAnalyticsPrimary,
   fetchProcurementAnalyticsTurnaround,
@@ -37,6 +39,8 @@ export function prefetchDashboardForRole(
     case "procurement":
       // KPI snapshot + analytics phases (same keys as ProcurementDashboard).
       warm(["procurement-dashboard-kpis"], fetchProcurementDashboardKpis);
+      warm(["rfq-list-kpis"], fetchRfqListKpis);
+      warm(["ecr-urgent-dashboard-list"], () => fetchECRList({ limit: 100 }));
       void queryClient
         .prefetchQuery({
           queryKey: ["procurement-analytics", "primary"],

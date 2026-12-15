@@ -1,3 +1,24 @@
+<<<<<<< HEAD
+/**
+ * Backend single source of truth for AI Model configuration in BidSphere server functions.
+ *
+ * Current production model: `claude-haiku-5-5`.
+ */
+export const DEFAULT_AI_MODEL = "claude-haiku-5-5";
+export const DEFAULT_ANTHROPIC_MODEL = DEFAULT_AI_MODEL;
+
+export function getAiModel(): string {
+  const envModel = process.env.AI_MODEL || process.env.ANTHROPIC_MODEL;
+  if (envModel && typeof envModel === "string" && envModel.trim()) {
+    return envModel.trim();
+  }
+  return DEFAULT_AI_MODEL;
+}
+
+export const getAnthropicModel = getAiModel;
+export const AI_MODEL = getAiModel();
+export const ANTHROPIC_MODEL = AI_MODEL;
+=======
 import fs from "node:fs";
 import path from "node:path";
 
@@ -74,3 +95,4 @@ export function getAnthropicWorkspaceId(): string | undefined {
 
 export const ANTHROPIC_MODEL = getAnthropicModel();
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

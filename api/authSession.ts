@@ -368,7 +368,7 @@ function portalNameForRole(role: AppRole): string {
 function homePathForRole(role: AppRole): string {
   switch (role) {
     case "admin":
-      return "/admin";
+      return "/admin/dashboard";
     case "warehouse":
       return "/warehouse/dashboard";
     case "finance_executive":

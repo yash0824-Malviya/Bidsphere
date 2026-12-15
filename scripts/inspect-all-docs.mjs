@@ -1,6 +1,12 @@
+<<<<<<< HEAD
+const ERP_URL = "http://80.225.204.210:8090";
+const ERP_KEY = "d38c611ab48e170";
+const ERP_SECRET = "9aac303194dc746";
+=======
 const ERP_URL = process.env.VITE_ERP_BASE_URL || "http://80.225.204.210:8090";
 const ERP_KEY = process.env.VITE_ERP_API_KEY || "";
 const ERP_SECRET = process.env.VITE_ERP_API_SECRET || "";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 async function main() {
   const ldcRes = await fetch(`${ERP_URL}/api/resource/Legal Document Review/LDC2026-00021`, {

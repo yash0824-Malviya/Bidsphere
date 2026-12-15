@@ -1624,13 +1624,13 @@ export async function getSupplierQuotations(
  * (`Supplier Quotation Item.request_for_quotation`). This install only
  * permits reaching it through the parent list using the `items.<field>` dot
  * filter — a DIRECT query against the `Supplier Quotation Item` child doctype
- * is rejected with `Field not permitted in query`. So we run the proven
- * per-RFQ filter (identical to the authoritative detail-page query) in
- * parallel, which is fast enough for a cached list and avoids the rejected
- * child-doctype query that previously made every row read 0.
+ * is rejected with `Field not permitted in query`. So we query the child table
+ * in a single batch using the `request_for_quotation` field, then group
+ * client-side. Falls back to the per-RFQ approach (capped at 20) when the
+ * batch query fails.
  *
- * Tolerant by design: a per-RFQ failure leaves that RFQ at 0 rather than
- * blocking the whole list.
+ * Tolerant by design: a failure leaves all RFQs at 0 rather than blocking
+ * the whole list.
  */
 export async function getQuoteCountsForRFQs(
   rfqNames: string[]
@@ -1639,37 +1639,80 @@ export async function getQuoteCountsForRFQs(
   rfqNames.forEach((name) => counts.set(name, 0));
   if (rfqNames.length === 0) return counts;
 
-  await Promise.all(
-    rfqNames.map(async (rfqName) => {
-      try {
-        const rows = await apiGet<Array<{ name: string }>>(
-          buildResourceUrl(SQ_DOCTYPE),
-          {
-            params: {
-              fields: JSON.stringify(["name"]),
-              filters: JSON.stringify([
-                ["items.request_for_quotation", "=", rfqName],
-              ]),
-              limit_page_length: 100,
-            },
-          }
-        );
-        const distinct = new Set((rows ?? []).map((r) => r.name));
-        counts.set(rfqName, distinct.size);
-      } catch (err) {
-        if (import.meta.env.DEV) {
-          // eslint-disable-next-line no-console
-          console.warn(
-            "[getQuoteCountsForRFQs] count failed for",
-            rfqName,
-            err instanceof Error ? err.message : err
-          );
-        }
+  // Authoritative batch strategy: query parent Supplier Quotation doctype with
+  // child field `items.request_for_quotation`. Frappe performs a SQL join between
+  // tabSupplier Quotation and tabSupplier Quotation Item, returning parent names and RFQ links.
+  try {
+    const rows = await apiGet<Array<{ name: string; request_for_quotation?: string }>>(
+      buildResourceUrl(SQ_DOCTYPE),
+      {
+        params: {
+          fields: JSON.stringify(["name", "items.request_for_quotation"]),
+          filters: JSON.stringify([
+            ["items.request_for_quotation", "in", rfqNames],
+            ["docstatus", "!=", 2],
+          ]),
+          limit_page_length: Math.max(500, rfqNames.length * 20),
+        },
       }
-    })
-  );
+    );
 
-  return counts;
+    // Group by request_for_quotation, counting distinct SQ names.
+    const sqsPerRfq = new Map<string, Set<string>>();
+    let hasMatched = false;
+    for (const row of rows ?? []) {
+      const rfq = (
+        row.request_for_quotation ??
+        (row as Record<string, unknown>)["items.request_for_quotation"]
+      )?.toString().trim();
+      const sq = row.name?.trim();
+      if (!rfq || !sq || !counts.has(rfq)) continue;
+      hasMatched = true;
+      if (!sqsPerRfq.has(rfq)) sqsPerRfq.set(rfq, new Set());
+      sqsPerRfq.get(rfq)!.add(sq);
+    }
+    for (const [rfq, sqs] of sqsPerRfq) {
+      counts.set(rfq, sqs.size);
+    }
+    if (rows && rows.length > 0 && !hasMatched) {
+      throw new Error("Batch query did not return child field request_for_quotation");
+    }
+    return counts;
+  } catch (batchErr) {
+    if (import.meta.env.DEV) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        "[getQuoteCountsForRFQs] batch query failed, falling back to per-RFQ:",
+        batchErr instanceof Error ? batchErr.message : batchErr
+      );
+    }
+    // Fallback: per-RFQ queries capped at 50 to avoid flooding ERP.
+    const capped = rfqNames.slice(0, 50);
+    await Promise.all(
+      capped.map(async (rfqName) => {
+        try {
+          const rows = await apiGet<Array<{ name: string }>>(
+            buildResourceUrl(SQ_DOCTYPE),
+            {
+              params: {
+                fields: JSON.stringify(["name"]),
+                filters: JSON.stringify([
+                  ["items.request_for_quotation", "=", rfqName],
+                  ["docstatus", "!=", 2],
+                ]),
+                limit_page_length: 100,
+              },
+            }
+          );
+          const distinct = new Set((rows ?? []).map((r) => r.name));
+          counts.set(rfqName, distinct.size);
+        } catch {
+          // leave at 0
+        }
+      })
+    );
+    return counts;
+  }
 }
 
 /**

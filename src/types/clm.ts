@@ -32,6 +32,9 @@ export interface ClmActionInput { doctype: ClmDoctype; name?: string; action: Cl
 export interface ClmApprovalStage { role: string; user?: string; stage: number }
 export interface ClmMatrixConditions { business_unit?: string; currency?: string; supplier_status?: string; non_standard_clause?: boolean; new_supplier?: boolean; purpose?: "contract" | "amendment" | "renewal" | "termination" }
 
+<<<<<<< HEAD
+export interface RfqClmSourceDocument { file_id: string; file_name: string; source_doctype: string; source_name: string; source_path: string }
+=======
 export interface LegalManagerSignatoryUser { name: string; email: string; full_name: string }
 export interface LegalSignatoryResolution {
   signatory?: LegalManagerSignatoryUser;
@@ -50,6 +53,7 @@ export interface RfqClmSourceDocument {
   source_path?: string;
   status?: string;
 }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 export interface RfqClmSummary {
   rfq: { name: string; modified: string; docstatus?: number; status?: string };
   contract_required: "Yes" | "No";
@@ -67,7 +71,11 @@ export interface RfqClmSummary {
   recovery_required?: boolean;
   status: string;
   request?: { name: string; status: string; assigned_role?: "procurement_team"; current_stage?: string };
+<<<<<<< HEAD
+  contract?: { name: string; status: string };
+=======
   contract?: { name: string; status: string; phase?: RfqClmWorkflow["phase"]; stage?: string };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   can_open_request: boolean;
   can_open_contract: boolean;
   prefill: ClmRecord;
@@ -75,7 +83,10 @@ export interface RfqClmSummary {
   locked_fields: string[];
   source_documents: RfqClmSourceDocument[];
   warnings: string[];
+<<<<<<< HEAD
+=======
   designated_legal_signatory?: LegalSignatoryResolution;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 export interface RfqClmContext {
   rfq_id: string; award_id: string; supplier_id: string; quotation_id: string;

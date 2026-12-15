@@ -1,19 +1,24 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   CheckCircle2,
+  FilePlus,
   Loader2,
+  Send,
   Wallet,
   X,
   XCircle,
 } from "lucide-react";
+import toast from "react-hot-toast";
 
 import { apiGet, buildListConfig, buildResourceUrl } from "../../api/erpnext";
 import {
   getRfqBudgetSummary,
   type RfqBudgetSummary,
 } from "../../api/erpBudget";
+import { createAdditionalBudgetRequest } from "../../api/budgetRequirementsService";
+import { useAuthStore } from "../../store/authStore";
 import { resolveApiErrorMessage } from "../../utils/rfqDetailApiErrors";
 
 export interface CheckBudgetRfqItem {
@@ -29,6 +34,15 @@ interface Props {
   onClose: () => void;
   /** Fired by "Continue to Submit RFQ". */
   onContinue: () => void;
+  onValidated?: (result: {
+    status: "Validated" | "Insufficient";
+    rfqAmount: number;
+    availableBudget: number;
+    shortfall: number;
+    validatedAt: string;
+    matchedBudgetsCount: number;
+    scopeLabel: string;
+  }) => void;
   rfqName: string;
   company?: string | null;
   costCenter?: string | null;
@@ -110,12 +124,21 @@ export default function CheckBudgetModal({
   open,
   onClose,
   onContinue,
+  onValidated,
   rfqName,
   company,
   costCenter,
   fiscalYear,
   items,
 }: Props) {
+  const user = useAuthStore((s) => s.user);
+  const [showAddBudgetForm, setShowAddBudgetForm] = useState(false);
+  const [additionalAmount, setAdditionalAmount] = useState<number | "">("");
+  const [justification, setJustification] = useState("");
+  const [urgency, setUrgency] = useState<"Low" | "Medium" | "High" | "Critical">("High");
+  const [isSubmittingBudget, setIsSubmittingBudget] = useState(false);
+  const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null);
+
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
@@ -138,12 +161,36 @@ export default function CheckBudgetModal({
     },
   });
 
+  useEffect(() => {
+    if (!open || !query.data) return;
+    const rfqAmt = query.data.rfqAmount ?? 0;
+    const avail = query.data.budget.available ?? 0;
+    const noBudget = query.data.budget.budgetAvailable === false;
+    const isExceeded = !noBudget && rfqAmt > avail;
+    const sf = Math.max(0, rfqAmt - avail);
+    const scope = query.data.budget.scope === "cost-center" && costCenter
+      ? `Cost Center: ${costCenter}`
+      : query.data.budget.scope === "company" && company
+        ? `Company: ${company}`
+        : "All Cost Centers";
+    onValidated?.({
+      status: isExceeded ? "Insufficient" : "Validated",
+      rfqAmount: rfqAmt,
+      availableBudget: avail,
+      shortfall: sf,
+      validatedAt: new Date().toISOString(),
+      matchedBudgetsCount: query.data.budget.matchedBudgetNames.length,
+      scopeLabel: `${query.data.budget.matchedBudgetNames.length} active budget(s) (${scope})`,
+    });
+  }, [open, query.data, onValidated, costCenter, company]);
+
   if (!open) return null;
 
   const data = query.data;
   const rfqAmount = data?.rfqAmount ?? 0;
   const allocated = data?.budget.allocated ?? 0;
   const consumed = data?.budget.consumed ?? 0;
+  const reserved = data?.budget.reserved ?? 0;
   const available = data?.budget.available ?? 0;
   const utilization = data?.budget.utilizationPct ?? 0;
   const remainingAfter = available - rfqAmount;
@@ -151,6 +198,57 @@ export default function CheckBudgetModal({
   // never flagged as "exceeded".
   const noActiveBudget = !!data && data.budget.budgetAvailable === false;
   const exceeded = !noActiveBudget && rfqAmount > available;
+  const shortfall = Math.max(0, rfqAmount - available);
+
+  const handleOpenAddBudget = () => {
+    setAdditionalAmount(shortfall > 0 ? shortfall : 1000);
+    setShowAddBudgetForm(true);
+  };
+
+  const handleRaiseBudgetRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!justification.trim()) {
+      toast.error("Please enter a business justification for the budget request.");
+      return;
+    }
+    const reqAmount = Number(additionalAmount);
+    if (!reqAmount || reqAmount <= 0) {
+      toast.error("Please enter a valid requested budget amount.");
+      return;
+    }
+
+    setIsSubmittingBudget(true);
+    try {
+      const req = await createAdditionalBudgetRequest({
+        request_type: "Additional Budget",
+        company: company || "Netlink",
+        fiscal_year: fiscalYear || "2024-2025",
+        cost_center: costCenter || undefined,
+        budget_account: "5111 - Direct Production Materials - N",
+        related_reference: rfqName,
+        new_requirement_amount: rfqAmount,
+        available_balance: available,
+        calculated_shortfall: shortfall,
+        requested_additional_amount: reqAmount,
+        urgency,
+        business_justification: justification.trim(),
+        requested_by: user?.email || user?.full_name || "procurement@netlink.com",
+        original_approved_budget: allocated,
+        actual_spend: consumed,
+        open_commitments: reserved,
+        status: "Pending Finance Executive Review",
+        erpnext_posting_status: "Pending",
+      });
+
+      setSubmittedRequestId(req.id);
+      setShowAddBudgetForm(false);
+      toast.success(`Additional Budget Request ${req.id} created! Sent to Finance Executive.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to create budget request");
+    } finally {
+      setIsSubmittingBudget(false);
+    }
+  };
 
   const scopeCaption = (() => {
     if (!data) return "";
@@ -267,8 +365,13 @@ export default function CheckBudgetModal({
               <div className="overflow-hidden rounded-xl border border-neutral-200">
                 <SummaryRow label="Allocated Budget" value={usd(allocated)} />
                 <SummaryRow
-                  label="Consumed Budget"
+                  label="Actual Spend (Consumed)"
                   value={usd(consumed)}
+                  valueClass="text-neutral-700"
+                />
+                <SummaryRow
+                  label="Open PO Commitments"
+                  value={usd(reserved)}
                   valueClass="text-neutral-700"
                 />
                 <SummaryRow
@@ -277,13 +380,20 @@ export default function CheckBudgetModal({
                   valueClass="text-emerald-700 font-semibold"
                 />
                 <SummaryRow
-                  label="Current RFQ Amount"
+                  label="Current RFQ Requirement"
                   value={usd(rfqAmount)}
                   valueClass="text-primary-700 font-semibold"
                   highlight
                 />
+                {exceeded ? (
+                  <SummaryRow
+                    label="Budget Shortfall"
+                    value={usd(shortfall)}
+                    valueClass="text-danger-600 font-semibold"
+                  />
+                ) : null}
                 <SummaryRow
-                  label="Remaining Budget After RFQ"
+                  label="Remaining Balance After RFQ"
                   value={usd(remainingAfter)}
                   valueClass={
                     remainingAfter < 0
@@ -313,13 +423,128 @@ export default function CheckBudgetModal({
                 </div>
               </div>
 
-              {/* Exceeded warning */}
+              {/* Exceeded warning & Additional Budget Request Workflow */}
               {exceeded ? (
-                <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-700">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-                  <span className="font-medium">
-                    Warning: This RFQ exceeds the available budget.
-                  </span>
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 p-3.5 text-sm text-danger-800">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-danger-600" />
+                    <div className="flex-1">
+                      <p className="font-semibold">Budget Shortfall Detected ({usd(shortfall)})</p>
+                      <p className="mt-0.5 text-xs text-danger-700 leading-relaxed">
+                        Available budget ({usd(available)}) is insufficient for this requirement ({usd(rfqAmount)}).
+                        Procurement Manager can raise an Additional Budget Request for Finance review and approval.
+                      </p>
+                    </div>
+                  </div>
+
+                  {submittedRequestId ? (
+                    <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-emerald-600" />
+                      <div>
+                        <span className="font-semibold">Request Submitted: </span>
+                        <span>{submittedRequestId} is pending Finance Executive review and Finance Manager approval.</span>
+                      </div>
+                    </div>
+                  ) : showAddBudgetForm ? (
+                    <form
+                      onSubmit={handleRaiseBudgetRequest}
+                      className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+                          Raise Additional Budget Request
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddBudgetForm(false)}
+                          className="text-xs text-neutral-500 hover:text-neutral-700"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <label className="block text-[11px] font-medium text-neutral-600 mb-1">
+                            Requested Amount ($) *
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="0.01"
+                            value={additionalAmount}
+                            onChange={(e) =>
+                              setAdditionalAmount(e.target.value ? Number(e.target.value) : "")
+                            }
+                            required
+                            className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-900 focus:border-primary-500 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-neutral-600 mb-1">
+                            Urgency Level
+                          </label>
+                          <select
+                            value={urgency}
+                            onChange={(e) =>
+                              setUrgency(e.target.value as "Low" | "Medium" | "High" | "Critical")
+                            }
+                            className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-500 focus:outline-none"
+                          >
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                            <option value="Critical">Critical</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-neutral-600 mb-1">
+                          Business Justification *
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={justification}
+                          onChange={(e) => setJustification(e.target.value)}
+                          placeholder="State operational requirement and justification for budget increase..."
+                          required
+                          className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 placeholder-neutral-400 focus:border-primary-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setShowAddBudgetForm(false)}
+                          className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSubmittingBudget}
+                          className="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
+                        >
+                          {isSubmittingBudget ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Send className="h-3.5 w-3.5" />
+                          )}
+                          Submit Request to Finance
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleOpenAddBudget}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-primary-300 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100 transition shadow-xs"
+                    >
+                      <FilePlus className="h-4 w-4" />
+                      Raise Additional Budget Request ({usd(shortfall)})
+                    </button>
+                  )}
                 </div>
               ) : null}
             </>
@@ -337,15 +562,21 @@ export default function CheckBudgetModal({
           </button>
           <button
             type="button"
-            onClick={onContinue}
+            onClick={() => {
+              if (exceeded) {
+                toast.error(`Budget shortfall of ${usd(shortfall)} must be resolved before submission.`);
+                return;
+              }
+              onContinue();
+            }}
             disabled={query.isLoading || query.isError}
             className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
               exceeded
-                ? "bg-orange-500 hover:bg-orange-600"
-                : "bg-accent-600 hover:bg-accent-700"
+                ? "bg-amber-600 hover:bg-amber-700"
+                : "bg-primary-600 hover:bg-primary-700"
             }`}
           >
-            Continue to Submit RFQ
+            {exceeded ? "Shortfall Detected" : "Confirm Budget & Proceed"}
           </button>
         </div>
       </div>

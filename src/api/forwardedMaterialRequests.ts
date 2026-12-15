@@ -11,6 +11,8 @@
  * N per-row detail calls so the list stays fast.
  */
 import {
+  extractLinkedShortfallPurchaseMrName,
+  extractSourceDepartmentMrName,
   fetchMaterialRequestWorkflow,
   fetchProcurementQueue,
   getMaterialRequestWorkflowStatus,
@@ -87,6 +89,8 @@ export interface ForwardedHistoryRow {
   totalItems: number;
   remainingQty: number;
   items: ForwardedItemLine[];
+  linkedPurchaseMr?: string;
+  linkedSourceMr?: string;
 }
 
 export interface ForwardedCounters {
@@ -245,6 +249,48 @@ export async function fetchForwardedActiveQueue(): Promise<
   });
 }
 
+/**
+ * Consolidate parent Department MRs with child shortfall Purchase MRs.
+ * Prevents the Forwarded History and Counter metrics from double-counting
+ * the source request and its warehouse-generated shortfall request.
+ */
+export function consolidateForwardedMaterialRequests<
+  T extends MaterialRequestWorkflowRecord,
+>(docs: T[]): T[] {
+  const byName = new Map<string, T>();
+  const parentToChild = new Map<string, string>();
+  const childToParent = new Map<string, string>();
+
+  for (const d of docs) {
+    if (!d?.name) continue;
+    byName.set(d.name, d);
+    const child = extractLinkedShortfallPurchaseMrName(d);
+    if (child) {
+      parentToChild.set(d.name, child);
+      childToParent.set(child, d.name);
+    }
+    const parent = extractSourceDepartmentMrName(d);
+    if (parent) {
+      childToParent.set(d.name, parent);
+      parentToChild.set(parent, d.name);
+    }
+  }
+
+  const suppressed = new Set<string>();
+  for (const [parentName, childName] of parentToChild.entries()) {
+    if (byName.has(parentName) && byName.has(childName)) {
+      const parentDoc = byName.get(parentName)!;
+      parentDoc.custom_linked_purchase_mr = childName;
+      if (!parentDoc.custom_linked_rfq && byName.get(childName)?.custom_linked_rfq) {
+        parentDoc.custom_linked_rfq = byName.get(childName)!.custom_linked_rfq;
+      }
+      suppressed.add(childName);
+    }
+  }
+
+  return docs.filter((d) => !suppressed.has(d.name));
+}
+
 /* ─── forwarded history (every forwarded MR, never deleted) ──────────────── */
 
 async function toHistoryRow(
@@ -280,6 +326,10 @@ async function toHistoryRow(
     totalItems: items.length,
     remainingQty: items.reduce((s, i) => s + i.remaining_qty, 0),
     items,
+    linkedPurchaseMr:
+      mr.custom_linked_purchase_mr || extractLinkedShortfallPurchaseMrName(mr),
+    linkedSourceMr:
+      mr.custom_linked_source_mr || extractSourceDepartmentMrName(mr),
   };
 }
 
@@ -290,7 +340,8 @@ async function toHistoryRow(
 export async function fetchForwardedDashboardCounters(): Promise<ForwardedCounters> {
   return timedDashApi("Action Center · forwarded counters", async () => {
     const all = await listSubmittedMaterialRequestsCached(500);
-    const forwardedLite = all.filter(isForwarded);
+    const rawForwarded = all.filter(isForwarded);
+    const forwardedLite = consolidateForwardedMaterialRequests(rawForwarded);
     const rfqNames = [
       ...new Set(
         forwardedLite.map(linkedRfqOf).filter((n): n is string => Boolean(n)),
@@ -321,7 +372,8 @@ export async function fetchForwardedHistory(): Promise<ForwardedHistoryRow[]> {
 
   const all = await listSubmittedMaterialRequestsCached(500);
 
-  const forwardedLite = all.filter(isForwarded);
+  const rawForwarded = all.filter(isForwarded);
+  const forwardedLite = consolidateForwardedMaterialRequests(rawForwarded);
 
   // Hydrate a bounded subset for the history pages (items / warehouse).
   // Cap keeps the N× get_doc fan-out from blocking the UI on large tenants.

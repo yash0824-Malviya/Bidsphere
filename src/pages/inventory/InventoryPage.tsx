@@ -28,6 +28,7 @@ import type { Bin, Item } from "../../types/erpnext";
 import { formatNumber } from "../../utils/format";
 import { generateItemCode } from "../../utils/itemCode";
 import UomSelect from "../../components/UomSelect";
+import WarehouseCategorySelector from "../../components/warehouse/WarehouseCategorySelector";
 import { normalizeToEnterpriseUom } from "../../config/uomMaster";
 
 /* ── Add-Item form state ─────────────────────────────────────────────────── */
@@ -168,9 +169,8 @@ export default function InventoryPage() {
     queryFn: () =>
       apiGet<ItemGroupRow[]>("/api/resource/Item Group", {
         params: {
-          filters: JSON.stringify([["is_group", "=", 0]]),
           fields: JSON.stringify(["name", "item_group_name"]),
-          limit_page_length: 200,
+          limit_page_length: 500,
           order_by: "item_group_name asc",
         },
       }),
@@ -307,11 +307,10 @@ export default function InventoryPage() {
               <button
                 type="button"
                 onClick={() => setShowLowOnly((v) => !v)}
-                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  showLowOnly
+                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${showLowOnly
                     ? "border-danger-500 bg-danger-500 text-white"
                     : "border-danger-300 bg-danger-50 text-danger-700 hover:bg-danger-100"
-                }`}
+                  }`}
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {showLowOnly ? "Showing" : "Show"} {lowStockCount} below reorder
@@ -405,11 +404,10 @@ export default function InventoryPage() {
                         {row.stock_uom ?? "—"}
                       </td>
                       <td
-                        className={`text-right font-medium tabular-nums ${
-                          row.is_below_reorder
+                        className={`text-right font-medium tabular-nums ${row.is_below_reorder
                             ? "text-danger-500"
                             : "text-neutral-900"
-                        }`}
+                          }`}
                       >
                         {formatNumber(row.stock_level)}
                       </td>
@@ -504,22 +502,15 @@ export default function InventoryPage() {
                 </Field>
               </div>
 
-              {/* Row 2: Item Group + UOM */}
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Item Group">
-                  <select
-                    value={form.item_group}
-                    onChange={(e) => patch("item_group", e.target.value)}
-                    className={inputCls(false)}
-                  >
-                    <option value="">All Item Groups</option>
-                    {groups.map((g) => (
-                      <option key={g.name} value={g.name}>
-                        {g.item_group_name ?? g.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+              {/* Row 2: Warehouse Category & Subcategory */}
+              <WarehouseCategorySelector
+                value={form.item_group}
+                onChange={(group) => patch("item_group", group)}
+                error={formErrors.item_group}
+              />
+
+              {/* Row 3: Unit of Measure (UOM) */}
+              <div>
                 <Field label="Unit of Measure (UOM)">
                   <UomSelect
                     value={form.stock_uom}

@@ -106,8 +106,13 @@ function resolveDateRange(state: RfqListFilterState): {
   }
 }
 
+export interface BuildRfqListFilterOptions {
+  openPreset?: boolean;
+  poRfqNames?: string[];
+}
+
 /** Map UI status to ERPNext `status` filter values. */
-function statusFilters(status: RfqStatusFilter): Filter[] {
+function statusFilters(status: RfqStatusFilter, poRfqNames?: string[]): Filter[] {
   switch (status) {
     case "Draft":
       return [["status", "=", "Draft"]];
@@ -116,9 +121,29 @@ function statusFilters(status: RfqStatusFilter): Filter[] {
     case "Closed":
       return [["status", "=", "Closed"]];
     case "Completed":
+<<<<<<< HEAD
+    case "Purchase Order":
+      if (poRfqNames !== undefined) {
+        return [
+          [
+            "name",
+            "in",
+            poRfqNames.length > 0 ? poRfqNames : ["__NO_RFQS_WITH_PO__"],
+          ],
+        ];
+      }
+      return [
+        [
+          "status",
+          "in",
+          ["Ordered", "Closed", "Partially Ordered", "Awarded", "Completed"],
+        ],
+      ];
+=======
       return [["status", "in", ["Ordered", "Closed", "Partially Ordered", "Completed"]]];
     case "Purchase Order":
       return [["status", "in", ["Ordered", "Closed", "Partially Ordered", "Awarded", "Submitted", "Open", "Replied"]]];
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     case "Supplier Invitation":
     case "Supplier Response":
     case "AI Analysis":
@@ -135,16 +160,19 @@ function statusFilters(status: RfqStatusFilter): Filter[] {
 
 export function buildRfqListFilters(
   state: RfqListFilterState,
-  options?: { openPreset?: boolean },
+  options?: BuildRfqListFilterOptions,
 ): BuiltRfqFilters {
   const filters: Filter[] = [];
   const or_filters: Filter[] = [];
 
   if (options?.openPreset && !state.status) {
     filters.push(["status", "in", ["Submitted", "Open"]]);
+    if (options.poRfqNames && options.poRfqNames.length > 0) {
+      filters.push(["name", "not in", options.poRfqNames]);
+    }
   }
 
-  filters.push(...statusFilters(state.status));
+  filters.push(...statusFilters(state.status, options?.poRfqNames));
 
   const owner = state.owner.trim();
   if (owner) {

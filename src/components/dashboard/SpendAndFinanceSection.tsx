@@ -12,6 +12,10 @@ import {
 import MonthlySpendTrendCard, { type MonthlyPoint } from "./MonthlySpendTrendCard";
 import SpendByCategoryCard, { type CategoryData } from "./SpendByCategoryCard";
 import { formatCurrencyCompact } from "../../utils/format";
+<<<<<<< HEAD
+import { computeProcurementPoSpendMetrics } from "../../utils/procurementExecutiveMetrics";
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import type { PurchaseOrder } from "../../types/erpnext";
 
 interface Props {
@@ -23,6 +27,12 @@ interface Props {
   monthlySpendData?: MonthlyPoint[];
   spendByCategoryData?: CategoryData[];
   loading?: boolean;
+<<<<<<< HEAD
+  categoryLoading?: boolean;
+  categoryError?: Error | boolean | null;
+  onRetryCategory?: () => void;
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }
 
 export default function SpendAndFinanceSection({
@@ -33,10 +43,19 @@ export default function SpendAndFinanceSection({
   purchaseOrders = [],
   monthlySpendData = [],
   spendByCategoryData = [],
+<<<<<<< HEAD
+  categoryLoading = false,
+  categoryError = null,
+  onRetryCategory,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }: Props) {
   const remainingBudget = Math.max(0, totalBudget - consumedBudget);
 
   const poMetrics = useMemo(() => {
+<<<<<<< HEAD
+    return computeProcurementPoSpendMetrics(purchaseOrders);
+=======
     const count = purchaseOrders.length;
     let totalPoAmount = 0;
     for (const po of purchaseOrders) {
@@ -48,6 +67,7 @@ export default function SpendAndFinanceSection({
       totalPoAmount,
       avgValDisplay: count > 0 ? formatCurrencyCompact(avgVal) : "—",
     };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   }, [purchaseOrders]);
 
   return (
@@ -78,6 +98,16 @@ export default function SpendAndFinanceSection({
             </Link>
             <span className="text-[#CBD5E1]">|</span>
             <Link
+<<<<<<< HEAD
+              to="/budget/requests"
+              className="text-[12px] font-semibold text-[#1554D1] hover:underline"
+            >
+              Budget Requests
+            </Link>
+            <span className="text-[#CBD5E1]">|</span>
+            <Link
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               to="/p2p/total-spend"
               className="text-[12px] font-semibold text-[#1554D1] hover:underline inline-flex items-center gap-0.5"
             >
@@ -155,7 +185,11 @@ export default function SpendAndFinanceSection({
               <ShoppingCart className="h-3.5 w-3.5 text-[#0D9488]" />
             </div>
             <p className="mt-1.5 text-[18px] font-bold text-[#12213F]">
+<<<<<<< HEAD
+              {poMetrics.avgPoValueDisplay}
+=======
               {poMetrics.avgValDisplay}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             </p>
             <span className="text-[10px] text-[#94A3B8]">Across {poMetrics.count} POs</span>
           </div>
@@ -168,6 +202,12 @@ export default function SpendAndFinanceSection({
         <SpendByCategoryCard
           categories={spendByCategoryData}
           totalSpendDisplay={totalSpendDisplay ?? undefined}
+<<<<<<< HEAD
+          loading={categoryLoading}
+          error={categoryError}
+          onRetry={onRetryCategory}
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         />
       </div>
     </section>

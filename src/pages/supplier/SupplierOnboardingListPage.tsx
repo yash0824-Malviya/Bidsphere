@@ -1,5 +1,10 @@
+<<<<<<< HEAD
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+=======
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -36,10 +41,24 @@ import type { OnboardingListRow } from "../../api/supplierOnboarding";
 
 export default function SupplierOnboardingListPage() {
   const navigate = useNavigate();
+<<<<<<< HEAD
+  const [searchParams, setSearchParams] = useSearchParams();
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => searchParams.get("status") || "");
   const [supplierType, setSupplierType] = useState("");
   const [category, setCategory] = useState("");
+<<<<<<< HEAD
+
+  useEffect(() => {
+    const urlStatus = searchParams.get("status");
+    if (urlStatus !== null && urlStatus !== status) {
+      setStatus(urlStatus);
+    }
+  }, [searchParams]);
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   const statsQuery = useQuery({
     queryKey: ["onboarding-stats"],

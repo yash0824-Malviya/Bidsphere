@@ -60,11 +60,18 @@ export default function MonthlySpendTrendCard({
                 key={c}
                 type="button"
                 onClick={() => setCurrency(c)}
+<<<<<<< HEAD
+                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all ${currency === c
+                    ? "bg-white text-[#1554D1] shadow-xs"
+                    : "text-[#64748B] hover:text-[#12213F]"
+                  }`}
+=======
                 className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all ${
                   currency === c
                     ? "bg-white text-[#1554D1] shadow-xs"
                     : "text-[#64748B] hover:text-[#12213F]"
                 }`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               >
                 {c}
               </button>
@@ -75,8 +82,13 @@ export default function MonthlySpendTrendCard({
 
       {hasData ? (
         <>
+<<<<<<< HEAD
+          <div className="my-2 h-[200px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+=======
           <div className="my-2 h-[200px] w-full">
             <ResponsiveContainer width="100%" height="100%">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               <AreaChart
                 data={chartData}
                 margin={{ top: 10, right: 10, left: -10, bottom: 0 }}

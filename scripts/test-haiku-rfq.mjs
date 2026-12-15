@@ -20,8 +20,19 @@ function loadEnv() {
 
 loadEnv();
 
+<<<<<<< HEAD
+const apiKey = process.env.ANTHROPIC_API_KEY;
+const model = process.env.AI_MODEL || "claude-haiku-5-5";
+const liveEnabled = process.env.RUN_LIVE_ANTHROPIC === "1";
+
+if (!liveEnabled) {
+  console.log(`Dry-run (mocked) for model=${model}. Set RUN_LIVE_ANTHROPIC=1 to send a live request.`);
+  process.exit(0);
+}
+=======
 const apiKey = process.env.ANTHROPIC_API_KEY || process.env.VITE_ANTHROPIC_API_KEY;
 const model = "claude-haiku-4-5-20251001";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 const quotations = [
   {

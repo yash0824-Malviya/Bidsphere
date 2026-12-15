@@ -7,7 +7,10 @@ import {
 } from "lucide-react";
 import type { MaterialRequest } from "../../types/erpnext";
 import { normalizeWorkflowStatus } from "../../types/materialRequestWorkflow";
+<<<<<<< HEAD
+=======
 import { getLinkedRfqName } from "../../api/materialRequestWorkflow";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { isMrOverdue } from "../../utils/materialRequestProcurementStatus";
 import { formatDate } from "../../utils/format";
 
@@ -30,7 +33,11 @@ export default function MaterialRequestsSummarySection({
 
     for (const mr of mrs) {
       const wfStatus = normalizeWorkflowStatus(mr.custom_bidsphere_status || mr.status);
+<<<<<<< HEAD
+      const hasRFQ = Boolean(mr.custom_linked_rfq);
+=======
       const hasRFQ = Boolean(mr.custom_linked_rfq || getLinkedRfqName(mr as unknown as Parameters<typeof getLinkedRfqName>[0])) || wfStatus === "RFQ Created";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       const isOver = isMrOverdue(mr.schedule_date, wfStatus, hasRFQ, today);
       const priority = mr.custom_priority || "Medium";
 
@@ -61,7 +68,11 @@ export default function MaterialRequestsSummarySection({
     return mrs
       .filter((mr) => {
         const wfStatus = normalizeWorkflowStatus(mr.custom_bidsphere_status || mr.status);
+<<<<<<< HEAD
+        const hasRFQ = Boolean(mr.custom_linked_rfq);
+=======
         const hasRFQ = Boolean(mr.custom_linked_rfq || getLinkedRfqName(mr as unknown as Parameters<typeof getLinkedRfqName>[0])) || wfStatus === "RFQ Created";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         return !hasRFQ && wfStatus !== "Completed" && wfStatus !== "Cancelled";
       })
       .slice(0, 5)
@@ -90,6 +101,9 @@ export default function MaterialRequestsSummarySection({
           </p>
         </div>
 
+<<<<<<< HEAD
+        <div className="flex items-center gap-2">
+=======
         <div className="flex items-center gap-3">
           <Link
             to="/material-requests/procurement"
@@ -98,6 +112,7 @@ export default function MaterialRequestsSummarySection({
             <span>Process MRs</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           <Link
             to="/material-requests"
             className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1554D1] hover:underline"

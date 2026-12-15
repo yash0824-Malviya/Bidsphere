@@ -3,7 +3,11 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({ role: "procurement" }));
 vi.mock("../../store/authStore", () => ({ useAuthStore: (select: (state: unknown) => unknown) => select({ user: { role: auth.role } }) }));
+<<<<<<< HEAD
+import ClmSourceTraceability from "./ClmSourceTraceability";
+=======
 import ClmSourceTraceability, { RfqSourceDocuments } from "./ClmSourceTraceability";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 describe("RFQ Contract Request source traceability", () => {
   beforeEach(() => { auth.role = "procurement"; });
@@ -34,6 +38,9 @@ describe("RFQ Contract Request source traceability", () => {
     expect(html).toContain('href="/sourcing/rfq/RFQ-1"'); expect(html).not.toContain('href="/contracts/');
     expect(record).toEqual(before);
   });
+<<<<<<< HEAD
+});
+=======
   it("renders clean rows with document type, source record, status, and Preview/Download actions", () => {
     const docs = [
       {
@@ -103,3 +110,4 @@ describe("RFQ Contract Request source traceability", () => {
   });
 });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

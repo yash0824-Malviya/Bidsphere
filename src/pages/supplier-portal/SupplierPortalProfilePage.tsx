@@ -33,6 +33,7 @@ import {
   type OnboardingFieldDef,
   type OnboardingStepDef,
 } from "../../config/supplierOnboardingForm";
+import { getSupplierOnboardingBanner } from "../../config/supplierOnboardingStages";
 import { isLegacyPinProfileEnabled } from "../../config/legacyPinProfile";
 import {
   useSupplierSession,
@@ -299,15 +300,15 @@ export default function SupplierPortalProfilePage() {
     try {
       const sourcing = String(
         formDataFields.custom_sourcing_type ??
-          values.custom_sourcing_type ??
-          record?.supplier_type ??
-          "",
+        values.custom_sourcing_type ??
+        record?.supplier_type ??
+        "",
       ).trim();
       const category = String(
         formDataFields.custom_supplier_category ??
-          values.custom_supplier_category ??
-          record?.supplier_category ??
-          "",
+        values.custom_supplier_category ??
+        record?.supplier_category ??
+        "",
       ).trim();
       if (!sourcing) {
         toast.error("Supplier Type is required");
@@ -610,7 +611,7 @@ export default function SupplierPortalProfilePage() {
                 {uiPhase === "success" && (
                   <SuccessCard
                     companyName={companyDisplay}
-                    status={String(record?.status || "Waiting for Procurement Review")}
+                    status={getSupplierOnboardingBanner(record as never)}
                     onContinue={() => {
                       setUiPhase("form");
                       const reviewIdx = visibleSteps.findIndex((s) => s.id === "review");
@@ -625,7 +626,7 @@ export default function SupplierPortalProfilePage() {
                       <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                         <Lock className="mt-0.5 h-4 w-4 shrink-0" />
                         <p>
-                          Waiting for Procurement approval. Fields are read-only
+                          {getSupplierOnboardingBanner(record as never)}. Fields are read-only
                           {record?.status === "Changes Requested"
                             ? " except requested sections."
                             : "."}
@@ -736,9 +737,9 @@ export default function SupplierPortalProfilePage() {
                       legacySupplierName={legacyPinMode ? erpSupplierName : undefined}
                       actorName={String(
                         record?.contact_person ||
-                          record?.company_name ||
-                          supplierName ||
-                          "Supplier",
+                        record?.company_name ||
+                        supplierName ||
+                        "Supplier",
                       )}
                       onUnreadChange={setDiscussionUnread}
                     />
@@ -821,9 +822,9 @@ export default function SupplierPortalProfilePage() {
                   pendingTasks={
                     discussionUnread > 0
                       ? [
-                          "Reply Procurement Comment",
-                          ...progress.pendingTasks,
-                        ]
+                        "Reply Procurement Comment",
+                        ...progress.pendingTasks,
+                      ]
                       : progress.pendingTasks
                   }
                   estimatedMinutes={progress.estimatedMinutes}
@@ -1032,11 +1033,10 @@ function DocumentsStep({
             const f = e.dataTransfer.files?.[0];
             if (f) void onUpload(f);
           }}
-          className={`rounded-2xl border-2 border-dashed px-6 py-10 text-center transition ${
-            dragOver
+          className={`rounded-2xl border-2 border-dashed px-6 py-10 text-center transition ${dragOver
               ? "border-blue-400 bg-blue-50"
               : "border-slate-200 bg-slate-50/50 hover:border-slate-300"
-          }`}
+            }`}
         >
           <Upload
             className="mx-auto h-8 w-8"
@@ -1109,11 +1109,10 @@ function DocumentsStep({
                   {match?.file_name || match?.file_url || "Not uploaded"}
                 </p>
                 <span
-                  className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                    uploaded
+                  className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${uploaded
                       ? "bg-emerald-50 text-emerald-700"
                       : "bg-slate-100 text-slate-500"
-                  }`}
+                    }`}
                 >
                   {uploaded ? "✔ Uploaded" : "Pending"}
                 </span>
@@ -1273,7 +1272,7 @@ export function SupplierModuleLockedPage({ title }: { title: string }) {
         </div>
         <h1 className="text-xl font-bold text-slate-900">{title} locked</h1>
         <p className="mt-2 text-sm text-slate-600">
-          This module unlocks after Procurement approves your onboarding profile.
+          This module unlocks after your onboarding is fully approved and your account is activated.
         </p>
       </div>
     </>

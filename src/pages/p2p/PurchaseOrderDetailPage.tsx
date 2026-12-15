@@ -233,6 +233,8 @@ export default function PurchaseOrderDetailPage() {
 
   const itemCount = (po.items ?? []).length;
   const sourceRfq = po.custom_rfq_reference || po.rfq_name || po.rfq || (po as { custom_clm_rfq?: string }).custom_clm_rfq;
+<<<<<<< HEAD
+=======
   const awardedQuotation =
     (po as { supplier_quotation?: string }).supplier_quotation ||
     po.items?.find((it) => it.supplier_quotation)?.supplier_quotation;
@@ -246,6 +248,7 @@ export default function PurchaseOrderDetailPage() {
       : syncedDeliveryState?.status ||
         (syncedDeliveryState as { delivery_status?: string })?.delivery_status ||
         (po.schedule_date ? `Expected: ${formatDate(po.schedule_date)}` : "Standard Delivery");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const grandTotal = po.grand_total ?? 0;
   const netTotal = po.net_total ?? po.total ?? grandTotal;
   const taxTotal = po.total_taxes_and_charges ?? (grandTotal - netTotal);

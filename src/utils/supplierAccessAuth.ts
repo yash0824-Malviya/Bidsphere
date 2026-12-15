@@ -57,7 +57,7 @@ export function readValidSupplierAccessToken(): string | null {
 }
 
 export type EnsureSupplierTokenResult =
-  | { ok: true; token: string }
+  | { ok: true; token: string; message?: undefined }
   | {
       ok: false;
       reason: "no_session" | "needs_relogin" | "mint_failed";

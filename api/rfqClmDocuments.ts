@@ -26,7 +26,11 @@ function fieldsPaths(record: ClmRecord, fields: string[]): Set<string> {
 }
 
 /** Negative checks supplement source provenance: an attachment slot can contain a wrong upload. */
+<<<<<<< HEAD
+function unrelatedFile(file: ClmRecord, rfq: string, quotation: string, award: string): string {
+=======
 function unrelatedFile(file: ClmRecord, rfq: string, quotation: string, award: string, po = ""): string {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const label = `${text(file.file_name)} ${pathOf(file.file_url)}`;
   const words = label.replace(/[_-]+/g, " ");
   if (/\b(?:payments?|invoices?|receipts?|remittance)\s+(?:report|register|statement)\b|\bbank\s+statement\b/i.test(words)) return "a payment, invoice or banking report";
@@ -34,7 +38,10 @@ function unrelatedFile(file: ClmRecord, rfq: string, quotation: string, award: s
     [/\bPUR-RFQ-\d{4}-\d+\b/gi, rfq, "another RFQ"],
     [/\bPUR-SQTN-\d{4}-\d+\b/gi, quotation, "another quotation"],
     [/\bLDC\d{4}-\d+\b/gi, award, "another award"],
+<<<<<<< HEAD
+=======
     [/\bPUR-ORD-\d{4}-\d+\b/gi, po, po ? "another Purchase Order" : "an unrelated Purchase Order"],
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   ];
   // Underscores are word characters, so normalize only the preceding separator
   // before recognizing the ERP DocName in generated document filenames.
@@ -45,6 +52,8 @@ function unrelatedFile(file: ClmRecord, rfq: string, quotation: string, award: s
   return "";
 }
 
+<<<<<<< HEAD
+=======
 export function resolveDocumentType(sourceDoctype: string, file: ClmRecord): string {
   const name = text(file.file_name).toLowerCase();
   const field = text(file.attached_to_field).toLowerCase();
@@ -72,12 +81,17 @@ export function resolveDocumentType(sourceDoctype: string, file: ClmRecord): str
   return "Supporting Document";
 }
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 /**
  * Read attachment references from the verified award only. No file is copied,
  * no URL gains permissions, and global Supplier attachments are never queried.
  */
 export async function collectRfqAwardDocuments(input: {
+<<<<<<< HEAD
+  rfq: ClmRecord; quotation: ClmRecord; review?: ClmRecord; supplier: ClmRecord;
+=======
   rfq: ClmRecord; quotation: ClmRecord; review?: ClmRecord; supplier: ClmRecord; po?: ClmRecord;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }, deps: ClmDeps): Promise<{ documents: RfqClmSourceDocument[]; warnings: string[]; filePaths: Record<string, string> }> {
   return collectRfqDocuments(input, deps, true);
 }
@@ -85,9 +99,15 @@ export async function collectRfqAwardDocuments(input: {
 export async function collectInitialRfqDocuments(rfq: ClmRecord, deps: ClmDeps) {
   return collectRfqDocuments({ rfq }, deps, false);
 }
+<<<<<<< HEAD
+async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecord; review?: ClmRecord; supplier?: ClmRecord }, deps: ClmDeps, awarded: boolean): Promise<{ documents: RfqClmSourceDocument[]; warnings: string[]; filePaths: Record<string, string> }> {
+  const { rfq, quotation, review, supplier } = input;
+  const rfqName = text(rfq.name), quotationName = text(quotation?.name), awardName = text(review?.name);
+=======
 async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecord; review?: ClmRecord; supplier?: ClmRecord; po?: ClmRecord }, deps: ClmDeps, awarded: boolean): Promise<{ documents: RfqClmSourceDocument[]; warnings: string[]; filePaths: Record<string, string> }> {
   const { rfq, quotation, review, supplier, po } = input;
   const rfqName = text(rfq.name), quotationName = text(quotation?.name), awardName = text(review?.name), poName = text(po?.name);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (!rfqName || awarded && (!quotation || !supplier || !quotationName || !text(supplier.name) || quotation.supplier !== supplier.name ||
     ![quotation, ...rows(quotation.items)].some(row => row.request_for_quotation === rfqName) ||
     review && (review.rfq_name !== rfqName || review.sq_name !== quotationName))) {
@@ -97,7 +117,10 @@ async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecor
   const sources: Source[] = [
     { doctype: "Request for Quotation", record: rfq, paths: engineeringPaths(rfq) },
     ...(quotation ? [{ doctype: "Supplier Quotation", record: quotation, paths: fieldsPaths(quotation, quotationFields) }] : []),
+<<<<<<< HEAD
+=======
     ...(po && text(po.name) ? [{ doctype: "Purchase Order", record: po, paths: fieldsPaths(po, ["custom_contract_document", "custom_executed_contract"]) }] : []),
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   ];
   if (review) {
     const paths = fieldsPaths(review, reviewFields);
@@ -138,6 +161,8 @@ async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecor
   const documents: RfqClmSourceDocument[] = [];
   const filePaths: Record<string, string> = {};
   const ids = new Set<string>(), paths = new Set<string>(), hashes = new Set<string>();
+<<<<<<< HEAD
+=======
   const verifiedOrders = new Map<string, ClmRecord | null>();
   if (po && text(po.name)) {
     verifiedOrders.set(text(po.name).toUpperCase(), po);
@@ -160,6 +185,7 @@ async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecor
     return verifiedOrders.get(cleanId) ?? null;
   };
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   for (const { source, files } of listed) {
     // Prefer a current explicit Attach-field row when duplicate File records
     // share bytes. All candidates must still match this exact source parent.
@@ -167,6 +193,9 @@ async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecor
     for (const file of files) {
       const id = text(file.name), path = pathOf(file.file_url), hash = text(file.content_hash);
       if (!id || !path || Number(file.is_folder) || file.attached_to_doctype !== source.doctype || file.attached_to_name !== source.record.name) continue;
+<<<<<<< HEAD
+      const reason = unrelatedFile(file, rfqName, quotationName, awardName);
+=======
       let actualDoctype = source.doctype;
       let actualName = text(source.record.name);
       if (source.doctype === "Supplier Quotation" && (/\bpo[_-]/i.test(text(file.file_name)) || /\bpurchase[_-]?order/i.test(text(file.file_name)) || /\bpur[_-]ord\b/i.test(text(file.file_name)))) {
@@ -182,13 +211,18 @@ async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecor
         }
       }
       const reason = unrelatedFile(file, rfqName, quotationName, awardName, actualDoctype === "Purchase Order" ? actualName : poName);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       if (reason) {
         warnings.add(`Excluded ${text(file.file_name) || id}: it identifies ${reason}, not a supporting document for this award.`);
         continue;
       }
       // An arbitrary File attachment is not enough to establish its purpose.
       // Referenced current document slots/engineering metadata establish that.
+<<<<<<< HEAD
+      const referenced = source.paths.has(path) || source.doctype === "Supplier Quotation" && !!review && fieldsPaths(review, reviewFields).has(path);
+=======
       const referenced = source.paths.has(path) || source.doctype === "Supplier Quotation" && !!review && fieldsPaths(review, reviewFields).has(path) || actualDoctype === "Purchase Order" || source.doctype === "Purchase Order";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       if (!referenced) {
         warnings.add(`Excluded ${text(file.file_name) || id}: its procurement purpose is not recorded on this RFQ award.`);
         continue;
@@ -198,6 +232,10 @@ async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecor
         continue;
       }
       ids.add(id); paths.add(path); if (hash) hashes.add(hash);
+<<<<<<< HEAD
+      documents.push({ file_id: id, file_name: text(file.file_name) || id, source_doctype: source.doctype,
+        source_name: text(source.record.name), source_path: `/sourcing/rfq/${encodeURIComponent(rfqName)}` });
+=======
       const docType = resolveDocumentType(actualDoctype, file);
       documents.push({
         file_id: id,
@@ -209,9 +247,14 @@ async function collectRfqDocuments(input: { rfq: ClmRecord; quotation?: ClmRecor
         source_path: `/sourcing/rfq/${encodeURIComponent(rfqName)}`,
         status: path ? "Available" : "Unavailable",
       });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       filePaths[id] = path;
     }
   }
   // Used only server-side to bind a later File read to this verified snapshot.
+<<<<<<< HEAD
+  // Public source document DTOs continue to contain IDs, not storage URLs.
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   return { documents, warnings: [...warnings], filePaths };
 }

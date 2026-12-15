@@ -17,11 +17,10 @@ import {
 
 import AuthShell from "../../components/auth/AuthShell";
 import BrandLogo from "../../components/BrandLogo";
-import { POST_LOGIN_DESTINATION } from "../../utils/authRedirect";
 import { logMfaEnvDiagnostics } from "../../config/mfaConfig";
 import { prefetchDashboardForRole } from "../../api/prefetchDashboard";
 import { useAuthStore, setMfaRedirectPath } from "../../store/authStore";
-import type { AppRole } from "../../config/roles";
+import { getRoleHome, type AppRole } from "../../config/roles";
 import {
   detectAuthSource,
   getActivePortal,
@@ -114,7 +113,7 @@ export default function LoginPage({ portal }: LoginPageProps) {
         replacePreviousStaffSession("replace-staff-session-for-portal-login");
         return;
       }
-      const target = POST_LOGIN_DESTINATION;
+      const target = getRoleHome(role);
       const previousPortal = getActivePortal() ?? portalForRole(role);
       const newPortal = portalForRole(role) ?? portalAffinity;
       setActivePortal(newPortal);
@@ -210,9 +209,7 @@ export default function LoginPage({ portal }: LoginPageProps) {
       setActivePortal(newPortal);
       setLoginPortalAffinity(portalAffinity);
 
-      const destination = requiresMFA
-        ? "/verify-otp"
-        : POST_LOGIN_DESTINATION;
+      const destination = requiresMFA ? "/verify-otp" : getRoleHome(role);
 
       logPortalAuthDecision({
         username: username.trim(),
@@ -228,7 +225,7 @@ export default function LoginPage({ portal }: LoginPageProps) {
       });
 
       if (outcome === "mfa") {
-        setMfaRedirectPath(POST_LOGIN_DESTINATION);
+        setMfaRedirectPath(getRoleHome(role));
         toast.success(t("login.credentialsVerified"));
         navigate("/verify-otp", { replace: true });
       } else {
@@ -281,128 +278,128 @@ export default function LoginPage({ portal }: LoginPageProps) {
         className="bsphere-rise mx-auto flex w-full max-w-[440px] flex-col items-center"
         style={{ animationDelay: "120ms" }}
       >
-            <div className="flex w-full max-h-[min(720px,calc(100dvh-7.5rem))] flex-col overflow-hidden rounded-[24px] border border-white/40 bg-white/80 px-5 py-5 shadow-[0_18px_48px_-22px_rgba(3,32,71,0.55)] ring-1 ring-white/30 backdrop-blur-2xl">
-              {/* Card header */}
-              <div className="flex shrink-0 flex-col items-center text-center">
-                <BrandLogo whiteBg size="md" />
-                <h2 className="mt-3 text-xl font-semibold tracking-tight text-neutral-900">
-                  {t("login.welcomeBack")}
-                </h2>
-                <p className="mt-1 text-sm leading-snug text-neutral-500">
-                  {portal
-                    ? `Sign in to the ${staffPortalLabel(portal)} portal`
-                    : t("login.subtitle")}
-                </p>
-              </div>
+        <div className="flex w-full max-h-[min(720px,calc(100dvh-7.5rem))] flex-col overflow-hidden rounded-[24px] border border-white/40 bg-white/80 px-5 py-5 shadow-[0_18px_48px_-22px_rgba(3,32,71,0.55)] ring-1 ring-white/30 backdrop-blur-2xl">
+          {/* Card header */}
+          <div className="flex shrink-0 flex-col items-center text-center">
+            <BrandLogo whiteBg size="md" />
+            <h2 className="mt-3 text-xl font-semibold tracking-tight text-neutral-900">
+              {t("login.welcomeBack")}
+            </h2>
+            <p className="mt-1 text-sm leading-snug text-neutral-500">
+              {portal
+                ? `Sign in to the ${staffPortalLabel(portal)} portal`
+                : t("login.subtitle")}
+            </p>
+          </div>
 
-              {formError && (
-                <div
-                  role="alert"
-                  className="mt-3 shrink-0 rounded-xl border border-danger-100 bg-danger-50/90 px-3 py-2 text-left text-sm text-danger-700"
-                >
-                  {formError}
-                </div>
-              )}
+          {formError && (
+            <div
+              role="alert"
+              className="mt-3 shrink-0 rounded-xl border border-danger-100 bg-danger-50/90 px-3 py-2 text-left text-sm text-danger-700"
+            >
+              {formError}
+            </div>
+          )}
 
-              <form
-                onSubmit={handleSubmit}
-                className={`space-y-2.5 ${formError ? "mt-2.5" : "mt-4"}`}
+          <form
+            onSubmit={handleSubmit}
+            className={`space-y-2.5 ${formError ? "mt-2.5" : "mt-4"}`}
+          >
+            <GlassField
+              id="username"
+              label={t("login.usernameLabel")}
+              icon={<User className="h-4 w-4" />}
+              value={username}
+              onChange={(v) => {
+                setUsername(v);
+                setFormError(null);
+              }}
+              placeholder={t("login.usernamePlaceholder")}
+              autoComplete="username"
+              required
+              disabled={isLoading}
+            />
+
+            <PasswordField
+              label={t("login.passwordLabel")}
+              value={password}
+              onChange={(v) => {
+                setPassword(v);
+                setFormError(null);
+              }}
+              placeholder={t("login.passwordPlaceholder")}
+              disabled={isLoading}
+              show={showPassword}
+              onToggleShow={() => setShowPassword((v) => !v)}
+              showLabel={t("login.showPassword")}
+              hideLabel={t("login.hidePassword")}
+            />
+
+            <div className="flex items-center justify-between gap-3 pt-0.5">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-600">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  disabled={isLoading}
+                  className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary focus:ring-primary/30"
+                />
+                {t("login.rememberMe")}
+              </label>
+
+              <button
+                type="button"
+                onClick={handleForgotPassword}
+                disabled={isLoading}
+                className="shrink-0 text-sm font-medium text-primary-600 transition hover:text-primary-700 disabled:opacity-60"
               >
-                <GlassField
-                  id="username"
-                  label={t("login.usernameLabel")}
-                  icon={<User className="h-4 w-4" />}
-                  value={username}
-                  onChange={(v) => {
-                    setUsername(v);
-                    setFormError(null);
-                  }}
-                  placeholder={t("login.usernamePlaceholder")}
-                  autoComplete="username"
-                  required
-                  disabled={isLoading}
-                />
-
-                <PasswordField
-                  label={t("login.passwordLabel")}
-                  value={password}
-                  onChange={(v) => {
-                    setPassword(v);
-                    setFormError(null);
-                  }}
-                  placeholder={t("login.passwordPlaceholder")}
-                  disabled={isLoading}
-                  show={showPassword}
-                  onToggleShow={() => setShowPassword((v) => !v)}
-                  showLabel={t("login.showPassword")}
-                  hideLabel={t("login.hidePassword")}
-                />
-
-                <div className="flex items-center justify-between gap-3 pt-0.5">
-                  <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-600">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      disabled={isLoading}
-                      className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary focus:ring-primary/30"
-                    />
-                    {t("login.rememberMe")}
-                  </label>
-
-                  <button
-                    type="button"
-                    onClick={handleForgotPassword}
-                    disabled={isLoading}
-                    className="shrink-0 text-sm font-medium text-primary-600 transition hover:text-primary-700 disabled:opacity-60"
-                  >
-                    {t("login.forgotPassword")}
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-md shadow-primary/25 transition-all hover:bg-primary-600 hover:shadow-primary/35 focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {t("login.signingIn")}
-                    </>
-                  ) : (
-                    <>
-                      {t("login.signIn")}
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                    </>
-                  )}
-                </button>
-              </form>
-
-              <div className="mt-3">
-                <Divider label={t("login.or")} />
-
-                <div className="mt-2.5 flex w-full flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-center">
-                  <SsoButton
-                    label="Microsoft"
-                    icon={<MicrosoftIcon />}
-                    onClick={handleMicrosoftSso}
-                    disabled={isLoading}
-                  />
-                  <SsoButton
-                    label="Google"
-                    icon={<GoogleIcon />}
-                    onClick={handleGoogleSso}
-                    disabled={isLoading}
-                  />
-                </div>
-              </div>
+                {t("login.forgotPassword")}
+              </button>
             </div>
 
-            <p className="mt-2.5 flex shrink-0 items-center justify-center gap-1.5 text-xs text-white/70">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              {t("login.secureNotice")}
-            </p>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-md shadow-primary/25 transition-all hover:bg-primary-600 hover:shadow-primary/35 focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {t("login.signingIn")}
+                </>
+              ) : (
+                <>
+                  {t("login.signIn")}
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="mt-3">
+            <Divider label={t("login.or")} />
+
+            <div className="mt-2.5 flex w-full flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-center">
+              <SsoButton
+                label="Microsoft"
+                icon={<MicrosoftIcon />}
+                onClick={handleMicrosoftSso}
+                disabled={isLoading}
+              />
+              <SsoButton
+                label="Google"
+                icon={<GoogleIcon />}
+                onClick={handleGoogleSso}
+                disabled={isLoading}
+              />
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-2.5 flex shrink-0 items-center justify-center gap-1.5 text-xs text-white/70">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+          {t("login.secureNotice")}
+        </p>
       </div>
     </AuthShell>
   );

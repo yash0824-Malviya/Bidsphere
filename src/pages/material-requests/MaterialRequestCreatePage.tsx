@@ -26,7 +26,10 @@ import {
   fetchMaterialRequestWorkflow,
   submitMaterialRequestWorkflow,
 } from "../../api/materialRequestWorkflow";
+<<<<<<< HEAD
+=======
 import { lookupDefaultWarehouse } from "../../api/sourcing";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import {
   MR_PROCUREMENT_TYPE_FIELD,
   MR_PROCUREMENT_CATEGORY_FIELD,
@@ -38,6 +41,10 @@ import {
   procurementCategoriesForType,
   type ProcurementCategory,
 } from "../../config/procurementCategory";
+import {
+  listProcurementCategories,
+  listItemGroupsByCategory,
+} from "../../api/procurementCategoryService";
 
 import type {
   MaterialRequestMode,
@@ -137,6 +144,14 @@ export default function MaterialRequestCreatePage() {
   const [showErrors, setShowErrors] = useState(false);
 
   const [hydrated, setHydrated] = useState(false);
+
+  // Client-side idempotency key generated on form mount.
+  // Persists across retry attempts so network failures don't generate duplicate backend records.
+  const idempotencyKeyRef = useRef<string>(
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : generateId(),
+  );
 
   // Synchronous re-entrancy lock. `saveMutation.isPending` only flips after a
   // re-render, so two fast clicks (or a click + Enter) can both call
@@ -265,10 +280,75 @@ export default function MaterialRequestCreatePage() {
     ? requestMode
     : "Existing";
 
-  const categoryOptions = useMemo(
-    () => procurementCategoriesForType(resolvedProcurementType),
-    [resolvedProcurementType],
-  );
+  const categoriesQuery = useQuery({
+    queryKey: ["procurement-categories"],
+    queryFn: listProcurementCategories,
+    staleTime: 60_000,
+  });
+
+  const dynamicCategories = categoriesQuery.data ?? [];
+  const categoryOptions = useMemo(() => {
+    if (dynamicCategories.length > 0) {
+      const active = dynamicCategories.filter((c) => c.status !== "Inactive");
+      const forType = active.filter((c) => {
+        if (!c.procurement_type || c.procurement_type === "Both") return true;
+        return c.procurement_type === resolvedProcurementType;
+      });
+      if (forType.length > 0) {
+        return forType.map((c) => c.category_name as ProcurementCategory);
+      }
+      return active.map((c) => c.category_name as ProcurementCategory);
+    }
+    return procurementCategoriesForType(resolvedProcurementType);
+  }, [dynamicCategories, resolvedProcurementType]);
+
+  async function handleCategoryChange(newCat: ProcurementCategory | "") {
+    setProcurementCategoryTouched(true);
+    setProcurementCategory(newCat);
+
+    if (!newCat) {
+      setItems((prev) =>
+        prev.map((line) => ({
+          ...line,
+          item_group: "",
+          item_code: "",
+          item_name: "",
+          description: "",
+          uom: "Nos",
+        })),
+      );
+      return;
+    }
+
+    try {
+      const validGroups = await listItemGroupsByCategory(newCat);
+      const validGroupNames = new Set(
+        validGroups
+          .map((g) => g.name.toLowerCase())
+          .concat(validGroups.map((g) => (g.item_group_name || "").toLowerCase())),
+      );
+
+      setItems((prev) =>
+        prev.map((line) => {
+          if (!line.item_group) return line;
+          const isStillValid = validGroupNames.has(line.item_group.toLowerCase());
+          if (!isStillValid) {
+            return {
+              ...line,
+              item_group: "",
+              item_code: "",
+              item_name: "",
+              description: "",
+              uom: "Nos",
+            };
+          }
+          return line;
+        }),
+      );
+    } catch {
+      // keep existing lines if lookup fails
+    }
+  }
 
   const resolvedProcurementCategory: ProcurementCategory | "" =
     procurementCategoryTouched
@@ -330,10 +410,23 @@ export default function MaterialRequestCreatePage() {
 
       // B. Get today's date
       const today = new Date().toISOString().slice(0, 10);
+<<<<<<< HEAD
+      const requesterName =
+        user?.full_name?.trim() ||
+        user?.email?.trim() ||
+        user?.name?.trim() ||
+        "Department User";
+
+      // The server proxy supplies token auth; attach client idempotency key to prevent double-creation.
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        "Idempotency-Key": idempotencyKeyRef.current,
+=======
 
       // The server proxy supplies token auth; do not couple submission to Desk's CSRF cookie.
       const headers = {
         "Content-Type": "application/json",
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       };
 
       const existingDraft = editName || createdDraftNameRef.current;
@@ -358,6 +451,8 @@ export default function MaterialRequestCreatePage() {
         }
       }
 
+<<<<<<< HEAD
+=======
       // Resolve company warehouse for items to ensure stock items pass ERPNext validation
       const resolvedCompany = (COMPANY || "Netlink").trim();
       const defaultCompanyWarehouse = await lookupDefaultWarehouse(resolvedCompany);
@@ -378,6 +473,7 @@ export default function MaterialRequestCreatePage() {
         };
       });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       // Handle Save Draft (docstatus = 0)
       if (!submit) {
         const draftPayload = {
@@ -390,12 +486,20 @@ export default function MaterialRequestCreatePage() {
             validItems[0]?.schedule_date ||
             today,
           custom_department: resolvedDepartment,
+<<<<<<< HEAD
+          custom_requested_by: requesterName,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           custom_priority: priority,
           custom_purpose: purpose,
           remarks: notes.trim() || purpose,
           docstatus: 0,
           [MR_WORKFLOW_FIELD]: "Draft",
+<<<<<<< HEAD
+          items: validItems.map((item, index) => ({
+=======
           items: itemsWithWarehouse.map((item, index) => ({
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             doctype: "Material Request Item",
             idx: index + 1,
             item_code: item.item_code,
@@ -412,7 +516,11 @@ export default function MaterialRequestCreatePage() {
             conversion_factor: 1,
             schedule_date:
               (item as any).required_by || item.schedule_date || today,
+<<<<<<< HEAD
+            warehouse: (item as any).warehouse || undefined,
+=======
             warehouse: item.warehouse || undefined,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           })),
         };
 
@@ -471,11 +579,19 @@ export default function MaterialRequestCreatePage() {
           validItems[0]?.schedule_date ||
           today,
         custom_department: resolvedDepartment,
+<<<<<<< HEAD
+        custom_requested_by: requesterName,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         custom_priority: priority,
         custom_purpose: purpose,
         remarks: notes.trim() || purpose,
 
+<<<<<<< HEAD
+        items: validItems.map((item, index) => ({
+=======
         items: itemsWithWarehouse.map((item, index) => ({
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           doctype: "Material Request Item",
           idx: index + 1,
           item_code: item.item_code,
@@ -492,7 +608,11 @@ export default function MaterialRequestCreatePage() {
           conversion_factor: 1,
           schedule_date:
             (item as any).required_by || item.schedule_date || today,
+<<<<<<< HEAD
+          warehouse: (item as any).warehouse || undefined,
+=======
           warehouse: item.warehouse || undefined,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         })),
       };
 
@@ -771,11 +891,9 @@ export default function MaterialRequestCreatePage() {
             <Field label="Procurement Category" required>
               <select
                 value={resolvedProcurementCategory}
-                onChange={(e) => {
-                  setProcurementCategoryTouched(true);
-                  setProcurementCategory(e.target.value as ProcurementCategory);
-                  setItems([newDraftItem(requiredDate)]);
-                }}
+                onChange={(e) =>
+                  handleCategoryChange(e.target.value as ProcurementCategory)
+                }
                 disabled={busy}
                 className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
               >
@@ -833,9 +951,8 @@ export default function MaterialRequestCreatePage() {
 
                 aria-invalid={purposeError}
 
-                className={`w-full rounded-lg border px-3 py-2 text-sm ${
-                  purposeError ? "border-danger-400" : "border-neutral-200"
-                }`}
+                className={`w-full rounded-lg border px-3 py-2 text-sm ${purposeError ? "border-danger-400" : "border-neutral-200"
+                  }`}
               >
                 {(
                   [
@@ -899,13 +1016,13 @@ export default function MaterialRequestCreatePage() {
             }
           >
             <table
-              className={`${showStock ? "min-w-[1970px]" : "min-w-[1630px]"} w-full table-fixed text-sm`}
+              className={`${showStock ? "min-w-[2030px]" : "min-w-[1690px]"} w-full table-fixed text-sm`}
             >
               <colgroup>
                 <col style={{ width: 40 }} />
-                <col style={{ width: 220 }} />
-                <col style={{ width: 300 }} />
-                <col style={{ width: 360 }} />
+                <col style={{ width: 260 }} />
+                <col style={{ width: 320 }} />
+                <col style={{ width: 340 }} />
                 <col style={{ width: 90 }} />
                 <col style={{ width: 90 }} />
                 <col style={{ width: 180 }} />
@@ -1109,7 +1226,7 @@ export default function MaterialRequestCreatePage() {
             {busy ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Submitting — please wait…
+                Submitting Material Request...
               </>
             ) : isEditMode ? (
               "Save & Submit Material Request"
@@ -1166,19 +1283,19 @@ function ProcurementTypePicker({
     Icon: typeof Factory;
     active: string;
   }> = [
-    {
-      key: "Direct",
-      label: t("procurementType.direct"),
-      Icon: Factory,
-      active: "border-blue-500 bg-blue-50 text-blue-700",
-    },
-    {
-      key: "Indirect",
-      label: t("procurementType.indirect"),
-      Icon: Briefcase,
-      active: "border-orange-500 bg-orange-50 text-orange-700",
-    },
-  ];
+      {
+        key: "Direct",
+        label: t("procurementType.direct"),
+        Icon: Factory,
+        active: "border-blue-500 bg-blue-50 text-blue-700",
+      },
+      {
+        key: "Indirect",
+        label: t("procurementType.indirect"),
+        Icon: Briefcase,
+        active: "border-orange-500 bg-orange-50 text-orange-700",
+      },
+    ];
   return (
     <div className="grid grid-cols-2 gap-2">
       {options.map((opt) => {
@@ -1191,11 +1308,10 @@ function ProcurementTypePicker({
             disabled={disabled}
             aria-pressed={active}
             onClick={() => onChange(opt.key)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              active
-                ? opt.active
-                : "border-neutral-200 bg-white text-neutral-500 hover:border-neutral-300"
-            }`}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${active
+              ? opt.active
+              : "border-neutral-200 bg-white text-neutral-500 hover:border-neutral-300"
+              }`}
           >
             <Icon className="h-3.5 w-3.5" />
             {opt.label}
@@ -1222,17 +1338,17 @@ function RequestModePicker({
     label: string;
     active: string;
   }> = [
-    {
-      key: "Existing",
-      label: t("requestMode.existing"),
-      active: "border-emerald-500 bg-emerald-50 text-emerald-700",
-    },
-    {
-      key: "New",
-      label: t("requestMode.new"),
-      active: "border-amber-500 bg-amber-50 text-amber-700",
-    },
-  ];
+      {
+        key: "Existing",
+        label: t("requestMode.existing"),
+        active: "border-emerald-500 bg-emerald-50 text-emerald-700",
+      },
+      {
+        key: "New",
+        label: t("requestMode.new"),
+        active: "border-amber-500 bg-amber-50 text-amber-700",
+      },
+    ];
   return (
     <div className="grid grid-cols-2 gap-2">
       {options.map((opt) => {
@@ -1244,11 +1360,10 @@ function RequestModePicker({
             disabled={disabled}
             aria-pressed={active}
             onClick={() => onChange(opt.key)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              active
-                ? opt.active
-                : "border-neutral-200 bg-white text-neutral-500 hover:border-neutral-300"
-            }`}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${active
+              ? opt.active
+              : "border-neutral-200 bg-white text-neutral-500 hover:border-neutral-300"
+              }`}
           >
             {opt.label}
           </button>
@@ -1279,9 +1394,8 @@ function PriorityPicker({
             disabled={disabled}
             aria-pressed={active}
             onClick={() => onChange(p)}
-            className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              active ? meta.active : meta.idle
-            }`}
+            className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${active ? meta.active : meta.idle
+              }`}
           >
             {p}
           </button>

@@ -49,6 +49,7 @@ import {
   getSignatureFont,
   type LegalSignatureFontId,
 } from "../../types/legalSignatureFonts";
+import { ENFORCE_LEGAL_DOCUMENT_EXPIRY, REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN, isDocExpired } from "../../utils/consolidatedLegalChecklist";
 import { formatDate } from "../../utils/format";
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerSrc;
@@ -63,16 +64,25 @@ interface Props {
   canReview?: boolean;
   readOnly?: boolean;
   esignDisabledReason?: string;
+<<<<<<< HEAD
+  requiredDocuments?: Array<{ key: LegalDocKey; label: string; verified: boolean; isExpired?: boolean }>;
+=======
   requiredDocuments?: Array<{ key: LegalDocKey; label: string; verified: boolean }>;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   eligibilityRefreshing?: boolean;
   onRefreshEligibility?: () => void;
   reviewerFullName: string;
   reviewerId: string;
-  esignBundle: LegalEsignBundle | null;
-  onBundleChange: (
+  esignBundle?: LegalEsignBundle | null;
+  onBundleChange?: (
     bundle: LegalEsignBundle,
     review: LegalDocumentSet,
   ) => void;
+  signTriggerTs?: number;
+  isVerified?: boolean;
+  isExpired?: boolean;
+  expiryDate?: string | null;
+  onVerifyToggle?: (key: LegalDocKey, verified: boolean) => void;
 }
 
 function bytesForPdfJs(source: ArrayBuffer): Uint8Array {
@@ -94,11 +104,27 @@ export default function LegalPdfViewer({
   reviewerId,
   esignBundle,
   onBundleChange,
+  signTriggerTs,
+  isVerified,
+  isExpired: suppliedIsExpired,
+  expiryDate,
+  onVerifyToggle,
 }: Props) {
+<<<<<<< HEAD
+  const effectiveExpiry = expiryDate || review.valid_till;
+  const isExpired = ENFORCE_LEGAL_DOCUMENT_EXPIRY
+    ? (suppliedIsExpired !== undefined ? suppliedIsExpired : isDocExpired(effectiveExpiry))
+    : false;
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const requiredDocuments = suppliedRequiredDocuments ?? getRequiredLegalDocumentKeys(review).map(key => ({
     key,
     label: key === "terms" ? "Master Terms & Conditions" : key === "warranty" ? "Quality & Compliance Warranty" : "Liability Insurance Certificate",
     verified: isLegalDocumentVerified(review, key),
+<<<<<<< HEAD
+    isExpired: isDocExpired(effectiveExpiry),
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -149,6 +175,29 @@ export default function LegalPdfViewer({
   );
   const signatureDisabledReason = readOnly
     ? "You do not have permission to sign this document."
+<<<<<<< HEAD
+    : isExpired
+      ? `Document has expired (${effectiveExpiry ? formatDate(effectiveExpiry) : "Expired"}) and cannot be signed.`
+      : signed
+        ? "Document has already been signed."
+        : locked
+          ? "This document is locked and cannot be signed."
+          : saving
+            ? "Saving signature…"
+            : eligibilityRefreshing
+              ? "Refreshing signing eligibility from ERPNext…"
+              : !canSign
+                ? esignDisabledReason || (REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN ? "Verify all required supplier documents before signing." : (!isVerified ? "Verify this instrument before signing." : "Document is not eligible for signing."))
+                : loading
+                  ? "Loading the current PDF before signing…"
+                  : error
+                    ? "The current PDF could not be rendered. Reopen the viewer before signing."
+                    : !rendered
+                      ? "Rendering every PDF page before signing…"
+                      : integrity !== "Verified"
+                        ? "Document integrity must be verified before signing."
+                        : undefined;
+=======
     : signed ? "Document has already been signed."
     : locked ? "This document is locked and cannot be signed."
     : saving ? "Saving signature…"
@@ -159,6 +208,7 @@ export default function LegalPdfViewer({
     : !rendered ? "Rendering every PDF page before signing…"
     : integrity !== "Verified" ? "Document integrity must be verified before signing."
     : undefined;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const signEnabled = !signatureDisabledReason;
   const activeSig: LegalEsignSignature | null =
     (envelope?.signatures ?? []).find(
@@ -370,7 +420,11 @@ export default function LegalPdfViewer({
             if (cancelled || gen !== paintGenRef.current) return;
             const bundle = resolveEsignBundle(receipt.reviewName, updated.esign_envelope);
             setEnvelope(getDocEnvelope(bundle, receipt.documentKey));
+<<<<<<< HEAD
+            receipt.onBundleChange?.(bundle, updated);
+=======
             receipt.onBundleChange(bundle, updated);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           } catch (receiptError) {
             renderedReceiptRef.current = null;
             toast.error(receiptError instanceof Error ? receiptError.message : "PDF rendered, but the review receipt was not saved.");
@@ -421,13 +475,43 @@ export default function LegalPdfViewer({
       const updated = await beginLegalSignature(review.name, documentKey);
       const bundle = resolveEsignBundle(review.name, updated.esign_envelope);
       setEnvelope(getDocEnvelope(bundle, documentKey));
+<<<<<<< HEAD
+      onBundleChange?.(bundle, updated);
+=======
       onBundleChange(bundle, updated);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       setModalOpen(true);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unable to start signature.");
     } finally { setSaving(false); }
   };
 
+<<<<<<< HEAD
+  // Listen for external sign triggers (e.g. user clicked "Sign / E-Sign" on the document card)
+  const lastTriggerRef = useRef<number>(0);
+  useEffect(() => {
+    if (signTriggerTs && signTriggerTs !== lastTriggerRef.current) {
+      lastTriggerRef.current = signTriggerTs;
+      if (!loading && rendered) {
+        if (signEnabled && !modalOpen && !signed) {
+          void handleEsignClick();
+        } else if (!signEnabled) {
+          toast.error(signatureDisabledReason || "Signing prerequisites are incomplete.");
+        }
+      }
+    }
+  }, [signTriggerTs, loading, rendered, signEnabled, modalOpen, signed, signatureDisabledReason]);
+
+  useEffect(() => {
+    if (!loading && rendered && signTriggerTs && signTriggerTs === lastTriggerRef.current && !signed && !modalOpen) {
+      if (signEnabled) {
+        void handleEsignClick();
+      }
+    }
+  }, [loading, rendered]);
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const saveEnvelope = async (next: LegalEsignEnvelope) => {
     if (!review.name) throw new Error("Missing Legal Document Review name");
     setSaving(true);
@@ -435,7 +519,11 @@ export default function LegalPdfViewer({
       const updated = await persistEsignEnvelope(review.name, next);
       const bundle = resolveEsignBundle(review.name, updated.esign_envelope);
       setEnvelope(getDocEnvelope(bundle, documentKey));
+<<<<<<< HEAD
+      onBundleChange?.(bundle, updated);
+=======
       onBundleChange(bundle, updated);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       setIntegrity("Checking");
       try {
         const verification = await verifyLegalDocumentIntegrity(review.name);
@@ -595,6 +683,24 @@ export default function LegalPdfViewer({
               </span>
             ) : (
               <span
+<<<<<<< HEAD
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${isExpired || requiredDocuments.some(d => d.isExpired)
+                  ? "border-rose-200 bg-rose-50 text-rose-800"
+                  : signEnabled
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : canSign
+                      ? "border-blue-200 bg-blue-50 text-blue-800"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+              >
+                {isExpired || requiredDocuments.some(d => d.isExpired)
+                  ? "Document Expired — Verification Blocked"
+                  : signEnabled
+                    ? "Ready for E-Signature"
+                    : (REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN ? requiredDocuments.some(document => !document.verified) : !isVerified)
+                      ? "Verification Pending"
+                      : "Signing Not Ready"}
+=======
                 className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                   canSign
                     ? "border-blue-200 bg-blue-50 text-blue-800"
@@ -602,6 +708,7 @@ export default function LegalPdfViewer({
                 }`}
               >
                 {signEnabled ? "Ready for E-Signature" : requiredDocuments.some(document => !document.verified) ? "Verification Pending" : "Signing Not Ready"}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               </span>
             )}
           </div>
@@ -615,14 +722,76 @@ export default function LegalPdfViewer({
             <div className="mt-2 space-y-1 text-xs">
               <p className="break-all text-slate-600">SHA-256: <span className="font-mono">{envelope.documentHash}</span></p>
               <p role={integrity === "Failed" ? "alert" : "status"} className={integrity === "Failed" ? "font-semibold text-rose-700" : integrity === "Verified" ? "font-semibold text-emerald-700" : "text-amber-700"}>
+<<<<<<< HEAD
+                File Hash Integrity: {integrity}{integrity === "Verified" ? " ✓ (SHA-256 Unaltered)" : ""}
+              </p>
+              {isExpired ? (
+                <div className="rounded-md border border-rose-200 bg-rose-50 p-2 text-rose-800">
+                  <p className="font-semibold">Statutory Validity: Expired on {effectiveExpiry ? formatDate(effectiveExpiry) : "Expired"}</p>
+                  <p className="mt-0.5 text-[11px] text-rose-700">
+                    The SHA-256 integrity check confirms this PDF file has not been altered since upload. However, because its validity expired, legal verification and e-signature are blocked until a renewed instrument is submitted.
+                  </p>
+                </div>
+              ) : null}
+=======
                 Document Integrity: {integrity}{integrity === "Verified" ? " ✓" : ""}
               </p>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               {sourceHashChanged ? <p className="text-rose-700">The current PDF differs from the latest stored SHA-256. Reopen the current document; signing is blocked.</p> : integrityMessage ? <p className="text-slate-600">{integrityMessage}</p> : null}
               {activeSig ? <p className="text-slate-600">Signed By: {activeSig.reviewerName || activeSig.reviewerId} · Signed On: {activeSig.signedAt}</p> : null}
               <p className="text-slate-500">Typed PDF electronic signature. SHA-256 verifies integrity; it is not a certificate-based digital signature.</p>
             </div>
           ) : null}
         </div>
+<<<<<<< HEAD
+        <div className="flex items-center gap-2.5">
+          {onVerifyToggle ? (
+            <label
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg border px-3 py-2 transition ${readOnly || !canReview || isExpired
+                ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-60"
+                : isVerified
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800 cursor-pointer"
+                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                }`}
+              title={
+                readOnly || !canReview
+                  ? "You do not have permission to verify instruments."
+                  : isExpired
+                    ? `Cannot verify expired document: Expired on ${effectiveExpiry ? formatDate(effectiveExpiry) : "Expired"}`
+                    : isVerified
+                      ? "Instrument is verified. Click to unverify."
+                      : "Verify that this instrument meets statutory compliance standards."
+              }
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(isVerified && !isExpired)}
+                disabled={Boolean(readOnly || !canReview || isExpired)}
+                onChange={(e) => {
+                  if (isExpired) return;
+                  onVerifyToggle(documentKey, e.target.checked);
+                }}
+                className={`h-4 w-4 accent-emerald-700 ${isExpired ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
+              />
+              <span>{isExpired ? "Expired" : "Verify Instrument"}</span>
+            </label>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={!signEnabled}
+            title={signatureDisabledReason || "Sign the verified supplier document."}
+            onClick={() => void handleEsignClick()}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition ${signEnabled
+              ? "bg-primary-700 hover:bg-primary-800 shadow-xs cursor-pointer active:scale-[0.99]"
+              : "bg-slate-300 cursor-not-allowed"
+              }`}
+          >
+            <PenLine className="h-4 w-4" />
+            {signed ? "Signed ✓" : "Sign / E-Sign"}
+          </button>
+        </div>
+=======
         <button
           type="button"
           disabled={!signEnabled}
@@ -633,6 +802,7 @@ export default function LegalPdfViewer({
           <PenLine className="h-4 w-4" />
           {signed ? "Signed ✓" : "Sign Document"}
         </button>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       </div>
 
       <div className="space-y-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs sm:px-5">
@@ -644,6 +814,31 @@ export default function LegalPdfViewer({
           </button> : null}
         </div>
         <ul className="flex flex-wrap gap-2" aria-label="Required supplier document verification">
+<<<<<<< HEAD
+          {requiredDocuments.map(document => <li key={document.key} className={`rounded-md border px-2 py-1 ${document.isExpired
+            ? "border-rose-200 bg-rose-50 font-semibold text-rose-900"
+            : document.verified
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-amber-200 bg-amber-50 font-semibold text-amber-900"
+            }`}>
+            {document.label}: {document.isExpired ? "Expired" : document.verified ? "Verified ✓" : "Verification Pending"}
+          </li>)}
+        </ul>
+        <p role="status" className={isExpired ? "font-semibold text-rose-800" : signEnabled ? "font-semibold text-emerald-700" : "text-amber-900"}>
+          {isExpired
+            ? `Document expired on ${effectiveExpiry ? formatDate(effectiveExpiry) : "Expired"}. Verification and e-signature are blocked.`
+            : (signatureDisabledReason || "Sign the verified supplier document.")}
+        </p>
+        {requiredDocuments.some(document => document.isExpired) ? (
+          <p className="font-semibold text-rose-900">
+            Expired: {requiredDocuments.filter(document => document.isExpired).map(document => document.label).join(", ")}. Upload a renewed instrument.
+          </p>
+        ) : (REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN && requiredDocuments.some(document => !document.verified)) ? (
+          <p className="font-semibold text-amber-900">
+            Pending: {requiredDocuments.filter(document => !document.verified).map(document => document.label).join(", ")}.
+          </p>
+        ) : null}
+=======
           {requiredDocuments.map(document => <li key={document.key} className={`rounded-md border px-2 py-1 ${document.verified ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 font-semibold text-amber-900"}`}>
             {document.label}: {document.verified ? "Verified ✓" : "Verification Pending"}
           </li>)}
@@ -654,6 +849,7 @@ export default function LegalPdfViewer({
         {requiredDocuments.some(document => !document.verified) ? <p className="font-semibold text-amber-900">
           Pending: {requiredDocuments.filter(document => !document.verified).map(document => document.label).join(", ")}.
         </p> : null}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       </div>
 
       <div className="relative flex min-h-[440px] flex-1">
@@ -698,9 +894,8 @@ export default function LegalPdfViewer({
 
         <div
           ref={scrollRef}
-          className={`relative flex-1 overflow-auto bg-slate-100/80 ${
-            tool === "esign-place" ? "cursor-none" : "cursor-default"
-          }`}
+          className={`relative flex-1 overflow-auto bg-slate-100/80 ${tool === "esign-place" ? "cursor-none" : "cursor-default"
+            }`}
         >
           {loading ? (
             <div className="flex h-full min-h-[360px] items-center justify-center gap-2 text-sm text-slate-500">
@@ -901,11 +1096,10 @@ function ToolbarBtn({
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className={`grid h-9 w-9 place-items-center rounded-lg transition ${
-        active
-          ? "bg-slate-900 text-white"
-          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-      } disabled:cursor-not-allowed disabled:opacity-35`}
+      className={`grid h-9 w-9 place-items-center rounded-lg transition ${active
+        ? "bg-slate-900 text-white"
+        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        } disabled:cursor-not-allowed disabled:opacity-35`}
     >
       {children}
     </button>

@@ -20,9 +20,16 @@ export interface ProcurementBadgeCounts {
 
 export function useProcurementBadges(): ProcurementBadgeCounts {
   // 1. RFQs to Create (ECRs ready for RFQ creation: Procurement Team approved & RFQ not created)
+<<<<<<< HEAD
+  // Reuses the same query key and fetch as ProcurementDashboard so ECRs are only fetched once.
+  const ecrQuery = useQuery({
+    queryKey: ["ecr-urgent-dashboard-list"],
+    queryFn: () => fetchECRList({ limit: 100 }),
+=======
   const ecrQuery = useQuery({
     queryKey: ["ecr-badge-counts"],
     queryFn: () => fetchECRList({ limit: 300 }),
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     ...DASHBOARD_QUERY_OPTIONS,
   });
 

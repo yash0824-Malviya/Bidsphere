@@ -35,6 +35,11 @@ export function clmSupplierPoWorkflow(record: ClmRecord, data: ClmData, principa
     Number.isFinite(time(signature.at)) && time(signature.at) >= time(receipt.at) && pdf?.file_id === signature.file_id && pdf.hash === signature.hash;
   const ready = !failure && !data.termination && Number(record.docstatus) !== 2 && ["Active", "Executed"].includes(clmStatus("Contract", record)) &&
     !!object(data.procurement_completion).purchase_order && rfqClmFinanceApproved(record, data) && !!legal && legal.version === version && !!pdf;
+<<<<<<< HEAD
+  if (!ready && !failure) failure = "The submitted Purchase Order and completed Legal/Finance Contract approvals must be verified before supplier acceptance.";
+  if (signature && !signed && !failure) failure = "A supplier signature already exists without this version's preceding acceptance receipt. Procurement must review the preserved evidence; it will not be replaced or fabricated.";
+  if (receipt && !accepted && !failure) failure = "The saved supplier acceptance does not match this Contract version and approved document. Contact Procurement Team.";
+=======
   if (signature && !signed && !failure) failure = "A supplier signature already exists without this version's preceding acceptance receipt. Procurement must review the preserved evidence; it will not be replaced or fabricated.";
   if (receipt && !accepted && !failure) failure = "The saved supplier acceptance does not match this Contract version and approved document. Contact Procurement Team.";
   if (!ready && !failure) {
@@ -49,6 +54,7 @@ export function clmSupplierPoWorkflow(record: ClmRecord, data: ClmData, principa
     } else if (!object(data.procurement_completion).purchase_order) failure = "The Purchase Order must be submitted and linked to this Contract before supplier acceptance.";
     else failure = "The submitted Purchase Order and completed Legal/Finance Contract approvals must be verified before supplier acceptance.";
   }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const stage = !accepted ? "Contract Acceptance" : !signed ? "E-Signature" : "Purchase Order Acceptance";
   return { purchase_order: po, acceptance_status: accepted ? "Accepted" : "Pending", signature_status: signed ? "Signed" : "Pending",
     status: !accepted ? "Supplier Contract Acceptance Required" : !signed ? "Pending Supplier Signature" : "Purchase Order Acceptance Required", current_stage: stage,

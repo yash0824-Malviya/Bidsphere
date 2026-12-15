@@ -36,6 +36,18 @@ export interface OnboardingStepDef {
 }
 
 export const DOCUMENT_TYPES = [
+  "Company Registration Certificate",
+  "GST / Tax Certificate",
+  "PAN / Tax Identification Document",
+  "Bank Verification Document",
+  "NDA",
+  "SCA",
+  "Quality Certificates",
+  "Compliance Certificates",
+  "Waivers",
+  "Acknowledgements",
+  "Other Supporting Documents",
+  // Aliases for backward compatibility
   "GST Certificate",
   "PAN",
   "Company Profile",

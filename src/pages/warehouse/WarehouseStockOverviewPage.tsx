@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Database } from "lucide-react";
+import { formatWarehouseOptionLabel } from "../../api/bom";
+import { COMPANY } from "../../api/erpnext";
 import { useDebounce } from "../../hooks/useDebounce";
 import {
   fetchWarehouseNames,
-  fetchWarehouseStockSummary,
+  fetchWarehouseStockSummaryPaged,
   WAREHOUSE_NAMES_QUERY_KEY,
-  WAREHOUSE_STOCK_PAGE_SIZE,
   WAREHOUSE_STOCK_QUERY_KEY,
   WAREHOUSE_STOCK_STALE_MS,
   type WarehouseStockStatus,
@@ -14,18 +15,26 @@ import {
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import { TableSkeleton } from "../../components/Skeleton";
+import Pagination from "../../components/ui/Pagination";
 import ReorderStockStatusBadge from "../../components/warehouse/item-master/ReorderStockStatusBadge";
 import {
-  formatReorderLevelDisplay,
-  shouldHighlightReorderLevel,
-} from "../../utils/reorderPlanning";
+  DEFAULT_PAGE_SIZE,
+  usePagination,
+} from "../../hooks/usePagination";
+import { getStockStatus } from "../../utils/reorderPlanning";
 
 export default function WarehouseStockOverviewPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<WarehouseStockStatus | "">("");
   const [warehouseFilter, setWarehouseFilter] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
   const debouncedSearch = useDebounce(search, 250);
+
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPageSize: DEFAULT_PAGE_SIZE,
+    pageParam: "page",
+    pageSizeParam: "page_size",
+    resetKey: `${debouncedSearch}|${statusFilter}|${warehouseFilter}`,
+  });
 
   const warehouseNamesQuery = useQuery({
     queryKey: WAREHOUSE_NAMES_QUERY_KEY,
@@ -35,61 +44,46 @@ export default function WarehouseStockOverviewPage() {
   });
 
   const stockQuery = useQuery({
-    queryKey: [...WAREHOUSE_STOCK_QUERY_KEY, warehouseFilter],
+    queryKey: [
+      ...WAREHOUSE_STOCK_QUERY_KEY,
+      warehouseFilter,
+      statusFilter,
+      debouncedSearch,
+      page,
+      pageSize,
+    ],
     queryFn: () =>
-      fetchWarehouseStockSummary({
+      fetchWarehouseStockSummaryPaged({
         warehouse: warehouseFilter,
+        status: statusFilter,
+        search: debouncedSearch,
+        page,
+        page_size: pageSize,
       }),
     staleTime: WAREHOUSE_STOCK_STALE_MS,
     retry: 1,
   });
 
-  const filteredData = useMemo(() => {
-    if (!stockQuery.data) return [];
-    const searchLower = debouncedSearch.trim().toLowerCase();
-    return stockQuery.data.rows.filter((row) => {
-      const matchesSearch =
-        !searchLower ||
-        row.item_name.toLowerCase().includes(searchLower) ||
-        row.item_code.toLowerCase().includes(searchLower) ||
-        row.description.toLowerCase().includes(searchLower);
-      const matchesStatus = !statusFilter || row.status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
-  }, [stockQuery.data, debouncedSearch, statusFilter]);
-
-  const kpis = useMemo(() => {
-    if (!stockQuery.data) {
-      return { totalQty: 0, lowStock: 0, outOfStock: 0, grnsLast30Days: 0 };
-    }
-    const fromFiltered = {
-      totalQty: filteredData.reduce(
-        (acc, row) => acc + Math.max(0, Number(row.available_qty) || 0),
-        0,
-      ),
-      lowStock: filteredData.filter(
-        (row) => row.status === "Reorder Required",
-      ).length,
-      outOfStock: filteredData.filter((row) => row.status === "Out of Stock")
-        .length,
-    };
-    return {
-      ...fromFiltered,
-      grnsLast30Days: stockQuery.data.kpis.grnsLast30Days,
-    };
-  }, [stockQuery.data, filteredData]);
-
   useEffect(() => {
-    setCurrentPage(1);
-  }, [debouncedSearch, statusFilter, warehouseFilter]);
+    if (stockQuery.data && stockQuery.data.page !== page) {
+      setPage(stockQuery.data.page);
+    }
+  }, [stockQuery.data, page, setPage]);
 
-  const totalItems = filteredData.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / WAREHOUSE_STOCK_PAGE_SIZE));
-  const startIndex = (currentPage - 1) * WAREHOUSE_STOCK_PAGE_SIZE;
-  const paginatedData = useMemo(
-    () => filteredData.slice(startIndex, startIndex + WAREHOUSE_STOCK_PAGE_SIZE),
-    [filteredData, startIndex]
-  );
+  const paginatedData = stockQuery.data?.data ?? [];
+  const totalItems = stockQuery.data?.total ?? 0;
+  const totalPages = stockQuery.data?.total_pages ?? 1;
+  const currentPage = stockQuery.data?.page ?? page;
+  const activePageSize = stockQuery.data?.page_size ?? pageSize;
+
+  const kpis = stockQuery.data?.kpis
+    ? {
+        totalQty: stockQuery.data.kpis.totalAvailableQty,
+        lowStock: stockQuery.data.kpis.lowStockCount,
+        outOfStock: stockQuery.data.kpis.outOfStockCount,
+        grnsLast30Days: stockQuery.data.kpis.grnsLast30Days,
+      }
+    : { totalQty: 0, lowStock: 0, outOfStock: 0, grnsLast30Days: 0 };
 
   const warehouses = warehouseNamesQuery.data ?? [];
 
@@ -130,7 +124,7 @@ export default function WarehouseStockOverviewPage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-            Reorder Required
+            Low Stock Items
           </p>
           <div className="mt-2 flex items-baseline justify-between">
             {stockQuery.isLoading ? (
@@ -215,7 +209,7 @@ export default function WarehouseStockOverviewPage() {
           >
             <option value="">All Items</option>
             <option value="In Stock">In Stock</option>
-            <option value="Reorder Required">Reorder Required</option>
+            <option value="Low Stock">Low Stock</option>
             <option value="Out of Stock">Out of Stock</option>
           </select>
         </div>
@@ -229,19 +223,19 @@ export default function WarehouseStockOverviewPage() {
             <option value="">All Warehouses</option>
             {warehouses.map((wh) => (
               <option key={wh} value={wh}>
-                {wh}
+                {formatWarehouseOptionLabel({ name: wh, company: COMPANY })}
               </option>
             ))}
           </select>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col min-h-[400px]">
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
         {stockQuery.isLoading ? (
           <div className="p-6">
-            <TableSkeleton rows={6} columns={7} />
+            <TableSkeleton rows={6} columns={6} />
           </div>
-        ) : filteredData.length === 0 ? (
+        ) : paginatedData.length === 0 ? (
           <div className="flex-1 flex items-center justify-center p-12">
             <EmptyState
               icon={Database}
@@ -264,7 +258,6 @@ export default function WarehouseStockOverviewPage() {
                     <th className="py-4 px-6 text-right">Current Stock</th>
                     <th className="py-4 px-6 text-right">Available Qty</th>
                     <th className="py-4 px-6 text-right">Reserved Qty</th>
-                    <th className="py-4 px-6 text-right">Reorder Level</th>
                     <th className="py-4 px-6 text-center">Status</th>
                   </tr>
                 </thead>
@@ -290,20 +283,8 @@ export default function WarehouseStockOverviewPage() {
                       <td className="py-4 px-6 text-right text-slate-500 tabular-nums">
                         {Math.max(0, row.reserved_qty).toLocaleString()} {row.uom}
                       </td>
-                      <td
-                        className={`py-4 px-6 text-right tabular-nums ${
-                          shouldHighlightReorderLevel(
-                            row.current_stock,
-                            row.reorder_level,
-                          )
-                            ? "bg-amber-50 font-semibold text-amber-900"
-                            : "text-slate-500"
-                        }`}
-                      >
-                        {formatReorderLevelDisplay(row.reorder_level, row.uom)}
-                      </td>
                       <td className="py-4 px-6 text-center">
-                        <ReorderStockStatusBadge status={row.status} />
+                        <ReorderStockStatusBadge status={getStockStatus(row.available_qty)} />
                       </td>
                     </tr>
                   ))}
@@ -311,33 +292,15 @@ export default function WarehouseStockOverviewPage() {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 flex items-center justify-between">
-                <span className="text-xs text-slate-500">
-                  Showing <span className="font-semibold text-slate-800">{startIndex + 1}</span> to{" "}
-                  <span className="font-semibold text-slate-800">
-                    {Math.min(startIndex + WAREHOUSE_STOCK_PAGE_SIZE, totalItems)}
-                  </span>{" "}
-                  of <span className="font-semibold text-slate-800">{totalItems}</span> records
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => p - 1)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((p) => p + 1)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalRecords={totalItems}
+              pageSize={activePageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              recordLabel="items"
+            />
           </>
         )}
       </div>

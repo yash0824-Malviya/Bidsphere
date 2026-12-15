@@ -5,15 +5,19 @@
 
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, PackagePlus } from "lucide-react";
+import { ArrowLeft, FileText, PackagePlus, RotateCcw } from "lucide-react";
 
 import { getPurchaseReceipt } from "../../api/purchasing";
+import {
+  listPurchaseReturnsForGrn,
+  type PurchaseReturnDoc,
+} from "../../api/purchaseReturn";
 import SupplierAccessDenied from "../../components/supplier-portal/SupplierAccessDenied";
 import EmptyState from "../../components/EmptyState";
 import { Skeleton } from "../../components/Skeleton";
 import StatusBadge from "../../components/StatusBadge";
 import { useSupplierSession } from "../../hooks/useSupplierSession";
-import { formatDate, formatPercent } from "../../utils/format";
+import { formatCurrency, formatDate, formatDateTime, formatPercent } from "../../utils/format";
 import {
   grnDisplayStatus,
   grnProgress,
@@ -35,6 +39,13 @@ export default function SupplierGRNDetailPage() {
     queryKey: ["supplier-portal-grn", name],
     queryFn: () => getPurchaseReceipt(name),
     enabled: !!name && isReady && !!supplierName,
+  });
+
+  const returnsQuery = useQuery<PurchaseReturnDoc[]>({
+    queryKey: ["supplier-portal-grn-returns", name],
+    queryFn: () => listPurchaseReturnsForGrn(name),
+    enabled: !!name && isReady && !!supplierName,
+    staleTime: 10_000,
   });
 
   if (!isReady || isLoading) {
@@ -80,8 +91,8 @@ export default function SupplierGRNDetailPage() {
     displayStatus === "Completed"
       ? "Fully received"
       : displayStatus === "Partial"
-      ? "Partially received"
-      : "Pending receipt";
+        ? "Partially received"
+        : "Pending receipt";
 
   return (
     <>
@@ -155,16 +166,17 @@ export default function SupplierGRNDetailPage() {
                 <th className="px-4 py-2">Item Code</th>
                 <th className="px-4 py-2">Item Name</th>
                 <th className="px-4 py-2 text-right">Ordered Qty</th>
-                <th className="px-4 py-2 text-right">Received Qty</th>
-                <th className="px-4 py-2 text-right">Remaining Qty</th>
+                <th className="px-4 py-2 text-right">Accepted Qty</th>
+                <th className="px-4 py-2 text-right">Rejected Qty</th>
+                <th className="px-4 py-2">Rejection Reason</th>
                 <th className="px-4 py-2">UOM</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200">
               {(grn.items ?? []).map((item, idx) => {
                 const ordered = item.qty ?? 0;
-                const received = item.received_qty ?? item.qty ?? 0;
-                const remaining = Math.max(0, ordered - received);
+                const accepted = item.qty ?? 0;
+                const rejected = item.rejected_qty ?? 0;
                 return (
                   <tr key={item.name ?? idx}>
                     <td className="px-4 py-2 font-medium text-neutral-900">
@@ -177,10 +189,13 @@ export default function SupplierGRNDetailPage() {
                       {ordered}
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums text-accent-700">
-                      {received}
+                      {accepted}
                     </td>
-                    <td className="px-4 py-2 text-right tabular-nums text-neutral-600">
-                      {remaining}
+                    <td className="px-4 py-2 text-right tabular-nums text-rose-700">
+                      {rejected}
+                    </td>
+                    <td className="px-4 py-2 text-xs text-rose-700">
+                      {rejected > 0 ? item.custom_rejection_reason || item.rejection_reason || "—" : "—"}
                     </td>
                     <td className="px-4 py-2 text-neutral-600">
                       {item.uom ?? item.stock_uom ?? "—"}
@@ -192,6 +207,63 @@ export default function SupplierGRNDetailPage() {
           </table>
         </div>
       </div>
+
+      {(returnsQuery.data ?? []).length > 0 && (
+        <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-5 shadow-sm space-y-4">
+          <div className="flex items-center gap-2">
+            <RotateCcw className="h-4 w-4 text-rose-600" />
+            <h3 className="text-sm font-semibold text-neutral-900">
+              Purchase Returns &amp; Debit Notes
+            </h3>
+          </div>
+          {(returnsQuery.data ?? []).map((ret) => {
+            const status = ret.return_meta?.status || ret.custom_return_status || "Supplier Review";
+            const dn = ret.return_meta?.debit_note;
+            return (
+              <div key={ret.name} className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-neutral-500" />
+                    <Link
+                      to={`/supplier/returns/${encodeURIComponent(ret.name)}`}
+                      className="font-semibold text-sm text-primary-600 hover:underline"
+                    >
+                      {ret.name}
+                    </Link>
+                    <StatusBadge status={status} />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {dn && (
+                      <span className="text-xs font-medium text-neutral-700">
+                        Debit Note: <strong>{dn.debit_note_id}</strong> ({formatCurrency(dn.amount, dn.currency)})
+                      </span>
+                    )}
+                    <Link
+                      to={`/supplier/returns/${encodeURIComponent(ret.name)}`}
+                      className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700"
+                    >
+                      View &amp; Respond
+                    </Link>
+                  </div>
+                </div>
+
+                {ret.return_meta?.audit_trail && ret.return_meta.audit_trail.length > 0 && (
+                  <ol className="space-y-1.5 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
+                    {ret.return_meta.audit_trail.map((entry, idx) => (
+                      <li key={idx} className="flex flex-wrap justify-between gap-2">
+                        <span>
+                          <strong>{entry.action}</strong> — {entry.notes || entry.actor}
+                        </span>
+                        <span className="text-neutral-400">{formatDateTime(entry.at)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <p className="mt-4 text-center text-xs text-neutral-400">
         This is a read-only view. Contact Netlink procurement for any queries

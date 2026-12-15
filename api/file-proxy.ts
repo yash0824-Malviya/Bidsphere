@@ -128,9 +128,12 @@ export default async function handler(
     return;
   }
 
+<<<<<<< HEAD
+=======
   const rawFileId = req.query.file_id || req.query.fileId;
   let fileId = typeof rawFileId === "string" && rawFileId.trim() ? rawFileId.trim() : undefined;
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   let supplierRfqAuthorized = false;
   if (principal.typ === "supplier") {
     const rawRfq = req.query.rfq;
@@ -230,6 +233,11 @@ export default async function handler(
     return payload.data;
   };
 
+<<<<<<< HEAD
+  const rawFileId = req.query.file_id || req.query.fileId;
+  let fileId = typeof rawFileId === "string" ? rawFileId : undefined;
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (rfpContext) {
     try {
       const file = await resolveRfpResponseFile({

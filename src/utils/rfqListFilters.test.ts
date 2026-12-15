@@ -68,6 +68,45 @@ describe("buildRfqListFilters", () => {
       ),
     ).toBe(false);
   });
+
+  it("filters by name in poRfqNames when status is Purchase Order", () => {
+    const poList = ["PUR-RFQ-2026-00133", "PUR-RFQ-2026-00129"];
+    const built = buildRfqListFilters(
+      {
+        ...EMPTY_RFQ_FILTERS,
+        status: "Purchase Order",
+      },
+      { poRfqNames: poList },
+    );
+    expect(built.filters).toContainEqual(["name", "in", poList]);
+  });
+
+  it("excludes poRfqNames when openPreset is active", () => {
+    const poList = ["PUR-RFQ-2026-00133"];
+    const built = buildRfqListFilters(
+      {
+        ...EMPTY_RFQ_FILTERS,
+      },
+      { openPreset: true, poRfqNames: poList },
+    );
+    expect(built.filters).toContainEqual([
+      "status",
+      "in",
+      ["Submitted", "Open"],
+    ]);
+    expect(built.filters).toContainEqual(["name", "not in", poList]);
+  });
+
+  it("handles empty poRfqNames safely for Purchase Order", () => {
+    const built = buildRfqListFilters(
+      {
+        ...EMPTY_RFQ_FILTERS,
+        status: "Purchase Order",
+      },
+      { poRfqNames: [] },
+    );
+    expect(built.filters).toContainEqual(["name", "in", ["__NO_RFQS_WITH_PO__"]]);
+  });
 });
 
 describe("rfq filter chips", () => {

@@ -1,21 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Database, Download, Plus, Search, Upload } from "lucide-react";
 
 import {
   backfillItemProcurementFields,
   listItemMaster,
+  listItemMasterPaged,
 } from "../../api/itemMaster";
 import {
   downloadItemImportTemplate,
   downloadItemMasterExport,
 } from "../../api/itemMasterImport";
+import { getWarehouseCategories } from "../../api/categoryManagement";
 import { getItemGroups } from "../../api/sourcing";
-import { getWarehouses } from "../../api/bom";
+import { formatWarehouseOptionLabel, getWarehouses } from "../../api/bom";
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import { TableSkeleton } from "../../components/Skeleton";
+import Pagination from "../../components/ui/Pagination";
+import { useDebounce } from "../../hooks/useDebounce";
+import {
+  DEFAULT_PAGE_SIZE,
+  usePagination,
+} from "../../hooks/usePagination";
 import {
   ItemLifecycleBadge,
   ProcurementTypeBadge,
@@ -32,17 +40,38 @@ import {
 import type { MaterialRequestProcurementType } from "../../types/materialRequestWorkflow";
 import { MATERIAL_REQUEST_PROCUREMENT_TYPES } from "../../types/materialRequestWorkflow";
 import {
-  formatReorderLevelDisplay,
-  resolveReorderStockStatus,
-  shouldHighlightReorderLevel,
+  getStockStatus,
+  type StockStatusFilterValue,
 } from "../../utils/reorderPlanning";
+import {
+  buildItemGroupFilterTree,
+  UNCATEGORIZED_ITEM_GROUP_VALUE,
+} from "../../utils/itemGroupFilterTree";
 
 export default function WarehouseItemMasterPage() {
   const user = useAuthStore((s) => s.user);
   const canEdit = canEditItemMasterFields(user?.role);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawStockParam = searchParams.get("stock_status") ?? "";
+  const stockStatus: StockStatusFilterValue =
+    rawStockParam === "in_stock" ||
+      rawStockParam === "low_stock" ||
+      rawStockParam === "out_of_stock"
+      ? rawStockParam
+      : "";
+
+  const setStockStatus = (next: StockStatusFilterValue) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next) nextParams.set("stock_status", next);
+    else nextParams.delete("stock_status");
+    setSearchParams(nextParams, { replace: true });
+  };
+
   const [importOpen, setImportOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 250);
   const [procurementType, setProcurementType] = useState<
     MaterialRequestProcurementType | ""
   >("");
@@ -50,27 +79,83 @@ export default function WarehouseItemMasterPage() {
   const [itemGroup, setItemGroup] = useState("");
   const [status, setStatus] = useState<ItemLifecycleStatus | "">("");
   const [warehouse, setWarehouse] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
 
-  const itemsQuery = useQuery({
-    queryKey: [
-      "item-master-list",
+  const { page, pageSize, setPage, setPageSize } = usePagination({
+    defaultPageSize: DEFAULT_PAGE_SIZE,
+    pageParam: "page",
+    pageSizeParam: "page_size",
+    resetKey: `${debouncedSearch}|${procurementType}|${procurementCategory}|${itemGroup}|${status}|${stockStatus}|${warehouse}`,
+  });
+
+  const groupsQuery = useQuery({
+    queryKey: ["item-groups"],
+    queryFn: () => getItemGroups(),
+    staleTime: 5 * 60_000,
+  });
+
+  const { data: warehouseCategories = [] } = useQuery({
+    queryKey: ["warehouse-categories"],
+    queryFn: getWarehouseCategories,
+    staleTime: 60_000,
+  });
+
+  const selectedItemGroups = useMemo(() => {
+    if (!itemGroup) return undefined;
+    if (itemGroup === UNCATEGORIZED_ITEM_GROUP_VALUE) {
+      return ["__UNCATEGORIZED__"];
+    }
+    const matching = new Set<string>([itemGroup]);
+    const parentCat = warehouseCategories.find(
+      (c) =>
+        c.name.toLowerCase() === itemGroup.toLowerCase() ||
+        (c.item_group_name || "").toLowerCase() === itemGroup.toLowerCase(),
+    );
+    if (parentCat) {
+      for (const sub of parentCat.subcategories) {
+        matching.add(sub.name);
+        if (sub.item_group_name) matching.add(sub.item_group_name);
+      }
+    }
+    return [...matching];
+  }, [itemGroup, warehouseCategories]);
+
+  const activeFilters = useMemo(
+    () => ({
+      search: debouncedSearch || undefined,
+      procurementType: procurementType || undefined,
+      procurementCategory: procurementCategory || undefined,
+      itemGroups: selectedItemGroups,
+      status: status || undefined,
+      stockStatus: stockStatus || undefined,
+      warehouse: warehouse || undefined,
+      limit: 2000,
+    }),
+    [
+      debouncedSearch,
       procurementType,
       procurementCategory,
-      itemGroup,
+      selectedItemGroups,
       status,
+      stockStatus,
       warehouse,
     ],
+  );
+
+  const itemsQuery = useQuery({
+    queryKey: ["item-master-list", activeFilters, page, pageSize],
     queryFn: () =>
-      listItemMaster({
-        procurementType: procurementType || undefined,
-        procurementCategory: procurementCategory || undefined,
-        itemGroup: itemGroup || undefined,
-        status: status || undefined,
-        warehouse: warehouse || undefined,
-        limit: 1000,
+      listItemMasterPaged({
+        ...activeFilters,
+        page,
+        page_size: pageSize,
       }),
+    retry: false,
+  });
+
+  const groupSourceQuery = useQuery({
+    queryKey: ["item-master-group-source"],
+    queryFn: () => listItemMaster({ limit: 2000 }),
+    staleTime: 60_000,
     retry: false,
   });
 
@@ -99,12 +184,6 @@ export default function WarehouseItemMasterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
 
-  const groupsQuery = useQuery({
-    queryKey: ["item-groups"],
-    queryFn: () => getItemGroups(),
-    staleTime: 5 * 60_000,
-  });
-
   const warehousesQuery = useQuery({
     queryKey: ["item-master-warehouses"],
     queryFn: getWarehouses,
@@ -117,34 +196,21 @@ export default function WarehouseItemMasterPage() {
     [procurementType],
   );
 
-  const itemGroupOptions = useMemo(() => {
-    const groups = groupsQuery.data ?? [];
-    return groups
-      .map((g) => ({
-        value: g.name,
-        label: g.item_group_name || g.name,
-      }))
-      .filter((g) => g.value.trim().length > 0)
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [groupsQuery.data]);
-
-  const filteredData = useMemo(() => {
-    if (!itemsQuery.data) return [];
-    const q = search.trim().toLowerCase();
-    if (!q) return itemsQuery.data;
-    return itemsQuery.data.filter(
-      (item) =>
-        item.item_code.toLowerCase().includes(q) ||
-        item.item_name.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.item_group.toLowerCase().includes(q) ||
-        item.procurement_category.toLowerCase().includes(q),
-    );
-  }, [itemsQuery.data, search]);
+  const itemGroupTree = useMemo(
+    () =>
+      buildItemGroupFilterTree(
+        groupSourceQuery.data ?? itemsQuery.data?.data ?? [],
+        warehouseCategories,
+        groupsQuery.data ?? [],
+      ),
+    [groupSourceQuery.data, itemsQuery.data, warehouseCategories, groupsQuery.data],
+  );
 
   useEffect(() => {
-    setCurrentPage(1);
-  }, [search, procurementType, procurementCategory, itemGroup, status, warehouse]);
+    if (itemsQuery.data && itemsQuery.data.page !== page) {
+      setPage(itemsQuery.data.page);
+    }
+  }, [itemsQuery.data, page, setPage]);
 
   // Changing Procurement Type refreshes category options and clears invalid selection.
   useEffect(() => {
@@ -156,13 +222,21 @@ export default function WarehouseItemMasterPage() {
     }
   }, [procurementCategory, categoryOptions]);
 
-  const totalItems = filteredData.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedData = filteredData.slice(
-    startIndex,
-    startIndex + itemsPerPage,
-  );
+  const paginatedData = itemsQuery.data?.data ?? [];
+  const totalItems = itemsQuery.data?.total ?? 0;
+  const totalPages = itemsQuery.data?.total_pages ?? 1;
+  const currentPage = itemsQuery.data?.page ?? page;
+  const activePageSize = itemsQuery.data?.page_size ?? pageSize;
+
+  const handleExportExcel = async () => {
+    setIsExporting(true);
+    try {
+      const allFilteredRows = await listItemMaster(activeFilters);
+      downloadItemMasterExport(allFilteredRows);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (itemsQuery.isError) {
     const err = itemsQuery.error;
@@ -216,12 +290,12 @@ export default function WarehouseItemMasterPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => downloadItemMasterExport(filteredData)}
-            disabled={filteredData.length === 0}
+            onClick={() => void handleExportExcel()}
+            disabled={totalItems === 0 || isExporting}
             className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
           >
             <Download className="h-4 w-4" />
-            Export Excel
+            {isExporting ? "Exporting…" : "Export Excel"}
           </button>
           {canEdit && (
             <>
@@ -309,14 +383,37 @@ export default function WarehouseItemMasterPage() {
           onChange={(e) => setItemGroup(e.target.value)}
           className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
           aria-label="Filter by Item Group"
-          title="Item groups only"
+          title="Filter by Item Group (showing non-empty groups for active filters)"
         >
           <option value="">All Item Groups</option>
-          {itemGroupOptions.map((g) => (
-            <option key={g.value} value={g.value}>
-              {g.label}
+          {itemGroupTree.categories.length > 0 && (
+            <optgroup label="Warehouse Categories & Subcategories">
+              {itemGroupTree.categories.flatMap((cat) => [
+                <option key={cat.value} value={cat.value}>
+                  {cat.label} ({cat.count})
+                </option>,
+                ...cat.subcategories.map((sub) => (
+                  <option key={sub.value} value={sub.value}>
+                    &nbsp;&nbsp;↳ {sub.label} ({sub.count})
+                  </option>
+                )),
+              ])}
+            </optgroup>
+          )}
+          {itemGroupTree.otherGroups.length > 0 && (
+            <optgroup label="Other Item Groups">
+              {itemGroupTree.otherGroups.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label} ({g.count})
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {itemGroupTree.uncategorizedCount > 0 && (
+            <option value={UNCATEGORIZED_ITEM_GROUP_VALUE}>
+              Uncategorized ({itemGroupTree.uncategorizedCount})
             </option>
-          ))}
+          )}
         </select>
         <select
           value={status}
@@ -333,6 +430,19 @@ export default function WarehouseItemMasterPage() {
           ))}
         </select>
         <select
+          value={stockStatus}
+          onChange={(e) =>
+            setStockStatus(e.target.value as StockStatusFilterValue)
+          }
+          className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          aria-label="Filter by Stock Status"
+        >
+          <option value="">All Stock Status</option>
+          <option value="in_stock">In Stock</option>
+          <option value="low_stock">Low Stock</option>
+          <option value="out_of_stock">Out of Stock</option>
+        </select>
+        <select
           value={warehouse}
           onChange={(e) => setWarehouse(e.target.value)}
           className="rounded-lg border border-slate-200 px-3 py-2 text-sm lg:col-span-1"
@@ -340,7 +450,7 @@ export default function WarehouseItemMasterPage() {
           <option value="">All Warehouses</option>
           {(warehousesQuery.data ?? []).map((w) => (
             <option key={w.name} value={w.name}>
-              {w.warehouse_name || w.name}
+              {formatWarehouseOptionLabel(w)}
             </option>
           ))}
         </select>
@@ -351,7 +461,7 @@ export default function WarehouseItemMasterPage() {
           <div className="p-6">
             <TableSkeleton rows={8} columns={12} />
           </div>
-        ) : filteredData.length === 0 ? (
+        ) : paginatedData.length === 0 ? (
           <div className="flex min-h-[360px] items-center justify-center p-12">
             <EmptyState
               icon={Database}
@@ -374,111 +484,89 @@ export default function WarehouseItemMasterPage() {
                     <th className="px-4 py-3">Warehouse</th>
                     <th className="px-4 py-3 text-right">Current Stock</th>
                     <th className="px-4 py-3 text-right">Available Qty</th>
-                    <th className="px-4 py-3 text-right">Reorder Level</th>
+                    <th className="px-4 py-3 text-right">Reserved Qty</th>
                     <th className="px-4 py-3">Stock Status</th>
                     <th className="px-4 py-3">Lifecycle</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
                   {paginatedData.map((row) => {
-                    const stockStatus = resolveReorderStockStatus(
-                      row.current_stock,
-                      row.reorder_level,
-                    );
-                    const highlightReorder = shouldHighlightReorderLevel(
-                      row.current_stock,
-                      row.reorder_level,
-                    );
+                    const stockStatus = getStockStatus(row.available_qty);
                     return (
-                    <tr
-                      key={row.item_code}
-                      className="transition-colors hover:bg-slate-50/75"
-                    >
-                      <td className="px-4 py-3 font-mono font-semibold">
-                        <Link
-                          to={`/warehouse/inventory/items/${encodeURIComponent(row.item_code)}`}
-                          className="text-primary-700 hover:underline"
-                        >
-                          {row.item_code}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-800">
-                        {row.item_name}
-                      </td>
-                      <td className="px-4 py-3">
-                        <ProcurementTypeBadge
-                          type={row.procurement_type}
-                          category={row.procurement_category}
-                          itemGroup={row.item_group}
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
-                          {row.procurement_category || "—"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {row.item_group?.trim() || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">{row.stock_uom || "—"}</td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {row.warehouse || row.default_warehouse || "—"}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-slate-800">
-                        {row.current_stock.toLocaleString()} {row.stock_uom}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-slate-800">
-                        {row.available_qty.toLocaleString()} {row.stock_uom}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right tabular-nums ${
-                          highlightReorder
-                            ? "bg-amber-50 font-semibold text-amber-900"
-                            : "text-slate-800"
-                        }`}
+                      <tr
+                        key={row.item_code}
+                        className="transition-colors hover:bg-slate-50/75"
                       >
-                        {formatReorderLevelDisplay(
-                          row.reorder_level,
-                          row.stock_uom,
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <ReorderStockStatusBadge status={stockStatus} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <ItemLifecycleBadge status={row.lifecycle_status} />
-                      </td>
-                    </tr>
+                        <td className="px-4 py-3 font-mono font-semibold">
+                          <Link
+                            to={`/warehouse/inventory/items/${encodeURIComponent(row.item_code)}`}
+                            className="text-primary-700 hover:underline"
+                          >
+                            {row.item_code}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-800">
+                          {row.item_name}
+                        </td>
+                        <td className="px-4 py-3">
+                          <ProcurementTypeBadge
+                            type={row.procurement_type}
+                            category={row.procurement_category}
+                            itemGroup={row.item_group}
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-700">
+                            {row.procurement_category || "—"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {row.item_group?.trim() || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{row.stock_uom || "—"}</td>
+                        <td
+                          className="px-4 py-3 text-slate-600"
+                          title={
+                            row.warehouses && row.warehouses.length > 0
+                              ? row.warehouses.join(", ")
+                              : row.warehouse || row.default_warehouse || undefined
+                          }
+                        >
+                          {row.warehouses && row.warehouses.length > 1
+                            ? `${row.warehouses[0]} (+${row.warehouses.length - 1})`
+                            : row.warehouse || row.default_warehouse || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-slate-800">
+                          {row.current_stock.toLocaleString()} {row.stock_uom}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-slate-800">
+                          {row.available_qty.toLocaleString()} {row.stock_uom}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-slate-600">
+                          {Math.max(0, row.reserved_qty ?? 0).toLocaleString()} {row.stock_uom}
+                        </td>
+                        <td className="px-4 py-3">
+                          <ReorderStockStatusBadge status={stockStatus} />
+                        </td>
+                        <td className="px-4 py-3">
+                          <ItemLifecycleBadge status={row.lifecycle_status} />
+                        </td>
+                      </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
-                <span className="text-xs text-slate-500">
-                  Showing {startIndex + 1}–
-                  {Math.min(startIndex + itemsPerPage, totalItems)} of {totalItems}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => p - 1)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((p) => p + 1)}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalRecords={totalItems}
+              pageSize={activePageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              recordLabel="items"
+            />
           </>
         )}
       </div>

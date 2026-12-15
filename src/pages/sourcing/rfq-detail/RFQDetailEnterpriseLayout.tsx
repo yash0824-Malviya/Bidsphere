@@ -1,10 +1,9 @@
 /**
- * RFQ Detail — enterprise presentation (UI only).
+ * RFQ Detail — clean, minimal enterprise presentation.
  * Business logic, queries, and handlers remain in RFQDetailPage.
  */
 
 import {
-  memo,
   useLayoutEffect,
   useMemo,
   type ReactNode,
@@ -14,20 +13,27 @@ import {
   Ban,
   Check,
   CheckCircle2,
+  Clock,
+  Edit3,
   Eye,
+  FilePlus,
   FileText,
   Loader2,
   Printer,
   Scale,
+  Send,
   ShoppingCart,
   Sparkles,
-  UserPlus,
+  Wallet,
 } from "lucide-react";
 
-import type {
-  RfqProcurementWorkflow,
-  RfqWorkflowStep,
+import {
+  deriveRfqBusinessStepperStages,
+  type RfqProcurementWorkflow,
+  type RfqWorkflowStep,
 } from "../../../api/rfqProcurementWorkflow";
+import { RfqWorkflowStepper } from "../../../components/sourcing/RfqWorkflowStepper";
+import { RfqBudgetValidationCard } from "../../../components/sourcing/RfqBudgetValidationCard";
 import type { LegalDocumentSet } from "../../../api/legalDocs";
 import type {
   QuotePriceStatus,
@@ -37,8 +43,6 @@ import type {
 } from "../../../types/erpnext";
 import type { SupplierRfqResponse } from "../../../api/supplierRfqResponse";
 import { useOptionalLayout } from "../../../contexts/LayoutContext";
-import StatusBadge from "../../../components/StatusBadge";
-import EmptyState from "../../../components/EmptyState";
 import ScoreRing from "../../../components/sourcing/ScoreRing";
 import { formatCurrency, formatDate } from "../../../utils/format";
 import { getEvaluationRisk, projectSupplierDecision } from "../../../utils/aiEvaluationDecision";
@@ -48,13 +52,13 @@ import {
   isSubmittedQuoteAmount,
 } from "../../../utils/quotePrice";
 
-/* ── Design-system class tokens (main content only) ─────────────────────── */
+/* ── Design-system class tokens ─────────────────────────────────────────── */
 
 const card = "rfq-card";
-const gap = "gap-4";
+const gap = "gap-3 sm:gap-4";
 const stack = "space-y-4";
 const labelCls = "rfq-label";
-const valueCls = "text-[14px] font-medium text-[var(--rfq-text)]";
+const valueCls = "text-[13px] sm:text-[14px] font-medium text-[var(--rfq-text)]";
 const sectionTitle = "rfq-section-title";
 const mono = "rfq-mono";
 
@@ -129,6 +133,7 @@ export interface RFQDetailEnterpriseLayoutProps {
   canCompareQuotations: boolean;
   canViewQuotations: boolean;
   canInviteMoreSuppliers: boolean;
+  canEditRFQ?: boolean;
   showSubmitRFQ: boolean;
   submittingRFQ: boolean;
   creatingPO: boolean;
@@ -182,6 +187,17 @@ export interface RFQDetailEnterpriseLayoutProps {
   financeRejectedActions: ReactNode;
   checkBudgetModal: ReactNode;
   modals: ReactNode;
+
+  budgetValidation?: {
+    status: "Validated" | "Insufficient" | "Pending";
+    rfqAmount: number;
+    availableBudget: number;
+    shortfall: number;
+    validatedAt?: string | null;
+    matchedBudgetsCount?: number;
+    scopeLabel?: string;
+  };
+  onRaiseBudgetRequest?: () => void;
 }
 
 type DisplayScore = { score: number; rank: number; evaluation: SupplierAnalysisRow };
@@ -201,9 +217,12 @@ function uniqueKeys(...values: Array<string | undefined | null>): string[] {
 
 /**
  * Resolve AI score + rank for every Submitted supplier (has a quote).
+<<<<<<< HEAD
+=======
  * Pending suppliers are omitted (UI shows "—").
  * Display the saved evaluation's score and rank for its exact quotation.
  * Missing evaluations remain unavailable; this display does not score suppliers.
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
  */
 export function buildSubmittedSupplierScores(opts: {
   suppliers: RFQSupplier[];
@@ -224,7 +243,10 @@ export function buildSubmittedSupplierScores(opts: {
   const result = new Map<string, DisplayScore>();
 
   const runs = new Set(analysisRows.map((row) => row.evaluation_run_id).filter(Boolean));
+<<<<<<< HEAD
+=======
   // Without an envelope run ID, mixed runs cannot identify a current result.
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (runs.size > 1) return result;
   const currentRun = [...runs][0];
   const eligibleRows = analysisRows.filter((row) =>
@@ -259,10 +281,15 @@ export function buildSubmittedSupplierScores(opts: {
     const row = matches[0];
     const overall = row?.score?.overall;
     if (typeof overall !== "number" || !Number.isFinite(overall) || overall < 0 || overall > 100 ||
+<<<<<<< HEAD
+      !Number.isInteger(row.rank) || row.rank < 1) continue;
+    const entry = { score: overall, rank: row.rank, evaluation: row };
+=======
         !Number.isInteger(row.rank) || row.rank < 1) continue;
     const entry = { score: overall, rank: row.rank, evaluation: row };
     // Prefix exact document identities so case/punctuation/name aliases cannot
     // collide with a Supplier or Supplier Quotation ID.
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (quote.sqName) result.set(`quotation:${quote.sqName}`, entry);
     if (quote.supplier) result.set(`supplier:${quote.supplier}`, entry);
     if (supplier.supplier === quote.supplier) result.set(`supplier:${supplier.supplier}`, entry);
@@ -305,16 +332,16 @@ function Badge({
   tone?: "neutral" | "blue" | "green" | "amber" | "red" | "teal";
 }) {
   const map = {
-    neutral: "bg-[var(--rfq-paper)] text-[var(--rfq-text-soft)]",
-    blue: "bg-[var(--rfq-accent-soft)] text-[var(--rfq-accent)]",
-    green: "bg-[var(--rfq-success-soft)] text-[var(--rfq-success)]",
-    teal: "bg-[var(--rfq-teal-soft)] text-[var(--rfq-teal)]",
-    amber: "bg-[var(--rfq-warn-soft)] text-[var(--rfq-warn)]",
-    red: "bg-[var(--rfq-danger-soft)] text-[var(--rfq-danger)]",
+    neutral: "bg-neutral-100 text-neutral-700 border border-neutral-200",
+    blue: "bg-primary-50 text-primary-700 border border-primary-200",
+    green: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+    teal: "bg-teal-50 text-teal-700 border border-teal-200",
+    amber: "bg-amber-50 text-amber-700 border border-amber-200",
+    red: "bg-red-50 text-red-700 border border-red-200",
   } as const;
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${map[tone]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] sm:text-[12px] font-semibold ${map[tone]}`}
     >
       {children}
     </span>
@@ -337,11 +364,11 @@ function ApprovalPill({
   if (rejected) {
     return (
       <div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--rfq-danger-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--rfq-danger)]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 border border-red-200">
           <Ban className="h-3 w-3" />
           Rejected
         </span>
-        <p className={`mt-1 text-[11px] text-[var(--rfq-text-faint)]`}>
+        <p className="mt-1 text-[11px] text-[var(--rfq-text-faint)]">
           {label}
         </p>
       </div>
@@ -350,7 +377,7 @@ function ApprovalPill({
   if (approved) {
     return (
       <div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--rfq-success-soft)] px-2.5 py-1 text-[12px] font-semibold text-[var(--rfq-success)]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
           <CheckCircle2 className="h-3.5 w-3.5" />
           Approved
         </span>
@@ -388,13 +415,13 @@ function Btn({
 }) {
   const styles = {
     primary:
-      "bg-[var(--rfq-accent)] text-white hover:opacity-90 disabled:opacity-50",
+      "bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 shadow-2xs",
     secondary:
-      "border border-[var(--rfq-border)] bg-[var(--rfq-surface)] text-[var(--rfq-text)] hover:bg-[var(--rfq-paper)] disabled:opacity-50",
+      "border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 shadow-2xs",
     ghost:
-      "text-[var(--rfq-accent)] hover:underline disabled:opacity-50",
+      "text-primary-700 hover:underline disabled:opacity-50",
   } as const;
-  const cls = `inline-flex items-center justify-center gap-1.5 rounded-[var(--rfq-radius-control)] px-3 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rfq-accent)] ${styles[variant]} ${className}`;
+  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${styles[variant]} ${className}`;
   if (href) {
     return (
       <Link to={href} className={cls}>
@@ -421,28 +448,17 @@ function GaugeBar({
   const width = Math.max(0, Math.min(100, pct));
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between gap-2">
+      <div className="mb-1 flex items-center justify-between gap-2">
         <span className={labelCls}>{lbl}</span>
-        <span className={`${mono} text-[13px] font-semibold text-[var(--rfq-text)]`}>
+        <span className={`${mono} text-[12px] font-semibold text-[var(--rfq-text)]`}>
           {valueLabel}
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--rfq-paper)]">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100">
         <div
-          className="h-full rounded-full bg-[var(--rfq-accent)]"
+          className="h-full rounded-full bg-primary-600"
           style={{ width: `${width}%` }}
         />
-      </div>
-    </div>
-  );
-}
-
-function Kpi({ label: lbl, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className={`${card} px-3 py-2.5`}>
-      <div className={labelCls}>{lbl}</div>
-      <div className={`mt-1 ${mono} text-[18px] font-semibold text-[var(--rfq-text)]`}>
-        {children}
       </div>
     </div>
   );
@@ -460,7 +476,6 @@ function decisionBullets(opts: {
   financeOk: boolean;
   rank?: number;
   strengths?: string[];
-  reason?: string | null;
 }): string[] {
   const out: string[] = [];
   if (
@@ -483,8 +498,10 @@ function decisionBullets(opts: {
   return out.slice(0, 5);
 }
 
-/* ── Procurement Status ─────────────────────────────────────────────────── */
+/* ── Clean RFQ Items Table ───────────────────────────────────────────────── */
 
+<<<<<<< HEAD
+=======
 const WorkflowBar = memo(function WorkflowBar({
   steps,
 }: {
@@ -579,92 +596,128 @@ const WorkflowBar = memo(function WorkflowBar({
 });
 
 /** Read-only Target Pricing + quantity trail — configured at RFQ creation. */
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 function ItemsWithTargetPrice({ rfq }: { rfq: RFQ }) {
+  const items = rfq.items ?? [];
+  const totalEstimatedAmount = items.reduce((acc, it) => {
+    const final =
+      it.custom_procurement_final_qty != null &&
+        Number.isFinite(Number(it.custom_procurement_final_qty))
+        ? Number(it.custom_procurement_final_qty)
+        : Number(it.qty) || 0;
+    const target = Number(it.custom_target_price);
+    return acc + (Number.isFinite(target) && target > 0 ? final * target : 0);
+  }, 0);
+
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1100px] text-left text-sm">
-        <thead className="bg-[var(--rfq-paper)] text-[11px] font-semibold uppercase tracking-wide text-[var(--rfq-text-soft)]">
+      <table className="w-full min-w-[980px] text-left text-xs sm:text-[13px]">
+        <thead className="bg-neutral-50/80 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-200/80">
           <tr>
-            <th className="px-4 py-2.5">Item</th>
-            <th className="px-4 py-2.5 text-right">Dept Requested</th>
-            <th className="px-4 py-2.5 text-right">WH Available</th>
-            <th className="px-4 py-2.5 text-right">Final Qty</th>
-            <th className="px-4 py-2.5">UOM</th>
-            <th className="px-4 py-2.5">Qty Reason</th>
-            <th className="px-4 py-2.5 text-right">Target Price</th>
-            <th className="px-4 py-2.5 text-center">Show to Supplier</th>
-            <th className="px-4 py-2.5">Required By</th>
+            <th className="px-3.5 py-2.5">Item</th>
+            <th className="px-3.5 py-2.5 text-right">Dept Requested</th>
+            <th className="px-3.5 py-2.5 text-right">WH Available</th>
+            <th className="px-3.5 py-2.5 text-right">Final Qty</th>
+            <th className="px-3.5 py-2.5">UOM</th>
+            <th className="px-3.5 py-2.5">Qty Reason</th>
+            <th className="px-3.5 py-2.5 text-right">Target Price</th>
+            <th className="px-3.5 py-2.5 text-center">Show to Supplier</th>
+            <th className="px-3.5 py-2.5">Required By</th>
+            <th className="px-3.5 py-2.5 text-right">Line Total</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--rfq-border)]">
-          {(rfq.items ?? []).map((it) => {
+        <tbody className="divide-y divide-neutral-100">
+          {items.map((it) => {
             const key = it.name || it.item_code;
             const displayTarget = Number(it.custom_target_price);
-            const hasTarget =
-              Number.isFinite(displayTarget) && displayTarget > 0;
+            const hasTarget = Number.isFinite(displayTarget) && displayTarget > 0;
             const showToSupplier = !!(
               it.custom_show_target_price_to_supplier ??
               rfq.custom_show_target_price_to_supplier
             );
             const dept =
               it.custom_department_requested_qty != null &&
-              Number.isFinite(Number(it.custom_department_requested_qty))
+                Number.isFinite(Number(it.custom_department_requested_qty))
                 ? Number(it.custom_department_requested_qty)
                 : Number(it.qty) || 0;
             const wh =
               it.custom_warehouse_available_qty != null &&
-              Number.isFinite(Number(it.custom_warehouse_available_qty))
+                Number.isFinite(Number(it.custom_warehouse_available_qty))
                 ? Number(it.custom_warehouse_available_qty)
                 : null;
             const final =
               it.custom_procurement_final_qty != null &&
-              Number.isFinite(Number(it.custom_procurement_final_qty))
+                Number.isFinite(Number(it.custom_procurement_final_qty))
                 ? Number(it.custom_procurement_final_qty)
                 : Number(it.qty) || 0;
+            const lineTotal = hasTarget ? final * displayTarget : null;
+
             return (
-              <tr key={key} className="bg-[var(--rfq-surface)]">
-                <td className="px-4 py-2.5">
-                  <div className={`${mono} font-semibold text-[var(--rfq-text)]`}>
+              <tr key={key} className="bg-white hover:bg-neutral-50/50 transition-colors">
+                <td className="px-3.5 py-2.5">
+                  <div className={`${mono} font-semibold text-neutral-900`}>
                     {it.item_code}
                   </div>
-                  <div className="text-[12px] text-[var(--rfq-text-soft)]">
+                  <div className="text-[11px] text-neutral-500">
                     {it.item_name || it.description || "—"}
                   </div>
                 </td>
-                <td className={`px-4 py-2.5 text-right ${mono} tabular-nums`}>
+                <td className={`px-3.5 py-2.5 text-right ${mono} tabular-nums text-neutral-600`}>
                   {dept}
                 </td>
-                <td className={`px-4 py-2.5 text-right ${mono} tabular-nums`}>
+                <td className={`px-3.5 py-2.5 text-right ${mono} tabular-nums text-neutral-500`}>
                   {wh == null ? "—" : wh}
                 </td>
                 <td
-                  className={`px-4 py-2.5 text-right font-semibold ${mono} tabular-nums text-[var(--rfq-text)]`}
+                  className={`px-3.5 py-2.5 text-right font-semibold ${mono} tabular-nums text-neutral-900`}
                 >
                   {final}
                 </td>
-                <td className={`px-4 py-2.5 ${mono}`}>{it.uom || "—"}</td>
-                <td className="px-4 py-2.5 text-[12px] text-[var(--rfq-text-soft)]">
+                <td className={`px-3.5 py-2.5 ${mono} text-neutral-600`}>{it.uom || "—"}</td>
+                <td className="px-3.5 py-2.5 text-[11px] text-neutral-500 max-w-[180px] truncate" title={it.custom_qty_change_reason || undefined}>
                   {it.custom_qty_change_reason?.trim() || "—"}
                 </td>
-                <td className={`px-4 py-2.5 text-right ${mono} tabular-nums`}>
+                <td className={`px-3.5 py-2.5 text-right ${mono} tabular-nums text-neutral-800`}>
                   {hasTarget ? formatCurrency(displayTarget) : "—"}
                 </td>
-                <td className="px-4 py-2.5 text-center text-[13px] text-[var(--rfq-text)]">
-                  {showToSupplier ? "Yes" : "No"}
+                <td className="px-3.5 py-2.5 text-center">
+                  <span
+                    className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${showToSupplier
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : "bg-neutral-100 text-neutral-500"
+                      }`}
+                  >
+                    {showToSupplier ? "Yes" : "No"}
+                  </span>
                 </td>
-                <td className={`px-4 py-2.5 ${mono}`}>
+                <td className={`px-3.5 py-2.5 ${mono} text-neutral-600 text-xs`}>
                   {formatDate(it.schedule_date)}
+                </td>
+                <td className={`px-3.5 py-2.5 text-right font-semibold ${mono} tabular-nums text-neutral-900`}>
+                  {lineTotal != null && lineTotal > 0 ? formatCurrency(lineTotal) : "—"}
                 </td>
               </tr>
             );
           })}
         </tbody>
+        {totalEstimatedAmount > 0 && (
+          <tfoot className="border-t border-neutral-200/80 bg-neutral-50/50">
+            <tr>
+              <td colSpan={9} className="px-3.5 py-2 text-right text-xs font-semibold text-neutral-600">
+                Total Estimated RFQ Value:
+              </td>
+              <td className={`px-3.5 py-2 text-right font-bold ${mono} tabular-nums text-neutral-900`}>
+                {formatCurrency(totalEstimatedAmount)}
+              </td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );
 }
 
-/* ── Main layout ────────────────────────────────────────────────────────── */
+/* ── Main enterprise layout ─────────────────────────────────────────────── */
 
 export default function RFQDetailEnterpriseLayout(
   props: RFQDetailEnterpriseLayoutProps,
@@ -683,11 +736,11 @@ export default function RFQDetailEnterpriseLayout(
     estimatedBudget,
     totalQty,
     workflow,
-    timeline,
     supplierCount,
     quotedCount,
     respondedCount,
     declinedCount,
+    awaitingCount: propAwaitingCount,
     responseRate,
     lowestQuote,
     avgQuote,
@@ -705,16 +758,14 @@ export default function RFQDetailEnterpriseLayout(
     aiLoading,
     aiButtonMode,
     hasQuotations,
-    hasAnthropicKey,
-  canCompareQuotations,
-  canViewQuotations,
-  canInviteMoreSuppliers,
-  showSubmitRFQ,
-  submittingRFQ,
-  creatingPO,
-  aiNeedsRerun,
-  aiStaleSource = "quotation",
-  onRerunAiAnalysis,
+    canCompareQuotations,
+    canViewQuotations,
+    canInviteMoreSuppliers,
+    submittingRFQ,
+    creatingPO,
+    aiNeedsRerun,
+    aiStaleSource = "quotation",
+    onRerunAiAnalysis,
     localQuotes,
     declineBySupplier,
     supplierAnalysisRows,
@@ -730,20 +781,26 @@ export default function RFQDetailEnterpriseLayout(
     onViewAnalysis,
     onReAnalyze,
     onCreatePO,
-  onPrint,
-  onExportPdf,
-  onInviteMoreSuppliers,
-  pendingInvitationSupplierIds,
-    resolveSupplierStatus,
-    supplierStatusTone,
+    onPrint,
+    onExportPdf,
+    onInviteMoreSuppliers,
+    pendingInvitationSupplierIds,
     quoteForSupplier,
     rejectionBanners,
     reverseBiddingSlot,
     quoteRoundsSlot,
     checkBudgetModal,
     modals,
+    budgetValidation,
+    onRaiseBudgetRequest,
   } = props;
 
+<<<<<<< HEAD
+  const awaitingCount =
+    propAwaitingCount ?? Math.max(0, supplierCount - respondedCount);
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const hasSubmittedPrices = Array.from(localQuotes.values()).some((quote) =>
     isSubmittedQuoteAmount(quote.total),
   );
@@ -798,8 +855,12 @@ export default function RFQDetailEnterpriseLayout(
   const focusSavings = isSubmittedQuoteAmount(focusAnalysis?.grand_total)
     ? Math.max(0, highestSubmittedQuote - focusAnalysis.grand_total) : 0;
 
+<<<<<<< HEAD
+  const confidence = focusScore ? Math.round(focusScore.score) : 0;
+=======
   const confidence =
     focusScore ? Math.round(focusScore.score) : 0;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   const bullets = useMemo(
     () =>
@@ -813,7 +874,10 @@ export default function RFQDetailEnterpriseLayout(
         financeOk: workflow.financeApproved,
         rank: focusScore?.rank ?? focusAnalysis?.rank,
         strengths: focusDecision?.strengths,
+<<<<<<< HEAD
+=======
         reason: focusReason,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       }),
     [
       copilotHasAnalysis,
@@ -826,7 +890,10 @@ export default function RFQDetailEnterpriseLayout(
       focusScore,
       focusAnalysis,
       focusDecision,
+<<<<<<< HEAD
+=======
       focusReason,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     ],
   );
 
@@ -849,7 +916,6 @@ export default function RFQDetailEnterpriseLayout(
     resolvedSelectedSupplier,
     recommendedSupplierLabel,
     copilotHasAnalysis,
-    focusScore,
     hasQuotations,
   ]);
 
@@ -867,10 +933,310 @@ export default function RFQDetailEnterpriseLayout(
     ? (respondedCount / supplierCount) * 100
     : 0;
 
+  const isDraft =
+    rfq.docstatus === 0 ||
+    (rfq.status ?? "").toLowerCase() === "draft" ||
+    rfq.docstatus === undefined;
+
+  // Requirement: Ready to Submit state locks direct editing
+  const isReadyToSubmit = isDraft && budgetValidation?.status === "Validated";
+
+  // Requirement 1, 2, 3 & 7: Show Edit only in editable draft before budget validation
+  const canEdit =
+    (props.canEditRFQ !== undefined
+      ? props.canEditRFQ
+      : (!isReadOnly && isDraft)) && !isReadyToSubmit;
+
+  // ── Authoritative Status Badge (EXACTLY ONE primary status badge) ─────────
+  const authoritativeStatus = useMemo(() => {
+    if (poExists || isCompleted) {
+      return { label: "Completed", tone: "green" as const };
+    }
+    if (hasSelectedSupplier) {
+      return { label: "Supplier Selected", tone: "teal" as const };
+    }
+    if (copilotHasAnalysis) {
+      return { label: "Evaluated", tone: "blue" as const };
+    }
+    if (quotedCount > 0) {
+      return { label: "Quotations Received", tone: "blue" as const };
+    }
+    if (!isDraft) {
+      return { label: "Awaiting Quotations", tone: "blue" as const };
+    }
+    if (budgetValidation?.status === "Insufficient") {
+      return { label: "Budget Shortfall", tone: "amber" as const };
+    }
+    if (budgetValidation?.status === "Validated") {
+      return { label: "Ready to Submit", tone: "green" as const };
+    }
+    return { label: "Draft", tone: "neutral" as const };
+  }, [
+    poExists,
+    isCompleted,
+    hasSelectedSupplier,
+    copilotHasAnalysis,
+    quotedCount,
+    isDraft,
+    rfq.items,
+    budgetValidation?.status,
+  ]);
+
+  // ── Header Right Primary Action (EXACTLY ONE prominent button) ───────────
+  const headerPrimaryAction = useMemo(() => {
+    if (isReadOnly) return null;
+
+    if (poExists && poName && poName !== "—") {
+      return {
+        label: "View Purchase Order",
+        onClick: () => {
+          window.location.href = `/p2p/purchase-orders/${encodeURIComponent(poName)}`;
+        },
+        icon: ShoppingCart,
+        loading: false,
+        disabled: false,
+      };
+    }
+
+    if (hasSelectedSupplier) {
+      if (!canCreatePO) return null;
+      return {
+        label: "Generate Purchase Order",
+        onClick: () => {
+          if (focusEligibility?.awardEligible !== false) onCreatePO();
+        },
+        icon: ShoppingCart,
+        loading: creatingPO,
+        disabled: creatingPO || focusEligibility?.awardEligible === false,
+        title: focusEligibility?.awardIneligibilityReason,
+      };
+    }
+
+    if (isDraft && budgetValidation?.status === "Insufficient") {
+      return {
+        label: "Request Additional Budget",
+        onClick: onRaiseBudgetRequest || onCheckBudget,
+        icon: FilePlus,
+        loading: false,
+        disabled: false,
+      };
+    }
+
+    if (isDraft && budgetValidation?.status === "Validated") {
+      const hasItems = (rfq.items?.length ?? 0) > 0;
+      const isEligible = hasItems && !isReadOnly;
+      return {
+        label: submittingRFQ ? "Submitting RFQ..." : "Submit RFQ",
+        onClick: onSubmitRFQ,
+        icon: Send,
+        loading: submittingRFQ,
+        disabled: submittingRFQ || !isEligible,
+        title: !hasItems
+          ? "Add at least one item before submitting RFQ."
+          : isReadOnly
+            ? "Read-only view."
+            : undefined,
+      };
+    }
+
+    if (isDraft) {
+      return {
+        label: "Check Budget",
+        onClick: onCheckBudget,
+        icon: Wallet,
+        loading: false,
+        disabled: false,
+      };
+    }
+
+    if (quotedCount > 0 && !copilotHasAnalysis) {
+      return {
+        label: "Run AI Analysis",
+        onClick: onPerformAnalysis,
+        icon: Sparkles,
+        loading: aiLoading,
+        disabled: !aiReady || aiLoading,
+      };
+    }
+
+    if (copilotHasAnalysis && !hasSelectedSupplier) {
+      return {
+        label: "View AI Report",
+        onClick: onViewAnalysis,
+        icon: Sparkles,
+        loading: false,
+        disabled: false,
+      };
+    }
+
+    return null;
+  }, [
+    isReadOnly,
+    poExists,
+    poName,
+    hasSelectedSupplier,
+    focusEligibility,
+    onCreatePO,
+    creatingPO,
+    canCreatePO,
+    isDraft,
+    rfq.items,
+    budgetValidation?.status,
+    onRaiseBudgetRequest,
+    onCheckBudget,
+    onSubmitRFQ,
+    submittingRFQ,
+    quotedCount,
+    copilotHasAnalysis,
+    onPerformAnalysis,
+    aiLoading,
+    aiReady,
+    onViewAnalysis,
+    canInviteMoreSuppliers,
+    onInviteMoreSuppliers,
+  ]);
+
+  // Stepper stages input for backend synchronization
+  const stepperStages = useMemo(() => {
+    if (workflow.businessStages && workflow.businessStages.length === 7) {
+      return workflow.businessStages;
+    }
+    return deriveRfqBusinessStepperStages({
+      documentStatus: isDraft ? "Draft" : "Submitted",
+      rfqStatus: rfq.status ?? "Draft",
+      transactionDate: formatDate(rfq.transaction_date),
+      supplierCount,
+      respondedCount: quotedCount,
+      hasQuotations,
+      hasAnalysis: copilotHasAnalysis,
+      recommendedSupplier: recommendedSupplierLabel,
+      selectedSupplier: hasSelectedSupplier ? resolvedSelectedSupplier : null,
+      poExists,
+      poName,
+      canCreatePO,
+      budgetStatus: budgetValidation?.status ?? (isDraft ? "Pending" : "Validated"),
+      budgetValidated: budgetValidation?.status === "Validated",
+      budgetValidatedAt: budgetValidation?.validatedAt,
+      budgetAvailable: budgetValidation?.availableBudget,
+      budgetRequired: budgetValidation?.rfqAmount || estimatedBudget,
+      budgetShortfall: budgetValidation?.shortfall,
+    }).businessStages;
+  }, [
+    workflow.businessStages,
+    isDraft,
+    rfq.status,
+    rfq.transaction_date,
+    supplierCount,
+    quotedCount,
+    hasQuotations,
+    copilotHasAnalysis,
+    recommendedSupplierLabel,
+    hasSelectedSupplier,
+    resolvedSelectedSupplier,
+    poExists,
+    poName,
+    canCreatePO,
+    budgetValidation,
+    estimatedBudget,
+  ]);
+
+  const actionGuidance = useMemo(() => {
+    if (workflow.actionGuidance) return workflow.actionGuidance;
+    return deriveRfqBusinessStepperStages({
+      documentStatus: isDraft ? "Draft" : "Submitted",
+      rfqStatus: rfq.status ?? "Draft",
+      transactionDate: formatDate(rfq.transaction_date),
+      supplierCount,
+      respondedCount: quotedCount,
+      hasQuotations,
+      hasAnalysis: copilotHasAnalysis,
+      recommendedSupplier: recommendedSupplierLabel,
+      selectedSupplier: hasSelectedSupplier ? resolvedSelectedSupplier : null,
+      poExists,
+      poName,
+      canCreatePO,
+      budgetStatus: budgetValidation?.status ?? (isDraft ? "Pending" : "Validated"),
+      budgetValidated: budgetValidation?.status === "Validated",
+      budgetValidatedAt: budgetValidation?.validatedAt,
+      budgetAvailable: budgetValidation?.availableBudget,
+      budgetRequired: budgetValidation?.rfqAmount || estimatedBudget,
+      budgetShortfall: budgetValidation?.shortfall,
+    }).actionGuidance;
+  }, [
+    workflow.actionGuidance,
+    isDraft,
+    rfq.status,
+    rfq.transaction_date,
+    supplierCount,
+    quotedCount,
+    hasQuotations,
+    copilotHasAnalysis,
+    recommendedSupplierLabel,
+    hasSelectedSupplier,
+    resolvedSelectedSupplier,
+    poExists,
+    poName,
+    canCreatePO,
+    budgetValidation,
+    estimatedBudget,
+  ]);
+
+  const handleStepperPrimaryAction = (actionType: string) => {
+    switch (actionType) {
+      case "check_budget":
+        if (budgetValidation?.status === "Insufficient") {
+          (onRaiseBudgetRequest || onCheckBudget)();
+        } else {
+          onCheckBudget();
+        }
+        break;
+      case "submit_rfq":
+        onSubmitRFQ();
+        break;
+      case "invite_suppliers":
+      case "awaiting_quotations": {
+        const el = document.getElementById("supplier-quotations-section");
+        el?.scrollIntoView({ behavior: "smooth" });
+        break;
+      }
+      case "run_ai":
+        onPerformAnalysis();
+        break;
+      case "select_supplier":
+        if (canCompareQuotations) {
+          onCompareQuotations();
+        } else {
+          const el = document.getElementById("supplier-quotations-section");
+          el?.scrollIntoView({ behavior: "smooth" });
+        }
+        break;
+      case "create_po":
+        onCreatePO();
+        break;
+      case "completed":
+        if (poName && poName !== "—") {
+          window.location.href = `/p2p/purchase-orders/${encodeURIComponent(poName)}`;
+        }
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleStepperSecondaryAction = (action: string) => {
+    if (action === "check_budget" || action === "recheck_budget") {
+      onCheckBudget();
+    } else if (action === "edit" && canEdit) {
+      window.location.href = `/sourcing/rfqs/${encodeURIComponent(rfq.name)}/edit`;
+    }
+  };
+
+  const hasMr = materialRequestLabel && materialRequestLabel !== "—";
+
   return (
     <div className="rfq-detail-ds -mx-1 rounded-[var(--rfq-radius-card)] px-1 pb-8 pt-1 md:px-0">
       {isReadOnly && (
-        <div className="mb-4 rounded-[var(--rfq-radius-card)] border border-[var(--rfq-accent)]/30 bg-[var(--rfq-accent-soft)] px-3 py-2 text-[13px] text-[var(--rfq-accent)]">
+        <div className="mb-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-medium text-primary-800">
           Read-only view. Use Legal Reviews to approve or reject.
         </div>
       )}
@@ -878,14 +1244,14 @@ export default function RFQDetailEnterpriseLayout(
       {rejectionBanners}
 
       {aiNeedsRerun && !procurementFinalized && !hasSelectedSupplier ? (
-        <div className="mb-4 flex flex-col gap-3 rounded-[var(--rfq-radius-card)] border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-3 flex flex-col gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-amber-900">
+            <p className="text-xs font-semibold text-amber-900">
               {aiStaleSource === "invite"
                 ? "New supplier(s) invited."
                 : "New supplier quotation received."}
             </p>
-            <p className="mt-0.5 text-[12px] text-amber-800">
+            <p className="text-[11px] text-amber-800">
               {aiStaleSource === "invite"
                 ? "AI recommendation will update after new quotations are received."
                 : "AI recommendation needs to be recalculated before award."}
@@ -899,74 +1265,74 @@ export default function RFQDetailEnterpriseLayout(
       ) : null}
 
       <div className={stack}>
-        {/* ── Top bar / header ── */}
+        {/* ── Section A: Compact RFQ Header (Primary Identity & Metadata) ── */}
         <header className={`${card} p-4 md:p-5`}>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h1
-                  className={`${mono} text-[26px] font-semibold leading-tight text-[var(--rfq-text)] md:text-[28px]`}
+                  className={`${mono} text-2xl font-bold tracking-tight text-neutral-900 md:text-[26px]`}
                 >
                   {rfq.name}
                 </h1>
-                {isCompleted ? (
-                  <Badge tone="green">Completed</Badge>
-                ) : (
-                  <StatusBadge status={rfq.status ?? "Draft"} />
-                )}
-                <Badge tone="blue">{workflow.currentStage}</Badge>
+                {/* EXACTLY ONE authoritative status badge */}
+                <Badge tone={authoritativeStatus.tone}>
+                  {authoritativeStatus.label}
+                </Badge>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {canInviteMoreSuppliers ? (
-                <Btn onClick={onInviteMoreSuppliers}>
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Invite More Suppliers
-                </Btn>
-              ) : null}
-              {poExists && poName && poName !== "—" && (
+
+            {/* Header Right Action Area */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Secondary utility actions */}
+              {canEdit && (
                 <Btn
-                  variant="primary"
-                  href={`/p2p/purchase-orders/${encodeURIComponent(poName)}`}
+                  variant="secondary"
+                  href={`/sourcing/rfqs/${encodeURIComponent(rfq.name)}/edit`}
+                  title="Edit RFQ"
                 >
-                  View Purchase Order
+                  <Edit3 className="h-3.5 w-3.5 text-neutral-500" />
+                  Edit
                 </Btn>
               )}
               {canCompareQuotations && (
-                <Btn onClick={onCompareQuotations}>
-                  <Scale className="h-3.5 w-3.5" />
+                <Btn onClick={onCompareQuotations} variant="secondary">
+                  <Scale className="h-3.5 w-3.5 text-neutral-500" />
                   Compare
                 </Btn>
               )}
-              <Btn variant="ghost" onClick={onExportPdf}>
-                <FileText className="h-3.5 w-3.5" />
+              <Btn variant="secondary" onClick={onExportPdf}>
+                <FileText className="h-3.5 w-3.5 text-neutral-500" />
                 PDF
               </Btn>
-              <Btn variant="ghost" onClick={onPrint}>
-                <Printer className="h-3.5 w-3.5" />
+              <Btn variant="secondary" onClick={onPrint}>
+                <Printer className="h-3.5 w-3.5 text-neutral-500" />
                 Print
               </Btn>
-              {showSubmitRFQ && (
-                <>
-                  <Btn onClick={onCheckBudget}>Check Budget</Btn>
-                  <Btn
-                    variant="primary"
-                    onClick={onSubmitRFQ}
-                    disabled={submittingRFQ}
-                  >
-                    {submittingRFQ ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : null}
-                    Submit RFQ
-                  </Btn>
-                </>
+
+              {/* EXACTLY ONE prominent primary action */}
+              {headerPrimaryAction && (
+                <button
+                  type="button"
+                  onClick={headerPrimaryAction.onClick}
+                  disabled={headerPrimaryAction.disabled}
+                  title={headerPrimaryAction.title}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs sm:text-[13px] font-semibold text-white shadow-2xs hover:bg-primary-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {headerPrimaryAction.loading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <headerPrimaryAction.icon className="h-3.5 w-3.5" />
+                  )}
+                  <span>{headerPrimaryAction.label}</span>
+                </button>
               )}
             </div>
           </div>
 
-          {/* Meta strip — 3 cols from ~768px */}
+          {/* Metadata Grid */}
           <div
-            className={`mt-4 grid grid-cols-2 border-t border-[var(--rfq-border)] pt-4 ${gap} sm:grid-cols-3 lg:grid-cols-6`}
+            className={`mt-3.5 grid grid-cols-2 border-t border-neutral-100 pt-3.5 ${gap} sm:grid-cols-3 lg:grid-cols-6`}
           >
             <Field label="Company">{companyLabel}</Field>
             <Field label="Department">{departmentLabel}</Field>
@@ -980,35 +1346,74 @@ export default function RFQDetailEnterpriseLayout(
             <Field label="Currency" monoValue>
               {currencyLabel}
             </Field>
-            <Field label="MR" monoValue>
-              {materialRequestLabel}
+            <Field label="Linked MR" monoValue>
+              {hasMr ? (
+                <Link
+                  to={`/procurement/material-requests/${encodeURIComponent(materialRequestLabel)}`}
+                  className="text-primary-700 hover:underline font-semibold"
+                >
+                  {materialRequestLabel}
+                </Link>
+              ) : (
+                "—"
+              )}
             </Field>
-            <Field label="Selected supplier">
+            <Field label="Required Delivery" monoValue>
+              {expectedDelivery}
+            </Field>
+            <Field label="Selected Supplier">
               {hasSelectedSupplier ? resolvedSelectedSupplier : "—"}
             </Field>
-            <Field label="Award value" monoValue>
+            <Field label="Award Value" monoValue>
               {selectedSupplierTotal > 0
                 ? formatCurrency(selectedSupplierTotal)
                 : "—"}
             </Field>
-            <Field label="PO status">
-              <Badge
-                tone={
-                  poExists ? "green" : poStatus === "Ready" ? "blue" : "neutral"
-                }
-              >
-                {poStatus}
-              </Badge>
+            <Field label="PO Status">
+              {poExists && poName && poName !== "—" ? (
+                <Link
+                  to={`/p2p/purchase-orders/${encodeURIComponent(poName)}`}
+                  className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline text-xs"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {poName}
+                </Link>
+              ) : (
+                <Badge
+                  tone={
+                    poExists ? "green" : poStatus === "Ready" ? "blue" : "neutral"
+                  }
+                >
+                  {poStatus}
+                </Badge>
+              )}
             </Field>
-            <Field label="Delivery" monoValue>
-              {expectedDelivery}
-            </Field>
-            <Field label="Next approver">{workflow.nextApprover}</Field>
+            <Field label="Next Approver">{workflow.nextApprover || "—"}</Field>
           </div>
         </header>
 
-        {/* ── AI recommendation ── */}
+        {/* ── Section B: Compact 5-Stage Progress & Next Action Banner ── */}
+        <RfqWorkflowStepper
+          stages={stepperStages}
+          guidance={actionGuidance}
+          onPrimaryAction={handleStepperPrimaryAction}
+          onSecondaryAction={handleStepperSecondaryAction}
+          isLoading={submittingRFQ || creatingPO || aiLoading}
+          disabled={isReadOnly}
+          budgetValidation={budgetValidation}
+          supplierCount={supplierCount}
+          quotedCount={quotedCount}
+          deadlineDisplay={validTillDisplay}
+          selectedSupplierName={hasSelectedSupplier ? resolvedSelectedSupplier : null}
+          poName={poExists ? poName : null}
+          canCreatePO={canCreatePO}
+        />
+
+        {/* ── Section C: Clean RFQ Items Table ── */}
         <section className={`${card} overflow-hidden`}>
+<<<<<<< HEAD
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 bg-neutral-50/50 px-4 py-2.5 sm:px-5">
+=======
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rfq-border)] px-4 py-3 md:px-5">
             <h2 className={sectionTitle}>AI evaluation</h2>
             <div className="flex flex-wrap gap-2">
@@ -1142,108 +1547,50 @@ export default function RFQDetailEnterpriseLayout(
             </div>
 
             {/* (c) decision checklist */}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             <div>
-              <div className={labelCls}>Decision summary</div>
-              <ul className="mt-2 space-y-2">
-                {bullets.map((b) => (
-                  <li
-                    key={b}
-                    className="flex items-start gap-2.5 text-[13px] text-[var(--rfq-text)]"
-                  >
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--rfq-success-soft)] text-[var(--rfq-success)]">
-                      <Check className="h-3 w-3" strokeWidth={3} />
-                    </span>
-                    {b}
-                  </li>
-                ))}
-              </ul>
-              {!procurementFinalized &&
-                !hasQuotations &&
-                !hasSelectedSupplier && (
-                  <p className="mt-3 text-[12px] text-[var(--rfq-text-soft)]">
-                    Available after quotations are submitted.
-                  </p>
-                )}
-              {!procurementFinalized &&
-                hasQuotations &&
-                hasAnthropicKey &&
-                !aiReady &&
-                !hasSelectedSupplier && (
-                  <p className="mt-3 text-[12px] text-[var(--rfq-text-soft)]">
-                    Need at least 2 quotations.
-                  </p>
-                )}
-              {!procurementFinalized &&
-                hasQuotations &&
-                !hasAnthropicKey &&
-                !hasSelectedSupplier && (
-                  <p className="mt-3 text-[12px] text-[var(--rfq-text-soft)]">
-                    Local comparison will be used.
-                  </p>
-                )}
-            </div>
-          </div>
-
-          <div className="border-t border-[var(--rfq-border)] bg-[var(--rfq-accent-soft)] px-4 py-3 text-[13px] text-[var(--rfq-accent)] md:px-5">
-            {recommendationFooter}
-          </div>
-        </section>
-
-        {/* ── KPIs ── */}
-        <section
-          className={`grid grid-cols-2 ${gap} sm:grid-cols-4 xl:grid-cols-8`}
-        >
-          <Kpi label="Items">{rfq.items?.length ?? 0}</Kpi>
-          <Kpi label="Suppliers invited">{supplierCount}</Kpi>
-          <Kpi label="Quoted">{quotedCount}</Kpi>
-          <Kpi label="Responded">{respondedCount}</Kpi>
-          <Kpi label="Declined">{declinedCount}</Kpi>
-          <Kpi label="Response rate">{responseRate}%</Kpi>
-          <Kpi label="Total qty">
-            {Number.isFinite(totalQty) ? totalQty : "—"}
-          </Kpi>
-          <Kpi label="Est. budget">
-            {estimatedBudget > 0 ? formatCurrency(estimatedBudget) : "—"}
-          </Kpi>
-        </section>
-
-        {/* ── Procurement Status ── */}
-        <WorkflowBar steps={timeline} />
-
-        {quoteRoundsSlot}
-
-        {/* ── Items ── */}
-        <section className={`${card} overflow-hidden`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rfq-border)] px-4 py-3 md:px-5">
-            <div>
-              <h2 className={sectionTitle}>Items</h2>
-              <p className="mt-0.5 text-[12px] text-[var(--rfq-text-soft)]">
-                Procurement Final Qty is sent to suppliers. Department Requested
-                and Warehouse Available are internal history only.
+              <h2 className={sectionTitle}>RFQ Items</h2>
+              <p className="text-[11px] text-neutral-500">
+                Procurement Final Qty is sent to suppliers. Department Requested and Warehouse Available are audit history.
               </p>
             </div>
-            <span className={`${mono} text-[13px] text-[var(--rfq-text-soft)]`}>
-              {rfq.items?.length ?? 0} lines
+            <span className={`${mono} text-xs font-medium text-neutral-600`}>
+              {rfq.items?.length ?? 0} line{(rfq.items?.length ?? 0) === 1 ? "" : "s"} · {Number.isFinite(totalQty) ? totalQty : 0} total units
             </span>
           </div>
           {!rfq.items?.length ? (
-            <div className="p-6">
-              <EmptyState title="No items" description="This RFQ has no line items." />
+            <div className="p-6 text-center text-xs text-neutral-500">
+              This RFQ has no line items.
             </div>
           ) : (
             <ItemsWithTargetPrice rfq={rfq} />
           )}
         </section>
 
-        {/* ── Supplier quotations ── */}
-        <section className={`${card} p-4 md:p-5`}>
+        {/* ── Section D: Budget Information (Compact) ── */}
+        <RfqBudgetValidationCard
+          status={budgetValidation?.status ?? (isDraft ? "Pending" : "Validated")}
+          rfqAmount={budgetValidation?.rfqAmount ?? estimatedBudget}
+          availableBudget={budgetValidation?.availableBudget ?? 0}
+          shortfall={budgetValidation?.shortfall ?? 0}
+          validatedAt={budgetValidation?.validatedAt}
+          matchedBudgetsCount={budgetValidation?.matchedBudgetsCount}
+          scopeLabel={budgetValidation?.scopeLabel}
+          isDraft={isDraft}
+          onCheckBudget={onCheckBudget}
+          onRaiseBudgetRequest={onRaiseBudgetRequest}
+        />
+
+        {/* ── Section E: Supplier Invitations & Quotations ── */}
+        <section id="supplier-quotations-section" className={`${card} p-4 md:p-5`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className={sectionTitle}>Supplier quotations</h2>
-            <div className="flex items-center gap-3">
-              <span className={`${mono} text-[13px] text-[var(--rfq-text-soft)]`}>
-                {supplierCount} invited · {quotedCount} quoted
-                {declinedCount > 0 ? ` · ${declinedCount} declined` : ""}
-              </span>
+            <div>
+              <h2 className={sectionTitle}>Supplier Invitations & Quotations</h2>
+              <p className="text-[11px] text-neutral-500">
+                Track supplier responses and quotation submissions. Manage invitations and rounds through Quote Round History below.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
               {canCompareQuotations && (
                 <Btn onClick={onCompareQuotations}>
                   <Scale className="h-3.5 w-3.5" />
@@ -1253,14 +1600,36 @@ export default function RFQDetailEnterpriseLayout(
             </div>
           </div>
 
-          {!isCompleted && (
-            <p className="mb-3 text-[13px] text-[var(--rfq-text-soft)]">
-              Quote amounts stay hidden until AI analysis is complete.
-            </p>
+          {/* Compact Top Response Summary Pills */}
+          <div className="mb-3.5 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-700">
+              <span className="text-neutral-500 font-normal">Invited:</span> {supplierCount}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+              <span className="text-emerald-600 font-normal">Received:</span> {quotedCount}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+              <span className="text-amber-600 font-normal">Pending:</span> {awaitingCount}
+            </span>
+            {declinedCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-semibold text-neutral-600">
+                <span className="text-neutral-400 font-normal">Declined:</span> {declinedCount}
+              </span>
+            )}
+          </div>
+
+          {/* Informational notice when 0 quotations received */}
+          {quotedCount === 0 && (
+            <div className="mb-3.5 flex items-center gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/70 p-3 text-xs text-sky-900">
+              <Clock className="h-4 w-4 text-sky-600 shrink-0" />
+              <span>
+                <strong>Waiting for supplier quotations.</strong> AI evaluation will be available once the configured quotation requirements are met.
+              </span>
+            </div>
           )}
 
           {quotesQueryError ? (
-            <div className="rounded-[var(--rfq-radius-card)] border border-[var(--rfq-danger)]/30 bg-[var(--rfq-danger-soft)] px-3 py-2 text-[13px] text-[var(--rfq-danger)]">
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {quotesQueryErrorMessage ||
                 "Could not load supplier quotations."}{" "}
               <button
@@ -1273,34 +1642,84 @@ export default function RFQDetailEnterpriseLayout(
             </div>
           ) : null}
 
+          {/* Supplier cards */}
           <div className={`grid ${gap} sm:grid-cols-2 xl:grid-cols-3`}>
             {(rfq.suppliers ?? []).map((s) => {
               const quote = quoteForSupplier(localQuotes, s.supplier);
               const decline = declineBySupplier.get(
                 (s.supplier ?? "").toLowerCase(),
               );
-              const status = resolveSupplierStatus(
-                s,
-                !!quote,
-                rfq.valid_till || undefined,
-                !!decline,
-                pendingInvitationSupplierIds.has(normKey(s.supplier)) ||
-                  pendingInvitationSupplierIds.has(normKey(s.supplier_name)),
+              const hasQuote = Boolean(quote);
+              const hasDecline = Boolean(decline);
+              const isPendingInvite =
+                !hasQuote &&
+                !hasDecline &&
+                (isDraft ||
+                  pendingInvitationSupplierIds.has(normKey(s.supplier)) ||
+                  pendingInvitationSupplierIds.has(normKey(s.supplier_name)));
+
+              const invitationStatus = hasQuote || hasDecline
+                ? "Delivered"
+                : isPendingInvite
+                  ? "Pending"
+                  : "Sent";
+
+              const invitationSentDate = isDraft
+                ? "Pending submission"
+                : rfq.transaction_date
+                  ? formatDate(rfq.transaction_date)
+                  : "Sent";
+
+              const responseDeadline = rfq.valid_till
+                ? formatDate(rfq.valid_till)
+                : "—";
+
+              const isExpired = Boolean(
+                rfq.valid_till && new Date(rfq.valid_till).getTime() < Date.now() && !hasQuote,
               );
+
+              const quotationStatus = hasQuote
+                ? ((quote as unknown as { docstatus?: number })?.docstatus === 1 && isSubmittedQuoteAmount(quote?.total))
+                  ? "Validated"
+                  : isSubmittedQuoteAmount(quote?.total)
+                    ? "Received"
+                    : "Incomplete"
+                : hasDecline
+                  ? "Rejected"
+                  : isExpired
+                    ? "Expired"
+                    : "Awaited";
+
+              const quotationSubmissionDate = quote?.sqName
+                ? (quote as { transaction_date?: string }).transaction_date
+                  ? formatDate((quote as { transaction_date?: string }).transaction_date)
+                  : "Received"
+                : "—";
+
               const isWinner =
                 hasSelectedSupplier &&
                 (normKey(s.supplier) === normKey(resolvedSelectedSupplier) ||
                   normKey(s.supplier_name) ===
-                    normKey(resolvedSelectedSupplier));
+                  normKey(resolvedSelectedSupplier));
+
               const scoreEntry =
+<<<<<<< HEAD
+                (quote?.supplier === s.supplier
+                  ? displayScores.get(`quotation:${quote.sqName}`)
+                  : undefined) ?? displayScores.get(`supplier:${s.supplier}`);
+
+              const score = hasQuote ? scoreEntry?.score ?? null : null;
+              const rank = hasQuote ? scoreEntry?.rank ?? null : null;
+=======
                 (quote?.supplier === s.supplier ? displayScores.get(`quotation:${quote.sqName}`) : undefined) ??
                 displayScores.get(`supplier:${s.supplier}`);
               const hasSubmittedQuote = Boolean(quote);
               const score = hasSubmittedQuote ? scoreEntry?.score ?? null : null;
               const rank = hasSubmittedQuote ? scoreEntry?.rank ?? null : null;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               const deliveryDays = quote
                 ? [...quote.byItem.values()].find((v) => v.delivery_days)
-                    ?.delivery_days
+                  ?.delivery_days
                 : undefined;
               const showAmounts = canCompareQuotations && !!quote;
 
@@ -1308,28 +1727,37 @@ export default function RFQDetailEnterpriseLayout(
                 <article
                   key={s.name}
                   data-supplier={s.supplier}
-                  className={`flex h-full flex-col overflow-hidden rounded-[var(--rfq-radius-card)] border ${
-                    isWinner
-                      ? "border-[var(--rfq-teal)] shadow-[var(--rfq-shadow)]"
-                      : "border-[var(--rfq-border)] bg-[var(--rfq-surface)] shadow-[var(--rfq-shadow)]"
-                  }`}
+                  className={`flex h-full flex-col overflow-hidden rounded-xl border ${isWinner
+                    ? "border-teal-400 bg-teal-50/20 shadow-xs ring-2 ring-teal-200"
+                    : "border-neutral-200/80 bg-white shadow-2xs"
+                    }`}
                 >
                   <div
-                    className={`flex items-start justify-between gap-2 px-3 py-3 ${
-                      isWinner ? "bg-[var(--rfq-teal-soft)]" : "bg-[var(--rfq-surface)]"
-                    }`}
+                    className={`flex items-start justify-between gap-2 px-3 py-2.5 border-b border-neutral-100 ${isWinner ? "bg-teal-50/60" : "bg-neutral-50/40"
+                      }`}
                   >
                     <div className="min-w-0">
-                      <div className="truncate text-[15px] font-semibold text-[var(--rfq-text)]">
+                      <div className="truncate text-xs sm:text-[13px] font-semibold text-neutral-900">
                         {s.supplier_name || s.supplier}
                       </div>
                       <div
-                        className={`truncate text-[12px] text-[var(--rfq-text-soft)] ${mono}`}
+                        className={`truncate text-[11px] text-neutral-500 ${mono}`}
                       >
                         {s.supplier}
                       </div>
                     </div>
                     {isWinner ? (
+<<<<<<< HEAD
+                      <Badge tone="teal">Selected Winner</Badge>
+                    ) : hasQuote ? (
+                      <Badge tone={quotationStatus === "Validated" ? "green" : "teal"}>
+                        {quotationStatus === "Validated" ? "Quotation Validated" : "Quotation Received"}
+                      </Badge>
+                    ) : hasDecline ? (
+                      <Badge tone="amber">Declined</Badge>
+                    ) : isPendingInvite ? (
+                      <Badge tone="neutral">Invitation Pending</Badge>
+=======
                       <Badge tone="teal">Selected</Badge>
                     ) : quote ? (
                       <Badge tone="green">Submitted ✓</Badge>
@@ -1337,48 +1765,91 @@ export default function RFQDetailEnterpriseLayout(
                       <Badge tone="amber">No quote</Badge>
                     ) : status === "Pending Invitation" ? (
                       <Badge tone="blue">Pending Invitation</Badge>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                     ) : (
-                      <StatusBadge
-                        status={status}
-                        tone={supplierStatusTone(status)}
-                      />
+                      <Badge tone="blue">Invitation Sent</Badge>
                     )}
                   </div>
 
-                  <div className="flex flex-1 items-start gap-3 px-3 py-3">
+                  <div className="flex flex-1 items-start gap-2.5 px-3 py-2.5">
                     <ScoreRing score={score} rank={rank} />
-                    <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-2">
+                    <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-2.5 gap-y-1.5 text-xs">
+                      <Field label="Invitation">
+                        <span
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            invitationStatus === "Delivered"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : invitationStatus === "Sent"
+                                ? "bg-sky-50 text-sky-700"
+                                : "bg-neutral-100 text-neutral-600"
+                          }`}
+                        >
+                          {invitationStatus}
+                        </span>
+                      </Field>
+                      <Field label="Quotation">
+                        <span
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            quotationStatus === "Validated"
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                              : quotationStatus === "Received"
+                                ? "bg-teal-50 text-teal-700"
+                                : quotationStatus === "Rejected"
+                                  ? "bg-rose-50 text-rose-700"
+                                  : quotationStatus === "Incomplete"
+                                    ? "bg-amber-50 text-amber-700"
+                                    : "bg-neutral-100 text-neutral-600"
+                          }`}
+                        >
+                          {quotationStatus}
+                        </span>
+                      </Field>
+                      <Field label="Sent Date" monoValue>
+                        {invitationSentDate}
+                      </Field>
+                      <Field label="Deadline" monoValue>
+                        {responseDeadline}
+                      </Field>
+                      <Field label="Submitted" monoValue>
+                        {quotationSubmissionDate}
+                      </Field>
                       <Field label="Quote" monoValue>
                         {showAmounts
                           ? formatQuoteTotal(
+<<<<<<< HEAD
+                            quote!.total,
+                            quote!.priceStatus,
+                          )
+                          : hasQuote
+                            ? "Protected"
+                            : "—"}
+=======
                               quote!.total,
                               quote!.priceStatus,
                             )
                           : "—"}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                       </Field>
                       <Field label="Delivery" monoValue>
                         {showAmounts && deliveryDays
                           ? `${deliveryDays} days`
                           : "—"}
                       </Field>
-                      <Field label="AI score" monoValue>
-                        {score != null ? score : "—"}
-                      </Field>
-                      <Field label="Rank" monoValue>
-                        {rank != null ? `#${rank}` : "—"}
+                      <Field label="AI / Rank" monoValue>
+                        {score != null ? `${score} (#${rank})` : "—"}
                       </Field>
                     </div>
                   </div>
 
-                  <div className="mt-auto flex flex-wrap gap-2 border-t border-[var(--rfq-border)] px-3 py-3">
+                  <div className="mt-auto flex flex-wrap gap-2 border-t border-neutral-100 px-3 py-2 bg-neutral-50/30">
                     {quote && canViewQuotations && (
                       <Btn
                         variant="ghost"
                         onClick={() => onViewQuotation(quote.sqName)}
                         disabled={!quote.sqName}
-                        className="px-0"
+                        className="px-0 text-xs"
                       >
-                        <Eye className="h-3.5 w-3.5" />
+                        <Eye className="h-3 w-3" />
                         View quotation
                       </Btn>
                     )}
@@ -1386,7 +1857,7 @@ export default function RFQDetailEnterpriseLayout(
                       <Btn
                         variant="ghost"
                         onClick={() => onViewDeclineReason(decline)}
-                        className="px-0"
+                        className="px-0 text-xs"
                       >
                         View reason
                       </Btn>
@@ -1398,15 +1869,175 @@ export default function RFQDetailEnterpriseLayout(
           </div>
         </section>
 
-        {/* ── Selected supplier ── */}
+        {/* ── Section F: AI Evaluation & Recommendations (Only when eligible/quotes exist) ── */}
+        {(quotedCount > 0 || copilotHasAnalysis) && (
+          <section className={`${card} overflow-hidden`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 bg-neutral-50/50 px-4 py-2.5 sm:px-5">
+              <h2 className={sectionTitle}>AI evaluation</h2>
+              <div className="flex flex-wrap gap-2">
+                {aiButtonMode === "finalized" || procurementFinalized ? (
+                  poExists &&
+                  poName &&
+                  poName !== "—" && (
+                    <Btn
+                      variant="primary"
+                      href={`/p2p/purchase-orders/${encodeURIComponent(poName)}`}
+                    >
+                      View Purchase Order
+                    </Btn>
+                  )
+                ) : aiButtonMode === "view_and_rerun" ? (
+                  <>
+                    <Btn variant="primary" onClick={onViewAnalysis}>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      View report
+                    </Btn>
+                    {!isReadOnly && !isCompleted && (
+                      <Btn onClick={onReAnalyze} disabled={aiLoading}>
+                        Re-run
+                      </Btn>
+                    )}
+                  </>
+                ) : (
+                  <Btn
+                    variant="primary"
+                    onClick={onPerformAnalysis}
+                    disabled={!aiReady || aiLoading || isReadOnly}
+                  >
+                    {aiLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    {aiLoading ? "Analyzing…" : "Run AI analysis"}
+                  </Btn>
+                )}
+                {!isReadOnly && hasSelectedSupplier && !poExists && canCreatePO && (
+                  <Btn
+                    onClick={() => {
+                      if (focusEligibility?.awardEligible !== false) onCreatePO();
+                    }}
+                    disabled={creatingPO || focusEligibility?.awardEligible === false}
+                    title={focusEligibility?.awardIneligibilityReason}
+                  >
+                    {creatingPO ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <ShoppingCart className="h-3.5 w-3.5" />
+                    )}
+                    Generate PO
+                  </Btn>
+                )}
+              </div>
+            </div>
+
+            <div className={`grid ${gap} p-4 md:grid-cols-3 md:p-5`}>
+              {/* (a) gauges */}
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wider">
+                  {hasSelectedSupplier
+                    ? "Selected"
+                    : focusEligibility?.awardEligible === false
+                      ? "Top score"
+                      : "AI top-ranked"}
+                </p>
+                <p className="truncate text-sm sm:text-base font-bold text-neutral-900">
+                  {displaySupplier || "—"}
+                </p>
+                <GaugeBar
+                  label="AI score"
+                  valueLabel={focusScore ? `${confidence}/100` : "—"}
+                  pct={focusScore ? confidence : 0}
+                />
+                <GaugeBar
+                  label="Coverage"
+                  valueLabel={`${respondedCount}/${supplierCount}`}
+                  pct={coveragePct}
+                />
+                <Field label="Commercial rank" monoValue>
+                  {focusScore?.rank ? `#${focusScore.rank}` : "—"}
+                </Field>
+              </div>
+
+              {/* (b) bordered stat list */}
+              <div className="rounded-xl border border-neutral-200/80 bg-white">
+                {(
+                  [
+                    ["Risk Level", focusRisk ?? "Unavailable", false],
+                    ["Verdict", focusAnalysis?.verdict ?? "Unavailable", false],
+                    [
+                      "Savings",
+                      focusSavings > 0 ? formatCurrency(focusSavings) : "—",
+                      true,
+                    ],
+                    [
+                      "Lowest Quote",
+                      hasSubmittedPrices ? formatCurrency(lowestQuote) : "—",
+                      true,
+                    ],
+                    [
+                      "Average Quote",
+                      hasSubmittedPrices ? formatCurrency(avgQuote) : "—",
+                      true,
+                    ],
+                    ["Response Rate", `${responseRate}%`, true],
+                    [
+                      "Purchase Order",
+                      poName && poName !== "—" ? poName : poStatus,
+                      Boolean(poName && poName !== "—"),
+                    ],
+                  ] as const
+                ).map(([lbl, val, isMono], i, arr) => (
+                  <div
+                    key={lbl}
+                    className={`flex items-center justify-between gap-3 px-3 py-2 text-xs ${i < arr.length - 1 ? "border-b border-neutral-100" : ""
+                      }`}
+                  >
+                    <span className={labelCls}>{lbl}</span>
+                    <span
+                      className={`text-right font-semibold text-neutral-900 ${isMono ? mono : ""
+                        }`}
+                    >
+                      {val}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* (c) decision summary checklist */}
+              <div>
+                <div className={labelCls}>Decision Summary</div>
+                <ul className="mt-2 space-y-1.5">
+                  {bullets.map((b) => (
+                    <li
+                      key={b}
+                      className="flex items-start gap-2 text-xs text-neutral-800"
+                    >
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                      </span>
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="border-t border-neutral-100 bg-primary-50/50 px-4 py-2.5 text-xs text-primary-900 md:px-5">
+              {recommendationFooter}
+            </div>
+          </section>
+        )}
+
+        {/* ── Section G: Selected Supplier & Award ── */}
         {hasSelectedSupplier && (
           <section className={`${card} p-4 md:p-5`}>
-            <h2 className={`${sectionTitle} mb-3`}>Selected supplier</h2>
+            <h2 className={`${sectionTitle} mb-3`}>Selected Supplier & Award</h2>
             <div
               className={`grid grid-cols-2 ${gap} sm:grid-cols-3 lg:grid-cols-6`}
             >
               <Field label="Supplier">{resolvedSelectedSupplier}</Field>
-              <Field label="Award amount" monoValue>
+              <Field label="Award Amount" monoValue>
                 {selectedSupplierTotal > 0
                   ? formatCurrency(selectedSupplierTotal)
                   : "—"}
@@ -1416,7 +2047,7 @@ export default function RFQDetailEnterpriseLayout(
                   ? formatCurrency(focusSavings)
                   : "—"}
               </Field>
-              <Field label="Legal">
+              <Field label="Legal Review">
                 <ApprovalPill
                   approved={workflow.legalApproved}
                   rejected={workflow.legalRejected}
@@ -1425,7 +2056,7 @@ export default function RFQDetailEnterpriseLayout(
                   on={legalDoc?.approved_on}
                 />
               </Field>
-              <Field label="Finance">
+              <Field label="Finance Review">
                 <ApprovalPill
                   approved={workflow.financeApproved}
                   rejected={workflow.financeRejected}
@@ -1434,13 +2065,14 @@ export default function RFQDetailEnterpriseLayout(
                   on={legalDoc?.finance_approved_on}
                 />
               </Field>
-              <Field label="Purchase order" monoValue>
+              <Field label="Purchase Order" monoValue>
                 {poExists ? poName || "Created" : "Not created"}
               </Field>
             </div>
           </section>
         )}
 
+        {quoteRoundsSlot}
         {reverseBiddingSlot}
       </div>
 

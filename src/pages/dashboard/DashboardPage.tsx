@@ -1,10 +1,10 @@
 import { lazy, Suspense } from "react";
+import { Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 
 import { useAuthStore } from "../../store/authStore";
-import AdminDashboard from "../../components/dashboard/AdminDashboard";
 import DepartmentUserDashboard from "../../components/dashboard/DepartmentUserDashboard";
-import type { AppRole } from "../../config/roles";
+import { normalizeAppRole, type AppRole } from "../../config/roles";
 import { getProcurementDashboardContent } from "./dashboardSelection";
 
 const WarehouseDashboard = lazy(
@@ -50,10 +50,19 @@ function DashFallback() {
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
-  const role: AppRole = user?.role ?? "admin";
+  const role: AppRole = normalizeAppRole(user?.role);
   const greetingName =
     user?.full_name?.split(" ")[0] ?? user?.email?.split("@")[0] ?? "there";
   const procurementDashboardContent = getProcurementDashboardContent(role);
+
+  // Admin users are directed to the centralized Admin Dashboard
+  if (role === "admin") {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+
+  if (role === "crm_manager") {
+    return <Navigate to="/crm" replace />;
+  }
 
   if (role === "warehouse") {
     return (
@@ -79,7 +88,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (role === "department") {
+  if (role === "department" || role === "department_head") {
     return <DepartmentUserDashboard greetingName={greetingName} />;
   }
 
@@ -103,7 +112,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (procurementDashboardContent === "manager-overview") {
+  if (procurementDashboardContent === "manager-overview" || role === "procurement") {
     return (
       <Suspense fallback={<DashFallback />}>
         <ProcurementDashboard greetingName={greetingName} />
@@ -127,5 +136,9 @@ export default function DashboardPage() {
     );
   }
 
-  return <AdminDashboard role={role} greetingName={greetingName} />;
+  return (
+    <Suspense fallback={<DashFallback />}>
+      <ProcurementDashboard greetingName={greetingName} />
+    </Suspense>
+  );
 }

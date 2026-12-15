@@ -166,6 +166,9 @@ describe("Material Request persisted submission", () => {
     expect(erp.apiPost).not.toHaveBeenCalled();
     expect(erp.apiPut).not.toHaveBeenCalled();
   });
+<<<<<<< HEAD
+});
+=======
 
   it("resolves default company warehouse when item row lacks warehouse and submits", async () => {
     const draftWithoutWh: MaterialRequestWorkflowRecord = {
@@ -209,3 +212,4 @@ describe("Material Request persisted submission", () => {
   });
 });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

@@ -57,9 +57,15 @@ export default function ProcurementPipelineSection({
       icon: FileSpreadsheet,
       accentColor: "text-[#1554D1] bg-[#EEF4FF] border-[#BFDBFE]",
       badgeBg: "bg-[#EEF4FF] text-[#1554D1]",
+<<<<<<< HEAD
+      route: "/material-requests",
+      items: [
+        { label: "MRs", count: counts.materialRequests ?? 0, route: "/material-requests" },
+=======
       route: "/material-requests/procurement",
       items: [
         { label: "MRs", count: counts.materialRequests ?? 0, route: "/material-requests/procurement" },
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         { label: "Business Cases", count: counts.businessCases ?? 0, route: "/intake/business-cases" },
       ],
     },
@@ -126,9 +132,15 @@ export default function ProcurementPipelineSection({
       icon: ShoppingCart,
       accentColor: "text-[#2563EB] bg-[#EFF6FF] border-[#BFDBFE]",
       badgeBg: "bg-[#EFF6FF] text-[#2563EB]",
+<<<<<<< HEAD
+      route: "/procurement/purchase-orders",
+      items: [
+        { label: "POs", count: counts.purchaseOrders ?? 0, route: "/procurement/purchase-orders" },
+=======
       route: "/p2p/purchase-orders",
       items: [
         { label: "POs", count: counts.purchaseOrders ?? 0, route: "/p2p/purchase-orders" },
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         { label: "Selections", count: counts.supplierSelections ?? 0, route: "/sourcing/rfq?status=Supplier+Selection" },
         { label: "Reviews", count: (counts.legalReviews ?? 0) + (counts.financeReviews ?? 0), route: "/sourcing/rfq" },
       ],

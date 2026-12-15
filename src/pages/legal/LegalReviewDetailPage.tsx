@@ -18,6 +18,7 @@ import {
   HelpCircle,
   Layers,
   Loader2,
+  PenLine,
   Scale,
   ShieldAlert,
   ShieldCheck,
@@ -30,6 +31,19 @@ const LegalPdfViewer = lazy(
   () => import("../../components/legal/LegalPdfViewer"),
 );
 
+import SmartLegalReviewChecklist from "../../components/legal/SmartLegalReviewChecklist";
+import {
+  deriveConsolidatedCheckpoints,
+  getDocVerificationBadgeStatus,
+  getDocEsignBadgeStatus,
+  isDocExpired,
+  isEsignStageComplete,
+  isRecordAwaitingLegalReview,
+  REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN,
+  type DocVerificationBadgeStatus,
+  type DocEsignBadgeStatus,
+} from "../../utils/consolidatedLegalChecklist";
+
 import {
   getRFQ,
   getSupplierQuotations,
@@ -37,6 +51,7 @@ import {
 } from "../../api/sourcing";
 import {
   getLegalDocs,
+  getLegalReview,
   updateLegalDocs,
   submitLegalReview,
   saveLegalChecklist,
@@ -60,7 +75,10 @@ import {
   isLegalReviewExecuted,
   isFinanceApproved,
   isLegalApproved,
+<<<<<<< HEAD
+=======
   canFinalLegalApprove,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   type LegalDocKey,
 } from "../../types/legalEsign";
 
@@ -207,6 +225,10 @@ export default function LegalReviewDetailPage() {
 
   const [loadedLegalDocs, setLoadedLegalDocs] = useState<LegalDocumentSet | null>(null);
   const reviewLoadGeneration = useRef(0);
+<<<<<<< HEAD
+  const verifyingRef = useRef<Record<string, boolean>>({});
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const setLegalDocs = useCallback((next: LegalDocumentSet | null) => {
     setLoadedLegalDocs(current => {
       // Do not let an older in-flight read overwrite a persisted verification.
@@ -230,23 +252,38 @@ export default function LegalReviewDetailPage() {
   const eligibilitySnapshot = signatureEligibility.data?.record && signatureEligibility.data.record.name === loadedLegalDocs?.name &&
     !(loadedLegalDocs?.modified && signatureEligibility.data.record.modified && signatureEligibility.data.record.modified < loadedLegalDocs.modified)
     ? signatureEligibility.data : undefined;
+<<<<<<< HEAD
+  const legalDocs = (loadedLegalDocs && eligibilitySnapshot?.record?.modified && loadedLegalDocs.modified && eligibilitySnapshot.record.modified > loadedLegalDocs.modified)
+    ? eligibilitySnapshot.record
+    : (loadedLegalDocs ?? eligibilitySnapshot?.record ?? null);
+=======
   const legalDocs = eligibilitySnapshot?.record ?? loadedLegalDocs;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const eligibilityFresh = Boolean(isAuthorizedLegalSigner && signatureEligibility.isSuccess &&
     !signatureEligibility.isFetching && !signatureEligibility.isError && eligibilitySnapshot);
   const esignBundle = useMemo(() => resolveEsignBundle(legalDocs?.name, legalDocs?.esign_envelope), [legalDocs?.name, legalDocs?.esign_envelope]);
   const [viewerDocKey, setViewerDocKey] = useState<LegalDocKey | null>(null);
+<<<<<<< HEAD
+=======
   const [showReviewRequiredWarning, setShowReviewRequiredWarning] = useState(false);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     summary: true,
     supplier: true,
     classification: true,
+<<<<<<< HEAD
+    documents: true,
+    checklist: true,
+=======
     checklist: true,
     documents: true,
     exceptions: true,
     notes: true,
     ai: false,
     timeline: false,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     actions: true,
+    timeline: true,
   });
 
   const decodedId = useMemo(() => {
@@ -390,7 +427,20 @@ export default function LegalReviewDetailPage() {
     const lookupSq = sqName ?? selectedSQName;
     if (!lookupSq) return;
     const generation = reviewLoadGeneration.current;
+<<<<<<< HEAD
+    let docs: LegalDocumentSet | null = null;
+    if (loadedLegalDocs?.name) {
+      try {
+        docs = await getLegalReview(loadedLegalDocs.name);
+      } catch {
+        docs = await getLegalDocs(lookupSq);
+      }
+    } else {
+      docs = await getLegalDocs(lookupSq);
+    }
+=======
     const docs = await getLegalDocs(lookupSq);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (generation !== reviewLoadGeneration.current) return;
     if (docs) {
       setLegalDocs(docs);
@@ -402,16 +452,41 @@ export default function LegalReviewDetailPage() {
       queryClient.invalidateQueries({ queryKey: ["legal-document-reviews"] }),
       queryClient.invalidateQueries({ queryKey: ["legal-signature-eligibility"] }),
     ]);
+<<<<<<< HEAD
+  }, [sqName, selectedSQName, decodedId, queryClient, setLegalDocs, loadedLegalDocs?.name]);
+=======
   }, [sqName, selectedSQName, decodedId, queryClient, setLegalDocs]);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   const handleApproveToggle = useCallback(
-    async (field: "terms" | "warranty" | "insurance", checked: boolean) => {
+    async (field: "terms" | "warranty" | "insurance", checked: boolean, docExpiryDate?: string | null) => {
       if (!legalDocs?.name) return;
+<<<<<<< HEAD
+      if (verifyingRef.current[field]) return;
+
+      if (checked && isDocExpired(docExpiryDate)) {
+        toast.error(`Cannot verify expired document: This document expired on ${docExpiryDate}.`, {
+          id: `verify-expired-${field}`,
+        });
+=======
       if (checked && !esignBundle?.documents[field]?.viewedAt) {
         setShowReviewRequiredWarning(true);
         toast.error("Open and review the current PDF before marking it reviewed.");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         return;
       }
+      const isViewed = Boolean(
+        legalDocs[`${field}_viewed` as keyof LegalDocumentSet] ||
+        esignBundle?.documents[field]?.viewedAt
+      );
+      if (checked && !isViewed) {
+        toast.error("Open and review the current PDF before marking it reviewed.", {
+          id: `verify-viewed-${field}`,
+        });
+        return;
+      }
+
+      verifyingRef.current[field] = true;
       try {
         const generation = reviewLoadGeneration.current;
         const updated = await updateLegalDocs(legalDocs.name, {
@@ -420,11 +495,26 @@ export default function LegalReviewDetailPage() {
         if (generation !== reviewLoadGeneration.current) return;
         setLegalDocs(updated);
         await refreshLegalDocs();
+<<<<<<< HEAD
+        await signatureEligibility.refetch();
+        toast.dismiss(`verify-expired-${field}`);
+        toast.dismiss(`verify-viewed-${field}`);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Could not update approval status", {
+          id: `verify-error-${field}`,
+        });
+      } finally {
+        verifyingRef.current[field] = false;
+      }
+    },
+    [legalDocs, esignBundle, refreshLegalDocs, setLegalDocs, signatureEligibility]
+=======
       } catch {
         toast.error("Could not update approval status");
       }
     },
     [legalDocs, esignBundle, refreshLegalDocs, setLegalDocs]
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   );
 
   const attachedDocKeys = useMemo(() => {
@@ -432,19 +522,36 @@ export default function LegalReviewDetailPage() {
   }, [eligibilitySnapshot, legalDocs]);
 
   const verifiedDocKeys = useMemo(() => {
+<<<<<<< HEAD
+    const fromRecord = attachedDocKeys.filter((k) => isLegalDocumentVerified(legalDocs, k));
+    if (eligibilitySnapshot?.verifiedDocumentKeys) {
+      const union = new Set([...eligibilitySnapshot.verifiedDocumentKeys, ...fromRecord]);
+      return attachedDocKeys.filter((k) => union.has(k) && isLegalDocumentVerified(legalDocs, k));
+    }
+    return fromRecord;
+  }, [eligibilitySnapshot, attachedDocKeys, legalDocs]);
+
+  const pendingDocKeys = useMemo(() => {
+    return attachedDocKeys.filter(key => !verifiedDocKeys.includes(key));
+  }, [attachedDocKeys, verifiedDocKeys]);
+=======
     return eligibilitySnapshot?.verifiedDocumentKeys ?? attachedDocKeys.filter((k) => isLegalDocumentVerified(legalDocs, k));
   }, [eligibilitySnapshot, attachedDocKeys, legalDocs]);
 
   const pendingDocKeys = eligibilitySnapshot?.pendingDocumentKeys ?? attachedDocKeys.filter(key => !verifiedDocKeys.includes(key));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   const allInstrumentsVerified = useMemo(() => {
     return attachedDocKeys.length > 0 && pendingDocKeys.length === 0;
   }, [attachedDocKeys.length, pendingDocKeys.length]);
 
+<<<<<<< HEAD
+=======
   const documentsReviewed = useMemo(() => {
     return attachedDocKeys.length > 0 && attachedDocKeys.every(key => legalDocs?.[`${key}_approved`] && esignBundle?.documents[key]?.viewedAt);
   }, [attachedDocKeys, legalDocs, esignBundle]);
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const financeApproved = useMemo(() => {
     return isFinanceApproved(legalDocs);
   }, [legalDocs]);
@@ -503,23 +610,55 @@ export default function LegalReviewDetailPage() {
   const [checklistDraft, setChecklistDraft] = useState<{ source: string; items: CheckpointItem[] } | null>(null);
   const [savingChecklist, setSavingChecklist] = useState(false);
   const checklistSource = `${legalDocs?.name || ""}:${legalDocs?.esign_envelope || ""}`;
+<<<<<<< HEAD
+  const savedCheckpoints = useMemo(() => {
+    const saved = resolveEsignBundle(legalDocs?.name, legalDocs?.esign_envelope).reviewChecklist;
+    return INITIAL_CHECKPOINTS.map(item => ({ ...item, ...saved?.find(row => row.id === item.id) } as CheckpointItem));
+  }, [legalDocs?.name, legalDocs?.esign_envelope]);
+  const checkpoints = useMemo(() => {
+    if (checklistDraft?.source === checklistSource) return checklistDraft.items;
+    return savedCheckpoints;
+  }, [checklistDraft, checklistSource, savedCheckpoints]);
+=======
   const checkpoints = useMemo(() => {
     if (checklistDraft?.source === checklistSource) return checklistDraft.items;
     const saved = resolveEsignBundle(legalDocs?.name, legalDocs?.esign_envelope).reviewChecklist;
     return INITIAL_CHECKPOINTS.map(item => ({ ...item, ...saved?.find(row => row.id === item.id) } as CheckpointItem));
   }, [checklistDraft, checklistSource, legalDocs?.name, legalDocs?.esign_envelope]);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const setCheckpoints = useCallback((items: CheckpointItem[]) => {
     setChecklistDraft({ source: checklistSource, items });
   }, [checklistSource]);
 
   const persistChecklist = useCallback(async (items: CheckpointItem[]) => {
+<<<<<<< HEAD
+    if (savingChecklist) return;
     if (!legalDocs?.name) throw new Error("No Legal Review record found.");
+    const stageCheck = isRecordAwaitingLegalReview(legalDocs);
+    if (!stageCheck.awaiting) {
+      throw new Error(stageCheck.reason || "This record is not awaiting Legal Review.");
+    }
+=======
+    if (!legalDocs?.name) throw new Error("No Legal Review record found.");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     setSavingChecklist(true);
     try {
       const updated = await saveLegalChecklist(legalDocs.name, items);
       setLegalDocs(updated);
+<<<<<<< HEAD
+      setChecklistDraft(null);
+      await refreshLegalDocs();
+    } finally { setSavingChecklist(false); }
+  }, [savingChecklist, legalDocs, setLegalDocs, refreshLegalDocs]);
+
+  const stageStatus = useMemo(() => isRecordAwaitingLegalReview(legalDocs), [legalDocs]);
+  const isAwaitingLegal = stageStatus.awaiting;
+  const isAuthorizedLegal = ["legal", "admin"].includes(user?.role || "");
+  const isReviewSubmitted = savingChecklist || !isAwaitingLegal || !isAuthorizedLegal;
+=======
     } finally { setSavingChecklist(false); }
   }, [legalDocs?.name, setLegalDocs]);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   // Active item opened in Review Modal
   const [activeReviewItem, setActiveReviewItem] = useState<CheckpointItem | null>(null);
@@ -540,6 +679,15 @@ export default function LegalReviewDetailPage() {
   });
 
   const handleOpenReviewModal = useCallback((item: CheckpointItem) => {
+<<<<<<< HEAD
+    if (!isAwaitingLegal) {
+      toast.error(stageStatus.reason || "This record is not awaiting Legal Review.", {
+        id: "legal-checklist-save",
+      });
+      return;
+    }
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     setActiveReviewItem(item);
     setReviewModalStatus(item.status);
     setReviewModalRemarks(item.remarks || "");
@@ -558,6 +706,25 @@ export default function LegalReviewDetailPage() {
         dueDate: "",
       }
     );
+<<<<<<< HEAD
+  }, [isAwaitingLegal, stageStatus.reason]);
+
+  const handleSaveReviewModal = useCallback(async () => {
+    if (!activeReviewItem) return;
+    if (savingChecklist) return;
+
+    if (!isAwaitingLegal || isReviewSubmitted) {
+      toast.error(stageStatus.reason || "This record is not awaiting Legal Review.", {
+        id: "legal-checklist-save",
+      });
+      return;
+    }
+
+    if (reviewModalStatus === "Exception" && !reviewModalException.description.trim()) {
+      toast.error("Please provide an Exception Description.", {
+        id: "legal-checklist-save",
+      });
+=======
   }, []);
 
   const handleSaveReviewModal = useCallback(async () => {
@@ -565,11 +732,18 @@ export default function LegalReviewDetailPage() {
 
     if (reviewModalStatus === "Exception" && !reviewModalException.description.trim()) {
       toast.error("Please provide an Exception Description.");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return;
     }
 
     if (reviewModalStatus === "Requires Clarification" && !reviewModalClarification.inquiry.trim()) {
+<<<<<<< HEAD
+      toast.error("Please specify the Clarification Inquiry.", {
+        id: "legal-checklist-save",
+      });
+=======
       toast.error("Please specify the Clarification Inquiry.");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return;
     }
 
@@ -595,8 +769,23 @@ export default function LegalReviewDetailPage() {
       };
     });
 
+<<<<<<< HEAD
+    try {
+      await persistChecklist(updatedCheckpoints);
+      toast.success(`Updated "${activeReviewItem.point}" to ${reviewModalStatus}`, {
+        id: "legal-checklist-save",
+      });
+      setActiveReviewItem(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Checklist could not be saved.", {
+        id: "legal-checklist-save",
+      });
+      return;
+    }
+=======
     try { await persistChecklist(updatedCheckpoints); }
     catch (err) { toast.error(err instanceof Error ? err.message : "Checklist could not be saved."); return; }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
     // If an exception was saved, automatically sync to conditionsExceptions field for visibility
     if (reviewModalStatus === "Exception" && reviewModalException.description.trim()) {
@@ -607,11 +796,20 @@ export default function LegalReviewDetailPage() {
         return `${prev}\n${exceptionNote}`;
       });
     }
+<<<<<<< HEAD
+  }, [
+    activeReviewItem,
+    savingChecklist,
+    isAwaitingLegal,
+    isReviewSubmitted,
+    stageStatus.reason,
+=======
 
     toast.success(`Updated "${activeReviewItem.point}" to ${reviewModalStatus}`);
     setActiveReviewItem(null);
   }, [
     activeReviewItem,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     reviewModalStatus,
     reviewModalRemarks,
     reviewModalException,
@@ -621,6 +819,36 @@ export default function LegalReviewDetailPage() {
     persistChecklist,
   ]);
 
+<<<<<<< HEAD
+  const signedDocKeys = useMemo(() => {
+    return attachedDocKeys.filter((k) => hasDocSignature(esignBundle, k));
+  }, [attachedDocKeys, esignBundle]);
+
+  const isEsignStageCompleted = useMemo(() => {
+    return isEsignStageComplete(attachedDocKeys, verifiedDocKeys, signedDocKeys);
+  }, [attachedDocKeys, verifiedDocKeys, signedDocKeys]);
+
+  // Consolidated 4-point Checklist Progress Metrics
+  const consolidatedCheckpoints = useMemo(() => {
+    return deriveConsolidatedCheckpoints(checkpoints);
+  }, [checkpoints]);
+
+  const completedCount = useMemo(() => {
+    return consolidatedCheckpoints.filter(
+      (c) => c.status === "Compliant" || c.status === "Not Applicable"
+    ).length;
+  }, [consolidatedCheckpoints]);
+
+  // Completion rule: All 4 consolidated checkpoints must be Compliant or Not Applicable
+  const isChecklistFullyApproved = useMemo(() => {
+    return (
+      consolidatedCheckpoints.length > 0 &&
+      consolidatedCheckpoints.every(
+        (c) => c.status === "Compliant" || c.status === "Not Applicable"
+      )
+    );
+  }, [consolidatedCheckpoints]);
+=======
   const handleInlineStatusChange = useCallback(
     async (id: string, newStatus: ChecklistStatus) => {
       const reviewerName = user?.name || user?.email || "Legal Manager";
@@ -683,15 +911,21 @@ export default function LegalReviewDetailPage() {
   const isChecklistFullyApproved = useMemo(() => {
     return checkpoints.length > 0 && checkpoints.every((c) => c.status === "Compliant" || c.status === "Not Applicable");
   }, [checkpoints]);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   const toggleSection = useCallback((key: string) => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
+<<<<<<< HEAD
+  /* ── Submission state — derived with exact parity to backend requireLegalStage. ── */
+  const submitted = isReviewSubmitted;
+=======
   /* ── Submission state — derived entirely from the ERPNext DocType.
    * `review_status` IS the single source of truth: "Pending" means the
    * decision hasn't been made yet; anything else means it's final. ── */
   const submitted = savingChecklist || legalDocs?.review_status !== "Pending" || legalDocs?.current_owner === "Procurement" || !["legal", "admin"].includes(user?.role || "");
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -705,6 +939,8 @@ export default function LegalReviewDetailPage() {
     return isLegalReviewExecuted(legalDocs);
   }, [legalDocs]);
 
+<<<<<<< HEAD
+=======
   const canApprove = useMemo(() => {
     return Boolean(
       isAuthorizedLegalSigner &&
@@ -713,6 +949,7 @@ export default function LegalReviewDetailPage() {
     );
   }, [isAuthorizedLegalSigner, submitted, legalDocs]);
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const esignDisabledReason = useMemo(() => {
     if (!isAuthorizedLegalSigner) {
       return "You do not have permission to sign this document.";
@@ -720,13 +957,182 @@ export default function LegalReviewDetailPage() {
     if (signatureEligibility.isError) return "Unable to refresh signing eligibility. Refresh status before signing.";
     if (!eligibilityFresh) return "Refreshing signing eligibility from ERPNext…";
     if (savingChecklist) return "Wait for the current review update to finish.";
+<<<<<<< HEAD
+    if (REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN && !allInstrumentsVerified) {
+=======
     if (!allInstrumentsVerified) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       return "Verify all required supplier documents before signing.";
     }
     if (hasSignatures) return "Document has already been signed.";
     if (!eligibilitySnapshot?.eligible) return eligibilitySnapshot?.reason || "Document workflow state does not permit e-signature.";
     return undefined;
   }, [isAuthorizedLegalSigner, signatureEligibility.isError, eligibilitySnapshot, eligibilityFresh, savingChecklist, allInstrumentsVerified, hasSignatures]);
+
+<<<<<<< HEAD
+  /* ── External Sign Trigger for PDF Viewer ── */
+  const [signTrigger, setSignTrigger] = useState<{ key: LegalDocKey; ts: number } | null>(null);
+
+  const handleSignClick = useCallback(
+    (field: LegalDocKey, docExpiryDate?: string | null) => {
+      const docSigned = hasDocSignature(esignBundle, field);
+      if (docSigned) {
+        toast("This document has already been signed.", { icon: "ℹ️" });
+        return;
+      }
+      if (isDocExpired(docExpiryDate)) {
+        toast.error(`Cannot sign expired document: This document expired on ${docExpiryDate}.`, {
+          id: `sign-expired-${field}`,
+        });
+        return;
+      }
+      const isApproved = verifiedDocKeys.includes(field);
+      if (!isAuthorizedLegalSigner) {
+        toast.error("Only Legal Managers have permission to electronically sign documents.");
+        return;
+      }
+      if (submitted) {
+        toast.error("Legal review has already been submitted.");
+        return;
+      }
+      if (REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN && !allInstrumentsVerified) {
+        toast.error("Verify all required supplier documents in Section A before signing.");
+        return;
+      }
+      if (!isApproved) {
+        toast.error("Verify this instrument before signing.");
+        return;
+      }
+      if (!canEsign || (!eligibilitySnapshot?.canSignDocumentKeys.includes(field) && (REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN ? !allInstrumentsVerified : !isApproved))) {
+        toast.error(
+          esignDisabledReason ||
+            eligibilitySnapshot?.reason ||
+            "Document is not eligible for signing at this stage."
+        );
+        return;
+      }
+
+      // Open PDF viewer for this document if not currently open
+      if (viewerDocKey !== field) {
+        setViewerDocKey(field);
+      }
+      // Dispatch sign trigger to LegalPdfViewer
+      setSignTrigger({ key: field, ts: Date.now() });
+    },
+    [
+      esignBundle,
+      verifiedDocKeys,
+      isAuthorizedLegalSigner,
+      submitted,
+      allInstrumentsVerified,
+      canEsign,
+      eligibilitySnapshot,
+      esignDisabledReason,
+      viewerDocKey,
+      legalDocs,
+    ]
+  );
+
+  /* ── Submit / Approve Legal Review Action ── */
+  const handleApproveLegalReview = useCallback(async () => {
+    if (!legalDocs?.name) {
+      toast.error("No Legal Document Review record found");
+      return;
+    }
+    if (!actionReason.trim()) {
+      setExpandedSections((prev) => ({ ...prev, actions: true }));
+      const elem = document.getElementById("legal-decision-comments-textarea");
+      if (elem) {
+        elem.scrollIntoView({ behavior: "smooth", block: "center" });
+        elem.focus();
+      }
+      toast("Please enter your decision comment below to finalize submission.", { icon: "ℹ️" });
+      return;
+    }
+    if (!isEsignStageCompleted) {
+      toast.error("Complete required document verification and e-signatures in Section A first.");
+      return;
+    }
+    if (!isChecklistFullyApproved) {
+      toast.error("All 4 legal checkpoints must be Compliant or Not Applicable.");
+      return;
+    }
+    if (attachedDocKeys.length > 0 && !allInstrumentsVerified) {
+      toast.error("All required legal instruments must be verified.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await persistChecklist(checkpoints);
+      const fullReason = conditionsExceptions.trim()
+        ? `${actionReason.trim()}\n[Conditions/Exceptions]: ${conditionsExceptions.trim()}`
+        : actionReason.trim();
+
+      const updated = await submitLegalReview(
+        legalDocs.name,
+        "Approved",
+        user?.email ?? user?.name ?? "Legal Manager",
+        fullReason,
+      );
+      setLegalDocs(updated);
+      invalidateApprovalWorkflow(queryClient);
+      toast.success("Legal review approved and submitted to Finance Review.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Failed to submit legal review",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }, [
+    legalDocs?.name,
+    actionReason,
+    isEsignStageCompleted,
+    isChecklistFullyApproved,
+    attachedDocKeys.length,
+    allInstrumentsVerified,
+    persistChecklist,
+    checkpoints,
+    conditionsExceptions,
+    user?.email,
+    user?.name,
+    queryClient,
+  ]);
+=======
+  useEffect(() => {
+    if (!legalDocs) return;
+    // Safe diagnostics: logs status metadata without credentials
+    // eslint-disable-next-line no-console
+    console.groupCollapsed(`[LegalGating] Status audit for ${legalDocs.name || decodedId}`);
+    // eslint-disable-next-line no-console
+    console.log("finance_status:", legalDocs.finance_status || "(empty)");
+    // eslint-disable-next-line no-console
+    console.log("legal_status:", legalDocs.review_status || "(empty)");
+    // eslint-disable-next-line no-console
+    console.log("workflow_state:", legalDocs.workflow_state || "(empty)");
+    // eslint-disable-next-line no-console
+    console.log("status:", rfq?.status || "(empty)");
+    // eslint-disable-next-line no-console
+    console.log("verification_status:", {
+      verified_count: verifiedDocKeys.length,
+      required_count: attachedDocKeys.length,
+      all_verified: allInstrumentsVerified,
+      terms_approved: legalDocs.terms_approved,
+      warranty_approved: legalDocs.warranty_approved,
+      insurance_approved: legalDocs.insurance_approved,
+    });
+    // eslint-disable-next-line no-console
+    console.log("signature_status:", {
+      canEsign,
+      hasSignatures,
+      esign_envelope_present: Boolean(legalDocs.esign_envelope),
+    });
+    // eslint-disable-next-line no-console
+    console.groupEnd();
+  }, [legalDocs, rfq, financeApproved, legalApproved, allInstrumentsVerified, verifiedDocKeys, attachedDocKeys, canEsign, hasSignatures, decodedId]);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   useEffect(() => {
     if (!legalDocs) return;
@@ -991,8 +1397,13 @@ export default function LegalReviewDetailPage() {
                       selectedQuote?.grand_total != null
                         ? formatCurrency(selectedQuote.grand_total)
                         : legalDocs?.grand_total != null
+<<<<<<< HEAD
+                          ? formatCurrency(legalDocs.grand_total)
+                          : "—"
+=======
                         ? formatCurrency(legalDocs.grand_total)
                         : "—"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                     }
                     highlight
                   />
@@ -1114,6 +1525,445 @@ export default function LegalReviewDetailPage() {
           </CollapsibleSection>
         </div>
 
+<<<<<<< HEAD
+        {/* ═══════════════ SECTION A: Supplier Legal Documents & E-Signature ═══════════════ */}
+        <div id="section-supplier-documents">
+          <CollapsibleSection
+            id="documents"
+            icon={FileText}
+            title="SECTION A: SUPPLIER LEGAL DOCUMENTS & E-SIGNATURE"
+            expanded={expandedSections.documents}
+            onToggle={toggleSection}
+            badge={
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700 ring-1 ring-blue-200">
+                {verifiedDocKeys.length}/{attachedDocKeys.length} Verified · {signedDocKeys.length}/{attachedDocKeys.length} Signed
+              </span>
+            }
+          >
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <p className="text-xs font-semibold text-slate-800">
+                    Step 1: Supplier Document Verification &amp; Electronic Signature
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Verify legal instruments and complete required electronic signatures before unlocking the Legal Compliance Checklist.{" "}
+                    {REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN && !allInstrumentsVerified ? (
+                      <span className="text-amber-800 font-medium">
+                        Verify all required supplier documents before e-signature ({verifiedDocKeys.length} of {attachedDocKeys.length} verified).
+                      </span>
+                    ) : hasSignatures || (signedDocKeys.length === attachedDocKeys.length && attachedDocKeys.length > 0) ? (
+                      <span className="font-semibold text-emerald-700">
+                        ✓ All required signatures completed. Legal Compliance Review unlocked.
+                      </span>
+                    ) : verifiedDocKeys.length > 0 ? (
+                      <span className="font-semibold text-emerald-700">
+                        ✓ {verifiedDocKeys.length} of {attachedDocKeys.length} instruments verified. Sign verified instruments below.
+                      </span>
+                    ) : (
+                      <span className="text-amber-800 font-medium">
+                        Review and verify each supplier document to enable its electronic signature.
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-600">Verification:</span>
+                  <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-800">
+                    {approvedCount} of {attachedDocKeys.length} Verified
+                  </span>
+                  <span className="text-xs font-semibold text-slate-600 ml-1">Signatures:</span>
+                  <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-800">
+                    {signedDocKeys.length} of {attachedDocKeys.length} Signed
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!legalDocs?.name || !isAuthorizedLegalSigner || signatureEligibility.isFetching}
+                    onClick={() => { void signatureEligibility.refetch(); }}
+                    className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                  >
+                    {signatureEligibility.isFetching ? "Refreshing…" : "Refresh status"}
+                  </button>
+                </div>
+              </div>
+
+              {pendingDocKeys.length > 0 ? (
+                <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                  Pending required documents: {pendingDocKeys.map(key => key === "terms" ? "Master Terms & Conditions" : key === "warranty" ? "Quality & Compliance Warranty" : "Liability Insurance Certificate").join(", ")}.
+                </p>
+              ) : null}
+
+              {/* Document Cards */}
+              <div className="space-y-3">
+                {[
+                  {
+                    shortField: "terms" as const,
+                    label: "Master Terms & Conditions",
+                    docType: "Master Agreement (MSA)",
+                    docNumber: `DOC-TRM-${decodedId.replace(/\D/g, "").slice(-4) || "1001"}`,
+                    issueDate: legalDocs?.submission_date || rfq.transaction_date,
+                    expiryDate: (legalDocs?.[`terms_expiry` as keyof LegalDocumentSet] as string | undefined) || legalDocs?.valid_till || rfq?.valid_till || parsed.validTill || undefined,
+                  },
+                  {
+                    shortField: "warranty" as const,
+                    label: "Quality & Compliance Warranty",
+                    docType: "Compliance Warranty",
+                    docNumber: `DOC-WRN-${decodedId.replace(/\D/g, "").slice(-4) || "2001"}`,
+                    issueDate: legalDocs?.submission_date || rfq.transaction_date,
+                    expiryDate: (legalDocs?.[`warranty_expiry` as keyof LegalDocumentSet] as string | undefined) || legalDocs?.valid_till || rfq?.valid_till || parsed.validTill || undefined,
+                  },
+                  {
+                    shortField: "insurance" as const,
+                    label: "Liability Insurance Certificate",
+                    docType: "Certificate of Insurance",
+                    docNumber: `DOC-INS-${decodedId.replace(/\D/g, "").slice(-4) || "3001"}`,
+                    issueDate: legalDocs?.submission_date || rfq.transaction_date,
+                    expiryDate: (legalDocs?.[`insurance_expiry` as keyof LegalDocumentSet] as string | undefined) || legalDocs?.valid_till || rfq?.valid_till || parsed.validTill || undefined,
+                  },
+                ].filter(({ shortField }) => attachedDocKeys.includes(shortField) || legalDocs?.[`${shortField}_file_url`]).map(({ shortField, label, docType, docNumber, issueDate, expiryDate }) => {
+                  const isExpired = isDocExpired(expiryDate);
+                  const fileUrl = legalDocs?.[`${shortField}_file_url`];
+                  const pdfName = legalDocs?.[`${shortField}_file_name` as keyof LegalDocumentSet] as string | undefined || (fileUrl ? fileUrl.split("/").pop() : undefined);
+                  const note = legalDocs?.[`${shortField}_note` as keyof LegalDocumentSet] as string | undefined;
+                  const hasPdf = Boolean(fileUrl);
+                  const env = esignBundle?.documents[shortField];
+                  const isViewed = Boolean(legalDocs?.[`${shortField}_viewed` as keyof LegalDocumentSet] || env?.viewedAt);
+                  const isApproved = verifiedDocKeys.includes(shortField);
+                  const docSigned = hasDocSignature(esignBundle, shortField);
+                  const isOpen = viewerDocKey === shortField;
+
+                  const verStatus = getDocVerificationBadgeStatus(
+                    isApproved,
+                    expiryDate,
+                    legalDocs?.review_status === "Rejected"
+                  );
+                  const esignStatus = getDocEsignBadgeStatus(
+                    env,
+                    docSigned,
+                    isApproved,
+                    isExpired
+                  );
+
+                  const isDocEligibleToSign = Boolean(
+                    isAuthorizedLegalSigner &&
+                    hasPdf &&
+                    !docSigned &&
+                    !isExpired &&
+                    isApproved &&
+                    canEsign &&
+                    (eligibilitySnapshot?.canSignDocumentKeys.includes(shortField) ||
+                      (!REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN && isApproved) ||
+                      (allInstrumentsVerified && isApproved))
+                  );
+
+                  const docSignDisabledReason = !hasPdf
+                    ? "No PDF instrument uploaded for this requirement."
+                    : isExpired
+                      ? `Document has expired (${expiryDate}) and cannot be signed.`
+                      : docSigned
+                        ? "Document has already been signed."
+                        : !isAuthorizedLegalSigner
+                          ? "Only Legal Managers have permission to electronically sign documents."
+                          : submitted
+                            ? "Legal review has already been submitted."
+                            : !isApproved
+                              ? "Verify this instrument before signing."
+                              : REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN && !allInstrumentsVerified
+                                ? "Verify all required supplier documents in Section A before signing."
+                                : !canEsign || (!eligibilitySnapshot?.canSignDocumentKeys.includes(shortField) && (REQUIRE_ALL_DOCS_VERIFIED_BEFORE_SIGN ? !allInstrumentsVerified : !isApproved))
+                                  ? esignDisabledReason || eligibilitySnapshot?.reason || "Document is not eligible for signing at this stage."
+                                  : undefined;
+
+                  return (
+                    <div
+                      key={shortField}
+                      className={`rounded-xl border bg-white p-4 shadow-2xs transition ${
+                        isApproved && docSigned
+                          ? "border-emerald-200 bg-emerald-50/10"
+                          : isOpen
+                            ? "border-primary-300 ring-2 ring-primary-100"
+                            : "border-slate-200"
+                      }`}
+                    >
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-bold text-slate-900">{label}</h4>
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                              {docType}
+                            </span>
+                            <span className="text-xs font-mono text-slate-400">
+                              {docNumber}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            Supplier: <span className="font-semibold text-slate-700">{selectedSupplier || "Supplier"}</span> · Issued: {issueDate ? formatDate(issueDate) : "—"} · Expiry: {expiryDate ? formatDate(expiryDate) : "—"}
+                            {pdfName ? ` · File: ${pdfName}` : ""}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          {/* Separate Verification Badge */}
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] uppercase font-bold text-slate-400">Verification:</span>
+                            <VerificationStatusBadge status={verStatus} />
+                          </div>
+
+                          {/* Separate E-Signature Badge */}
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] uppercase font-bold text-slate-400">E-Signature:</span>
+                            <EsignStatusBadge status={esignStatus} />
+                          </div>
+
+                          {/* View Document Button */}
+                          {hasPdf ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleViewPdf(shortField)}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                                isOpen
+                                  ? "border-slate-800 bg-slate-800 text-white"
+                                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              }`}
+                            >
+                              <FileText className="h-3.5 w-3.5" />
+                              {isOpen ? "Close Viewer" : "View Document"}
+                            </button>
+                          ) : (
+                            <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
+                              No PDF
+                            </span>
+                          )}
+
+                          {/* Review Actions: Verify Instrument ALONGSIDE Sign / E-Sign */}
+                          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1">
+                            {/* Verify Instrument Option */}
+                            <label
+                              className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                                !isViewed || submitted || isExpired
+                                  ? "cursor-not-allowed text-slate-400 opacity-60"
+                                  : "cursor-pointer text-slate-900"
+                              }`}
+                              title={
+                                isExpired
+                                  ? `Cannot verify expired document: Expired on ${expiryDate}`
+                                  : !isViewed
+                                    ? "Open and inspect the PDF document before verifying"
+                                    : submitted
+                                      ? "Legal review has already been submitted"
+                                      : isApproved
+                                        ? "Instrument is verified. Click to unverify."
+                                        : "Verify this instrument meets legal compliance standards."
+                              }
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isApproved && !isExpired}
+                                disabled={!isViewed || submitted || isExpired}
+                                onChange={(e) => {
+                                  if (isExpired) return;
+                                  handleApproveToggle(shortField, e.target.checked, expiryDate);
+                                }}
+                                className={`h-4 w-4 accent-emerald-700 ${isExpired ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
+                              />
+                              <span>{isExpired ? "Expired" : "Verify Instrument"}</span>
+                            </label>
+
+                            <div className="h-4 w-px bg-slate-200" />
+
+                            {/* Sign / E-Sign Option */}
+                            {hasPdf && (
+                              docSigned ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Signed
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!isDocEligibleToSign) {
+                                      toast.error(docSignDisabledReason || "Signing is not available for this document.");
+                                      return;
+                                    }
+                                    handleSignClick(shortField, expiryDate);
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition ${
+                                    isDocEligibleToSign
+                                      ? "bg-primary-700 text-white hover:bg-primary-800 shadow-2xs cursor-pointer active:scale-[0.99]"
+                                      : "bg-slate-200 text-slate-500 cursor-not-allowed hover:bg-slate-200"
+                                  }`}
+                                  title={docSignDisabledReason || "Electronically sign this verified legal document."}
+                                  aria-disabled={!isDocEligibleToSign}
+                                >
+                                  <PenLine className="h-3.5 w-3.5" />
+                                  <span>Sign / E-Sign</span>
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {note ? (
+                        <div className="mt-2.5 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-600">
+                          <strong className="text-slate-700">Supplier Note:</strong> {note}
+                        </div>
+                      ) : null}
+
+                      {isOpen && legalDocs && fileUrl ? (
+                        <Suspense
+                          fallback={
+                            <div className="mt-4 flex min-h-[320px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+                              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                            </div>
+                          }
+                        >
+                          <div className="mt-4 pt-3 border-t border-slate-100">
+                            <LegalPdfViewer
+                              key={`${shortField}:${String(fileUrl)}`}
+                              review={legalDocs}
+                              documentKey={shortField}
+                              fileUrl={String(fileUrl)}
+                              canSign={isDocEligibleToSign}
+                              canReview={!submitted && (user?.role === "legal" || user?.role === "admin")}
+                              readOnly={user?.role !== "legal" && user?.role !== "admin"}
+                              esignDisabledReason={docSignDisabledReason}
+                              requiredDocuments={attachedDocKeys.map(key => {
+                                const kExp = (legalDocs?.[`${key}_expiry` as keyof LegalDocumentSet] as string | undefined) || legalDocs?.valid_till || rfq?.valid_till || parsed.validTill || undefined;
+                                return {
+                                  key,
+                                  label: key === "terms" ? "Master Terms & Conditions" : key === "warranty" ? "Quality & Compliance Warranty" : "Liability Insurance Certificate",
+                                  verified: verifiedDocKeys.includes(key),
+                                  isExpired: isDocExpired(kExp),
+                                };
+                              })}
+                              eligibilityRefreshing={signatureEligibility.isFetching}
+                              onRefreshEligibility={() => { void signatureEligibility.refetch(); }}
+                              reviewerFullName={
+                                user?.full_name ||
+                                user?.email ||
+                                user?.name ||
+                                "Legal Manager"
+                              }
+                              reviewerId={user?.email || user?.name || "legal"}
+                              esignBundle={esignBundle}
+                              onBundleChange={(_bundle, updated) => {
+                                setLegalDocs(updated);
+                                void refreshLegalDocs();
+                                void signatureEligibility.refetch();
+                              }}
+                              signTriggerTs={signTrigger?.key === shortField ? signTrigger.ts : undefined}
+                              isVerified={isApproved && !isExpired}
+                              isExpired={isExpired}
+                              expiryDate={expiryDate}
+                              onVerifyToggle={(key, checked) => {
+                                if (isExpired) return;
+                                handleApproveToggle(key, checked, expiryDate);
+                              }}
+                            />
+                          </div>
+                        </Suspense>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </CollapsibleSection>
+        </div>
+
+        {/* ═══════════════ SECTION B: Legal Compliance Review Checklist ═══════════════ */}
+        <div id="section-legal-checklist">
+          <CollapsibleSection
+            id="checklist"
+            icon={ShieldCheck}
+            title="SECTION B: LEGAL COMPLIANCE REVIEW CHECKLIST"
+            expanded={expandedSections.checklist}
+            onToggle={toggleSection}
+            badge={
+              !isAwaitingLegal ? (
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 ring-1 ring-slate-300">
+                  Read-Only ({legalDocs?.workflow_state || legalDocs?.review_status || "Completed"})
+                </span>
+              ) : !isEsignStageCompleted ? (
+                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200">
+                  Locked (E-Sign Required)
+                </span>
+              ) : (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${
+                    isChecklistFullyApproved
+                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                      : "bg-blue-50 text-blue-700 ring-blue-200"
+                  }`}
+                >
+                  {completedCount} / 4 Completed
+                </span>
+              )
+            }
+          >
+            <SmartLegalReviewChecklist
+              checkpoints={checkpoints}
+              savedCheckpoints={savedCheckpoints}
+              onChangeCheckpoints={setCheckpoints}
+              onPersistCheckpoints={persistChecklist}
+              legalDocs={legalDocs}
+              attachedDocKeys={attachedDocKeys}
+              verifiedDocKeys={verifiedDocKeys}
+              esignBundle={esignBundle}
+              onViewPdf={(key) => void handleViewPdf(key)}
+              readOnly={submitted}
+              currentUser={user}
+              onOpenLegacyModal={handleOpenReviewModal}
+              nextApprover={legalDocs?.next_approver || legalDocs?.current_owner || "Finance Review"}
+              onSubmitLegalReview={() => void handleApproveLegalReview()}
+              isSubmitting={submitting}
+              isLocked={!isEsignStageCompleted}
+            />
+          </CollapsibleSection>
+        </div>
+
+        {/* ═══════════════ SECTION C: Legal Review Decision & Submission ═══════════════ */}
+        <div id="section-legal-decision">
+          <CollapsibleSection
+            id="actions"
+            icon={Gavel}
+            title="SECTION C: LEGAL REVIEW DECISION & SUBMISSION"
+            expanded={expandedSections.actions}
+            onToggle={toggleSection}
+          >
+            <div className="space-y-4">
+              {/* Downstream Stage Notice */}
+              <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                <div className="flex items-start gap-3">
+                  <DollarSign className="h-5 w-5 text-blue-700 shrink-0 mt-0.5" />
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900">
+                      Next Stage: Finance Review — Pending Approval
+                    </h4>
+                    <p className="mt-1 text-xs text-blue-800 leading-relaxed">
+                      Submitting Legal Review places this RFQ in Finance Review with Pending Finance Approval status. An authorized Finance Manager must manually review and explicitly Approve or Reject before Procurement can create a Purchase Order.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Conditions / Exceptions */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Conditions / Exceptions <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <textarea
+                  value={conditionsExceptions}
+                  onChange={(e) => setConditionsExceptions(e.target.value)}
+                  placeholder="Specify any contractual conditions, coverage waivers, or warranty exceptions attached to this legal decision..."
+                  rows={2}
+                  disabled={submitted}
+                  className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                />
+              </div>
+=======
         {/* ═══════════════ Section 3: Legal & Compliance Review Checklist ═══════════════ */}
         <CollapsibleSection
           id="checklist"
@@ -1614,38 +2464,221 @@ export default function LegalReviewDetailPage() {
             )}
           </div>
         </CollapsibleSection>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
-        {/* ═══════════════ Section: Decision Comments ═══════════════
-            This single field is what gets written to ERPNext's
-            `legal_comments` (Approve or Reject) and `rejection_reason`
-            (Reject only) the moment a decision is submitted below. */}
-        <CollapsibleSection
-          id="notes"
-          icon={Gavel}
-          title="Decision Comments"
-          expanded={expandedSections.notes}
-          onToggle={toggleSection}
-        >
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-neutral-500">
-              Comments <span className="text-danger-500">*</span>
-            </label>
-            <textarea
-              value={actionReason}
-              onChange={(e) => setActionReason(e.target.value)}
-              placeholder="Provide the reason for your approval or rejection. This is mandatory before submitting a decision and is saved permanently on the Legal Document Review record."
-              rows={4}
-              disabled={submitted}
-              className="w-full resize-none rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:bg-neutral-100 disabled:text-neutral-500"
-            />
-            {!submitted && !actionReason.trim() && (
-              <p className="mt-1 text-xs text-neutral-400">
-                You must provide a reason before any action can be taken.
-              </p>
-            )}
-          </div>
-        </CollapsibleSection>
+              {/* Decision Comments */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Decision Comments <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  id="legal-decision-comments-textarea"
+                  value={actionReason}
+                  onChange={(e) => setActionReason(e.target.value)}
+                  placeholder="Provide the reason for your approval, rejection, or clarification. This is mandatory before submitting a decision."
+                  rows={3}
+                  disabled={submitted}
+                  className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+                />
+                {!submitted && !actionReason.trim() && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    Decision comments are mandatory before any decision can be finalized.
+                  </p>
+                )}
+              </div>
 
+<<<<<<< HEAD
+              {/* Action Buttons */}
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Submit Legal Review (Approve) Button */}
+                  <button
+                    type="button"
+                    disabled={
+                      submitted ||
+                      submitting ||
+                      !isEsignStageCompleted ||
+                      !isChecklistFullyApproved ||
+                      !actionReason.trim()
+                    }
+                    onClick={() => void handleApproveLegalReview()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    title={
+                      !isEsignStageCompleted
+                        ? "Verify and sign all required instruments in Section A first"
+                        : !isChecklistFullyApproved
+                          ? "Complete all 4 checklist checkpoints in Section B first"
+                          : !actionReason.trim()
+                            ? "Decision comments required"
+                            : "Approve and submit for Finance Review"
+                    }
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Submit Legal Review</span>
+                  </button>
+
+                  {/* Reject Button */}
+                  <button
+                    type="button"
+                    disabled={submitted || submitting || !actionReason.trim()}
+                    onClick={async () => {
+                      if (!legalDocs?.name) {
+                        toast.error("No Legal Document Review record found");
+                        return;
+                      }
+                      if (!actionReason.trim()) {
+                        toast.error("Provide a rejection reason before rejecting.");
+                        return;
+                      }
+                      setSubmitting(true);
+                      try {
+                        const fullReason = conditionsExceptions.trim()
+                          ? `${actionReason.trim()}\n[Exceptions]: ${conditionsExceptions.trim()}`
+                          : actionReason.trim();
+
+                        const updated = await submitLegalReview(
+                          legalDocs.name,
+                          "Rejected",
+                          user?.email ?? "System",
+                          fullReason,
+                          fullReason,
+                        );
+                        setLegalDocs(updated);
+                        invalidateApprovalWorkflow(queryClient);
+                        toast.error("Legal review rejected");
+                      } catch (err) {
+                        toast.error(
+                          err instanceof Error
+                            ? err.message
+                            : "Failed to update legal review",
+                        );
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                    className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Reject Legal Review
+                  </button>
+
+                  {/* Request Revision / Clarification Button */}
+                  <button
+                    type="button"
+                    disabled={submitted || submitting}
+                    onClick={() => setShowClarifyModal(true)}
+                    className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Request Revision
+                  </button>
+                </div>
+
+                <p className="max-w-md text-xs text-slate-600">
+                  Submitting approval places this RFQ in Finance Review with Pending Finance Approval status.
+                  Manual approval by an authorized Finance Manager is strictly required before Procurement can create a PO.
+                </p>
+              </div>
+
+              {!isEsignStageCompleted && !submitted && (
+                <div
+                  role="alert"
+                  className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900 shadow-2xs"
+                >
+                  <p className="flex items-center gap-2 font-bold text-blue-800">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-blue-600" />
+                    Step 1 Incomplete: Document Verification &amp; E-Signature Required
+                  </p>
+                  <p className="mt-1 text-slate-600 leading-relaxed">
+                    Verify and electronically sign every required instrument in Section A before completing the checklist and submitting.
+                  </p>
+                </div>
+              )}
+
+              {!isChecklistFullyApproved && isEsignStageCompleted && !submitted && (
+                <div
+                  role="alert"
+                  className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 shadow-2xs"
+                >
+                  <p className="flex items-center gap-2 font-bold text-amber-800">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                    Step 2 Incomplete: Checkpoints Incomplete ({completedCount}/4 Completed)
+                  </p>
+                  <p className="mt-1 text-slate-600 leading-relaxed">
+                    Review and mark all 4 consolidated checklist checkpoints in Section B as Compliant or Not Applicable before submission.
+                  </p>
+                </div>
+              )}
+
+              {legalDocs?.review_status !== "Pending" && (
+                <div
+                  className={`mt-4 rounded-xl border p-4 text-xs ${
+                    legalDocs?.review_status === "Approved"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                      : "border-rose-200 bg-rose-50 text-rose-900"
+                  }`}
+                >
+                  <p className="font-bold">
+                    {legalDocs?.review_status === "Approved" ? "✅ Approved" : "❌ Rejected"}{" "}
+                    by {legalDocs?.approved_by} on {legalDocs?.approved_on ? formatDate(legalDocs.approved_on) : ""}
+                  </p>
+                  {legalDocs?.legal_comments && (
+                    <p className="mt-1.5 text-slate-700">{legalDocs.legal_comments}</p>
+                  )}
+                  {legalDocs?.review_status === "Rejected" && legalDocs?.rejection_reason && (
+                    <p className="mt-1 text-rose-700 font-semibold">
+                      Rejection reason: {legalDocs.rejection_reason}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </CollapsibleSection>
+        </div>
+
+        {/* ═══════════════ SECTION D: Review Timeline & Approval History ═══════════════ */}
+        <div id="section-review-timeline">
+          <CollapsibleSection
+            id="timeline"
+            icon={Clock}
+            title="SECTION D: REVIEW TIMELINE & APPROVAL HISTORY"
+            expanded={expandedSections.timeline}
+            onToggle={toggleSection}
+          >
+            <div className="space-y-3">
+              <TimelineStep
+                icon={Layers}
+                label="1. RFQ Submitted for Legal Review"
+                date={legalDocs?.submission_date}
+                by={legalDocs?.procurement_manager ?? rfq?.owner}
+                active
+              />
+              <TimelineStep
+                icon={Scale}
+                label="2. Legal Review & E-Signature"
+                date={legalDocs?.approved_on}
+                by={legalDocs?.approved_by}
+                status={currentLegalStatus}
+                active={currentLegalStatus !== "Pending"}
+              />
+              <TimelineStep
+                icon={DollarSign}
+                label="3. Finance Review & Commercial Authorization"
+                date={(rfq as unknown as Record<string, unknown> | undefined)?.custom_finance_review_date as string | undefined}
+                by={(rfq as unknown as Record<string, unknown> | undefined)?.custom_finance_reviewer as string | undefined || "Finance Review"}
+                active={currentLegalStatus === "Approved"}
+                dimmed={currentLegalStatus !== "Approved"}
+              />
+              <TimelineStep
+                icon={Building2}
+                label="4. Purchase Order Creation (Procurement Team)"
+                date={financeApproved ? "Authorized for PO Generation" : undefined}
+                by="Procurement"
+                active={financeApproved}
+                dimmed={!financeApproved}
+              />
+            </div>
+          </CollapsibleSection>
+        </div>
+=======
         {/* ═══════════════ Section: Review Timeline ═══════════════
             Every fact shown here is read live from ERPNext — the "Legal
             Document Review" record (submission_date / procurement_manager /
@@ -1928,6 +2961,7 @@ export default function LegalReviewDetailPage() {
             )}
           </div>
         </CollapsibleSection>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
         {/* Modal for Request Clarification */}
         {showClarifyModal && (
@@ -2013,12 +3047,31 @@ export default function LegalReviewDetailPage() {
                 <button
                   type="button"
                   onClick={() => setActiveReviewItem(null)}
+<<<<<<< HEAD
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+=======
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
+<<<<<<< HEAD
+              {!isAwaitingLegal && (
+                <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block font-bold">Checkpoint Read-Only:</strong>
+                      <span>{stageStatus.reason}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               <div className="mt-4 space-y-4">
                 {/* Decision Status */}
                 <div>
@@ -2027,8 +3080,14 @@ export default function LegalReviewDetailPage() {
                   </label>
                   <select
                     value={reviewModalStatus}
+<<<<<<< HEAD
+                    disabled={!isAwaitingLegal || submitted || savingChecklist}
+                    onChange={(e) => setReviewModalStatus(e.target.value as ChecklistStatus)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100 disabled:text-slate-500"
+=======
                     onChange={(e) => setReviewModalStatus(e.target.value as ChecklistStatus)}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                   >
                     <option value="Pending">Pending Review</option>
                     <option value="Compliant">Compliant</option>
@@ -2192,6 +3251,22 @@ export default function LegalReviewDetailPage() {
                 <button
                   type="button"
                   onClick={() => setActiveReviewItem(null)}
+<<<<<<< HEAD
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {!isAwaitingLegal || submitted ? "Close" : "Cancel"}
+                </button>
+                {isAwaitingLegal && !submitted && (
+                  <button
+                    type="button"
+                    onClick={handleSaveReviewModal}
+                    disabled={savingChecklist}
+                    className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-2xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {savingChecklist ? "Saving..." : "Save Decision"}
+                  </button>
+                )}
+=======
                   className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
@@ -2203,6 +3278,7 @@ export default function LegalReviewDetailPage() {
                 >
                   Save Decision
                 </button>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               </div>
             </div>
           </div>
@@ -2278,6 +3354,73 @@ function InfoField({
 }
 
 
+<<<<<<< HEAD
+
+function VerificationStatusBadge({ status }: { status: DocVerificationBadgeStatus }) {
+  const styles: Record<DocVerificationBadgeStatus, string> = {
+    Verified: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    "Pending Verification": "bg-amber-50 text-amber-700 ring-amber-200",
+    Rejected: "bg-rose-50 text-rose-700 ring-rose-200",
+    Expired: "bg-rose-50 text-rose-700 ring-rose-200",
+  };
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${styles[status]}`}
+    >
+      {status === "Verified" ? "Verified ✓" : status}
+    </span>
+  );
+}
+
+function EsignStatusBadge({ status }: { status: DocEsignBadgeStatus }) {
+  const styles: Record<
+    DocEsignBadgeStatus,
+    { className: string; label: string; icon: typeof Clock }
+  > = {
+    "Fully Signed": {
+      className: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+      label: "Signed ✓",
+      icon: CheckCircle2,
+    },
+    "Partially Signed": {
+      className: "bg-indigo-50 text-indigo-700 ring-indigo-200",
+      label: "Partially Signed",
+      icon: PenLine,
+    },
+    "Pending Signature": {
+      className: "bg-blue-50 text-blue-700 ring-blue-200",
+      label: "Pending Signature",
+      icon: Clock,
+    },
+    "Not Started": {
+      className: "bg-slate-100 text-slate-600 ring-slate-200",
+      label: "Not Started",
+      icon: Clock,
+    },
+    "Signature Failed": {
+      className: "bg-rose-50 text-rose-700 ring-rose-200",
+      label: "Signature Failed",
+      icon: XCircle,
+    },
+    Expired: {
+      className: "bg-rose-50 text-rose-700 ring-rose-200",
+      label: "Blocked (Expired)",
+      icon: XCircle,
+    },
+  };
+  const cfg = styles[status] || styles["Not Started"];
+  const Icon = cfg.icon;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${cfg.className}`}
+    >
+      <Icon className="h-3 w-3" />
+      {cfg.label}
+    </span>
+  );
+}
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 function LegalStatusBadge({ status }: { status: DocReviewStatus }) {
   const config: Record<DocReviewStatus, { icon: typeof Clock; className: string; label: string }> = {
@@ -2300,8 +3443,8 @@ function ActionBadge({ action }: { action: DocReviewStatus }) {
     action === "Approved"
       ? "bg-success-100 text-success-700"
       : action === "Rejected"
-      ? "bg-danger-100 text-danger-700"
-      : "bg-neutral-100 text-neutral-600";
+        ? "bg-danger-100 text-danger-700"
+        : "bg-neutral-100 text-neutral-600";
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${cls}`}>
       {action}
@@ -2329,9 +3472,8 @@ function TimelineStep({
   return (
     <div className={`flex items-start gap-3 ${dimmed ? "opacity-40" : ""}`}>
       <div
-        className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${
-          active ? "bg-primary/10 text-primary" : "bg-neutral-100 text-neutral-400"
-        }`}
+        className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${active ? "bg-primary/10 text-primary" : "bg-neutral-100 text-neutral-400"
+          }`}
       >
         <Icon className="h-4 w-4" />
       </div>

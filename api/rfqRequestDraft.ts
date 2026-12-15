@@ -7,12 +7,16 @@ import { isInitialRfqRequestPersistence, validateContractRequestPersistence } fr
 import type { AccessPrincipal } from "./rbacAuth.js";
 import { resolveAvailableRfqAward } from "./rfqClmCore.js";
 
+<<<<<<< HEAD
+export const RFQ_REQUEST_DRAFT_FIELDS = ["contract_type", "contract_purpose", "description", "contract_start_date", "contract_end_date", "contract_value", "currency", "estimated_contract_value"] as const;
+=======
 export const RFQ_REQUEST_DRAFT_FIELDS = [
   "contract_type", "contract_purpose", "description",
   "contract_start_date", "contract_end_date", "contract_value",
   "currency", "estimated_contract_value",
   "custom_inteva_signatory",
 ] as const;
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 const allowed = new Set<string>(RFQ_REQUEST_DRAFT_FIELDS);
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const object = (value: unknown): value is ClmRecord => !!value && typeof value === "object" && !Array.isArray(value);

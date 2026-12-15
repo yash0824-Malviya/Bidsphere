@@ -143,7 +143,40 @@ function normSupplier(v: string | undefined | null): string {
     .trim()
     .replace(/^["']+|["']+$/g, "")
     .trim()
+    .replace(/\.+$/, "")
     .toLowerCase();
+}
+
+export function findCanonicalAuctionSupplier(
+  doc: Pick<ReverseBiddingDoc, "invited_suppliers" | "bid_items">,
+  supplier: string,
+): string {
+  const normTarget = normSupplier(supplier);
+  if (!normTarget) return supplier;
+
+  // 1. Exact match in invited_suppliers
+  const exactInvited = (doc.invited_suppliers ?? []).find(
+    (s) => s.supplier === supplier,
+  );
+  if (exactInvited?.supplier) return exactInvited.supplier;
+
+  // 2. Normalized match in invited_suppliers (handles quotes, casing, trailing dots)
+  const normInvited = (doc.invited_suppliers ?? []).find((s) =>
+    sameSupplier(s.supplier, supplier),
+  );
+  if (normInvited?.supplier) return normInvited.supplier;
+
+  // 3. Exact match in bid_items
+  const exactItem = (doc.bid_items ?? []).find((it) => it.supplier === supplier);
+  if (exactItem?.supplier) return exactItem.supplier;
+
+  // 4. Normalized match in bid_items
+  const normItem = (doc.bid_items ?? []).find((it) =>
+    sameSupplier(it.supplier, supplier),
+  );
+  if (normItem?.supplier) return normItem.supplier;
+
+  return supplier;
 }
 
 function sameSupplier(a: string | undefined, b: string | undefined): boolean {
@@ -490,6 +523,7 @@ function buildSavePayload(
   bid_history: ReverseBid[];
   lowest_bid: number | undefined;
 } {
+  const canonicalSupplier = findCanonicalAuctionSupplier(doc, supplier);
   const bidTime = formatERPNextDatetime(new Date()) ?? undefined;
   const rateByItem = new Map(clean.map((l) => [l.item_code, toBidRate(l.rate)]));
   const prevMaxRound = (doc.bid_history ?? [])
@@ -514,6 +548,7 @@ function buildSavePayload(
     return {
       ...it,
       doctype: "Reverse Bid Item",
+      supplier: it.supplier || canonicalSupplier,
       current_rate: newRate,
       latest_rate: newRate,
       amount: newRate * toBidRate(it.qty),
@@ -527,11 +562,20 @@ function buildSavePayload(
 
   const totals = supplierTotalsFromItems(items);
   const invited = (doc.invited_suppliers ?? []).map((s) => {
-    const total = totals.get(String(s.supplier));
+    let total: number | undefined = totals.get(String(s.supplier));
+    if (total == null) {
+      for (const [k, v] of totals.entries()) {
+        if (sameSupplier(k, s.supplier)) {
+          total = v;
+          break;
+        }
+      }
+    }
     if (sameSupplier(s.supplier, supplier)) {
       return {
         ...s,
         doctype: "Reverse Bidding Supplier",
+        supplier: s.supplier || canonicalSupplier,
         current_bid: total ?? s.current_bid,
         joined_auction: 1 as const,
         invitation_status:
@@ -554,7 +598,7 @@ function buildSavePayload(
     const reductionPct = previous > 0 ? (reduction / previous) * 100 : 0;
     return {
       doctype: RB_BID_DOCTYPE,
-      supplier,
+      supplier: canonicalSupplier,
       item_code: line.item_code,
       item_name: prev?.name ?? line.item_code,
       bid_amount: bidRate,

@@ -10,6 +10,10 @@ import {
 } from "lucide-react";
 import { canStartLegalSignature, isLegalReviewExecuted } from "../../types/legalEsign";
 import { getAllLegalDocs } from "../../api/legalDocs";
+<<<<<<< HEAD
+import { getClmList, type ClmRecord } from "../../api/clm";
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { formatDate } from "../../utils/format";
 import { useDebounce } from "../../hooks/useDebounce";
 
@@ -28,16 +32,51 @@ export default function LegalEsignaturesPage({ mode }: Props) {
     staleTime: 30_000,
   });
 
+<<<<<<< HEAD
+  const clmQuery = useQuery({
+    queryKey: ["clm-esignatures-list"],
+    queryFn: () => getClmList("Contract"),
+    staleTime: 30_000,
+  });
+
+  const legalDocs = query.data ?? [];
+  const clmContracts = clmQuery.data?.records ?? [];
+
+  const allEsigns = useMemo(() => {
+    const list: Array<{
+      id: string;
+      documentName: string;
+      supplier: string;
+      type: string;
+      signer: string;
+      signingOrder: string;
+      status: string;
+      sentDate: string;
+      signedDate: string;
+      expiryDate: string;
+      sqName: string;
+      rfqName?: string;
+      targetRoute?: string;
+    }> = [];
+
+    // 1. Legal Review records
+    legalDocs.forEach((d) => {
+=======
   const legalDocs = query.data ?? [];
 
   const allEsigns = useMemo(() => {
     return legalDocs.map((d) => {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       const isSigned = isLegalReviewExecuted(d);
       const isRejected = d.review_status === "Rejected";
       const status = isSigned ? "Signed" : isRejected ? "Declined" : canStartLegalSignature(d) ? "Pending Signature" : "Review / Approval Required";
       const signer = d.esign_signed_by || d.approved_by || "—";
 
+<<<<<<< HEAD
+      list.push({
+=======
       return {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         id: d.name || d.sq_name,
         documentName: d.rfq_name ? `${d.rfq_name} Master Agreement` : "Supplier Master Agreement",
         supplier: d.supplier,
@@ -50,6 +89,43 @@ export default function LegalEsignaturesPage({ mode }: Props) {
         expiryDate: d.valid_till || "",
         sqName: d.sq_name,
         rfqName: d.rfq_name,
+<<<<<<< HEAD
+        targetRoute: `/legal/review/${encodeURIComponent(d.sq_name)}`,
+      });
+    });
+
+    // 2. CLM Contract records
+    clmContracts.forEach((c) => {
+      const isSigned = c.custom_contract_status === "Executed" || c.is_signed === 1 || c.custom_esign_status === "Completed";
+      const isRejected = c.custom_contract_status === "Rejected" || c.custom_contract_status === "Cancelled";
+      const isPending = c.custom_contract_status === "Pending Signature" || c.custom_esign_status === "Pending Supplier" || c.custom_esign_status === "Pending Inteva";
+      const status = isSigned ? "Signed" : isRejected ? "Declined" : isPending ? "Pending Signature" : "Draft";
+      const signer = String(c.custom_inteva_signatory || c.custom_supplier_signatory_name || "Legal Signatory");
+
+      list.push({
+        id: c.name,
+        documentName: String(c.custom_contract_title || c.name),
+        supplier: String(c.custom_supplier || c.supplier || c.party_name || "—"),
+        type: String(c.custom_contract_type || "Master Service Agreement"),
+        signer,
+        signingOrder: "Authorized Signatory",
+        status,
+        sentDate: String(c.creation || ""),
+        signedDate: isSigned ? String(c.custom_executed_date || c.signed_on || "") : "",
+        expiryDate: String(c.end_date || ""),
+        sqName: c.name,
+        rfqName: String(c.custom_rfq || ""),
+        targetRoute: `/contracts/${c.name}`,
+      });
+    });
+
+    return list;
+  }, [legalDocs, clmContracts]);
+
+  const displayedList = useMemo(() => {
+    const list = isPendingMode
+      ? allEsigns.filter((e) => e.status === "Pending Signature" || e.status === "Draft" || e.status === "Review / Approval Required")
+=======
       };
     });
   }, [legalDocs]);
@@ -57,6 +133,7 @@ export default function LegalEsignaturesPage({ mode }: Props) {
   const displayedList = useMemo(() => {
     const list = isPendingMode
       ? allEsigns.filter((e) => e.status === "Pending Signature" || e.status === "Draft")
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       : allEsigns.filter((e) => e.status === "Signed" || e.status === "Declined");
 
     const q = debouncedSearch.trim().toLowerCase();
@@ -66,7 +143,11 @@ export default function LegalEsignaturesPage({ mode }: Props) {
 
   const counts = useMemo(() => {
     return {
+<<<<<<< HEAD
+      pending: allEsigns.filter((e) => e.status === "Pending Signature" || e.status === "Draft" || e.status === "Review / Approval Required").length,
+=======
       pending: allEsigns.filter((e) => e.status === "Pending Signature" || e.status === "Draft").length,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       completed: allEsigns.filter((e) => e.status === "Signed").length,
       declined: allEsigns.filter((e) => e.status === "Declined").length,
     };
@@ -94,7 +175,12 @@ export default function LegalEsignaturesPage({ mode }: Props) {
 
         <div className="flex items-center gap-2">
           <Link
+<<<<<<< HEAD
+            to="/contracts/esignatures"
+            onClick={() => {}}
+=======
             to="/legal/esignatures/pending"
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold no-underline transition ${
               isPendingMode
                 ? "bg-blue-600 text-white shadow-2xs"
@@ -115,11 +201,22 @@ export default function LegalEsignaturesPage({ mode }: Props) {
           </Link>
           <button
             type="button"
+<<<<<<< HEAD
+            onClick={() => {
+              void query.refetch();
+              void clmQuery.refetch();
+            }}
+            disabled={query.isFetching || clmQuery.isFetching}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${query.isFetching || clmQuery.isFetching ? "animate-spin" : ""}`} />
+=======
             onClick={() => void query.refetch()}
             disabled={query.isFetching}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${query.isFetching ? "animate-spin" : ""}`} />
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             Refresh
           </button>
         </div>
@@ -144,6 +241,13 @@ export default function LegalEsignaturesPage({ mode }: Props) {
         {displayedList.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <FileCheck className="h-10 w-10 text-slate-300" />
+<<<<<<< HEAD
+            <h3 className="mt-2 text-sm font-semibold text-slate-800">No Signatures Found</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              {isPendingMode
+                ? "No agreements currently require your digital signature."
+                : "No executed signatures matched your filter criteria."}
+=======
             <h3 className="mt-3 text-sm font-semibold text-slate-800">
               No {isPendingMode ? "pending" : "completed"} signatures
             </h3>
@@ -151,12 +255,18 @@ export default function LegalEsignaturesPage({ mode }: Props) {
               {isPendingMode
                 ? "There are no agreements awaiting electronic signature at this moment."
                 : "No completed signature records match your search."}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
+<<<<<<< HEAD
+            <table className="w-full text-left">
+              <thead className="border-b border-slate-200 bg-slate-50/50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+=======
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                 <tr>
                   <th className="px-4 py-3">Document</th>
                   <th className="px-4 py-3">Supplier</th>
@@ -171,7 +281,11 @@ export default function LegalEsignaturesPage({ mode }: Props) {
               <tbody className="divide-y divide-slate-100">
                 {displayedList.map((item) => (
                   <tr key={item.id} className="transition hover:bg-slate-50/70">
+<<<<<<< HEAD
+                    <td className="px-4 py-3 font-semibold text-blue-700 text-xs">
+=======
                     <td className="px-4 py-3 font-semibold text-primary-700 text-xs">
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                       {item.documentName}
                     </td>
                     <td className="px-4 py-3 text-xs font-semibold text-slate-900">
@@ -204,7 +318,11 @@ export default function LegalEsignaturesPage({ mode }: Props) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
+<<<<<<< HEAD
+                        to={item.targetRoute || `/legal/review/${encodeURIComponent(item.sqName)}`}
+=======
                         to={`/legal/review/${encodeURIComponent(item.sqName)}`}
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
                         className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 no-underline transition hover:bg-blue-100"
                       >
                         {isPendingMode ? "Sign / Review" : "View Record"} <ArrowRight className="h-3 w-3" />

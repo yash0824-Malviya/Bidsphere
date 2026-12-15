@@ -10,11 +10,14 @@ import {
   supplierSaveDraft,
   supplierSubmit,
   listOnboardings,
+  syncOnboardingCurrentStages,
   getOnboarding,
   getStats,
   requestChanges,
   rejectOnboarding,
   approveStage,
+  listSupplierGroups,
+  verifyDocument,
   resolveDocnameForToken,
   resolveDocnameForSession,
   toFriendlyOnboardingError,
@@ -61,13 +64,30 @@ import {
  * Portal actions require a supplier portal session_token (existing).
  */
 
-function readAction(req: VercelRequest): string {
-  const q = req.query.action;
-  if (Array.isArray(q)) return q[0] ?? "";
-  if (typeof q === "string" && q) return q;
+function parseOnboardingRoute(req: VercelRequest): {
+  action: string;
+  id?: string;
+  stageKey?: string;
+} {
   const url = req.url ?? "";
-  const m = /\/api\/supplier-onboarding\/([^/?]+)/.exec(url);
-  return m?.[1] ?? "";
+  const pathOnly = url.split("?")[0] || "";
+  const stageMatch = /^\/api\/supplier-onboarding\/([^/]+)\/stages\/([^/]+)\/(approve|reject)\/?$/.exec(
+    pathOnly,
+  );
+  if (stageMatch) {
+    return {
+      action: stageMatch[3] === "approve" ? "stage-approve" : "stage-reject",
+      id: decodeURIComponent(stageMatch[1]),
+      stageKey: decodeURIComponent(stageMatch[2]),
+    };
+  }
+  const q = req.query.action;
+  if (Array.isArray(q) && q[0]) return { action: q[0] };
+  if (typeof q === "string" && q) return { action: q };
+  const m = /\/api\/supplier-onboarding\/([^/?]+)/.exec(pathOnly);
+  if (m?.[1]) return { action: decodeURIComponent(m[1]) };
+  if (req.method === "GET") return { action: "list" };
+  return { action: "" };
 }
 
 function stripWrappingQuotes(value: string): string {
@@ -136,13 +156,32 @@ export default async function handler(
     return;
   }
 
-  const action = readAction(req);
+  const route = parseOnboardingRoute(req);
+  const KNOWN_ACTIONS = new Set([
+    "list-categories", "supplier-groups", "sync-stages", "stats", "list", "get", "create", "save-draft",
+    "generate-link", "generate-account", "get-by-token", "supplier-save-draft",
+    "supplier-submit", "resolve-upload", "portal-login", "portal-access-token",
+    "portal-profile", "portal-save-draft", "portal-submit", "portal-comment",
+    "portal-forgot-password", "portal-reset-password-otp", "portal-change-password",
+    "portal-security", "portal-change-pin", "portal-logout-others",
+    "discussion-list", "discussion-send", "discussion-mark-read", "discussion-resolve",
+    "request-changes", "reject", "approve-stage", "verify-document",
+    "stage-approve", "stage-reject",
+  ]);
+  const isRestGetById =
+    req.method === "GET" &&
+    route.action &&
+    !KNOWN_ACTIONS.has(route.action) &&
+    !route.action.startsWith("legacy-pin-");
+  const action = isRestGetById ? "get" : route.action;
 
   try {
+    let internalPrincipal: { role: string; email?: string; sub?: string } | null = null;
     const access = rolesForOnboardingAction(action);
     if (access !== "public" && access !== "portal") {
       const principal = requireInternalAuth(req.headers as Record<string, unknown>);
       requireRoles(principal, access);
+      internalPrincipal = principal;
     }
 
     if (action === "list-categories" && (req.method === "GET" || req.method === "POST")) {
@@ -151,6 +190,18 @@ export default async function handler(
       const type = typeof body.supplier_type === "string" ? body.supplier_type : undefined;
       const categories = await listCategories(type);
       res.status(200).json({ success: true, categories });
+      return;
+    }
+
+    if (action === "supplier-groups" && req.method === "GET") {
+      const groups = await listSupplierGroups();
+      res.status(200).json({ success: true, groups });
+      return;
+    }
+
+    if (action === "sync-stages" && req.method === "POST") {
+      const result = await syncOnboardingCurrentStages();
+      res.status(200).json({ success: true, ...result });
       return;
     }
 
@@ -163,20 +214,29 @@ export default async function handler(
     if (action === "list" && (req.method === "GET" || req.method === "POST")) {
       const body =
         req.method === "POST" ? await readJsonBody(req) : (req.query as Record<string, string>);
+      const awaitingMe =
+        body.awaitingMe === true ||
+        body.awaitingMe === "true" ||
+        body.awaitingMe === "1";
       const rows = await listOnboardings({
         status: body.status as string | undefined,
         supplier_type: body.supplier_type as string | undefined,
         supplier_category: body.supplier_category as string | undefined,
         search: body.search as string | undefined,
         limit: body.limit ? Number(body.limit) : undefined,
+        awaitingMe,
+        actorRole: internalPrincipal?.role,
       });
       res.status(200).json({ success: true, records: rows });
       return;
     }
 
-    if (action === "get" && req.method === "POST") {
-      const body = await readJsonBody(req);
-      const result = await getOnboarding(String(body.name || ""));
+    if (action === "get" && (req.method === "POST" || req.method === "GET")) {
+      const body = req.method === "POST" ? await readJsonBody(req) : {};
+      const targetName = isRestGetById
+        ? route.action
+        : String(body.name || req.query.name || "");
+      const result = await getOnboarding(targetName);
       res.status(200).json(result);
       return;
     }
@@ -262,8 +322,8 @@ export default async function handler(
           String(
             (result as { linked_supplier?: string; company_name?: string })
               .linked_supplier ||
-              (result as { company_name?: string }).company_name ||
-              "",
+            (result as { company_name?: string }).company_name ||
+            "",
           ),
         ) || "supplier";
       const onboarding = String(
@@ -293,8 +353,8 @@ export default async function handler(
         String(
           (profile as { linked_supplier?: string; company_name?: string })
             .linked_supplier ||
-            (profile as { company_name?: string }).company_name ||
-            "",
+          (profile as { company_name?: string }).company_name ||
+          "",
         ),
       );
       if (!supplier) {
@@ -567,21 +627,50 @@ export default async function handler(
 
     if (action === "request-changes" && req.method === "POST") {
       const body = await readJsonBody(req);
-      const result = await requestChanges(body as never);
+      const result = await requestChanges({
+        name: String(body.name || ""),
+        stage: body.stage ? String(body.stage) : undefined,
+        sections: Array.isArray(body.sections) ? (body.sections as string[]) : [],
+        comments: String(body.remarks ?? body.comments ?? ""),
+        actor: String(body.actor || internalPrincipal?.email || internalPrincipal?.sub || ""),
+        actorRole: internalPrincipal?.role,
+      });
       res.status(200).json(result);
       return;
     }
 
-    if (action === "reject" && req.method === "POST") {
+    if ((action === "reject" || action === "stage-reject") && req.method === "POST") {
       const body = await readJsonBody(req);
-      const result = await rejectOnboarding(body as never);
+      const result = await rejectOnboarding({
+        name: route.id || String(body.name || ""),
+        stage: route.stageKey || (body.stage ? String(body.stage) : undefined),
+        comments: String(body.remarks ?? body.comments ?? ""),
+        actor: String(body.actor || internalPrincipal?.email || internalPrincipal?.sub || ""),
+        actorRole: internalPrincipal?.role,
+      });
       res.status(200).json(result);
       return;
     }
 
-    if (action === "approve-stage" && req.method === "POST") {
+    if ((action === "approve-stage" || action === "stage-approve") && req.method === "POST") {
       const body = await readJsonBody(req);
-      const result = await approveStage(body as never);
+      const result = await approveStage({
+        name: route.id || String(body.name || ""),
+        stage: route.stageKey || (body.stage ? String(body.stage) : undefined),
+        comments: String(body.remarks ?? body.comments ?? ""),
+        actor: String(body.actor || internalPrincipal?.email || internalPrincipal?.sub || ""),
+        actorRole: internalPrincipal?.role,
+        override: Boolean(body.override),
+        supplier_group: body.supplier_group ? String(body.supplier_group) : undefined,
+        origin: body.origin ? String(body.origin) : undefined,
+      });
+      res.status(200).json(result);
+      return;
+    }
+
+    if (action === "verify-document" && req.method === "POST") {
+      const body = await readJsonBody(req);
+      const result = await verifyDocument(body as never);
       res.status(200).json(result);
       return;
     }

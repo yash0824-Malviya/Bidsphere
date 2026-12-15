@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   activateRfqRoundCore,
+  closeRfqRoundCore,
   createNextRfqRoundCore,
   ensureInitialRfqRoundCore,
   getActiveRfqRoundCore,
@@ -107,27 +108,37 @@ export default async function handler(
       return;
     }
 
-    if (action === "create-next") {
+    if (action === "create-next" || action === "create") {
       const reasonCode = String(body.reason_code ?? body.reasonCode ?? "").trim();
       const remarks = String(body.remarks ?? "").trim();
       if (!rfqName) throw new RfqQuoteRoundError("rfq_name is required.", 400);
+      const validTill = String(body.valid_till ?? body.validTill ?? "").trim() || undefined;
+      const launchNow =
+        body.launch_now != null
+          ? Boolean(body.launch_now)
+          : body.launchNow != null
+            ? Boolean(body.launchNow)
+            : body.status !== "Draft";
+      const roundStatus =
+        (String(body.status ?? "").trim() as "Draft" | "Active" | "Closed" | "Cancelled") ||
+        (launchNow ? "Active" : "Draft");
       const rawSuppliers = body.associate_suppliers ?? body.associateSuppliers;
       const rawInvite =
         body.invite_suppliers ?? body.inviteSuppliers ?? rawSuppliers;
       const mapSuppliers = (rows: unknown) =>
         Array.isArray(rows)
           ? rows
-              .map((row) => {
-                const r = row as Record<string, unknown>;
-                const supplier = String(r.supplier ?? "").trim();
-                if (!supplier) return null;
-                return {
-                  supplier,
-                  supplier_name: String(r.supplier_name ?? r.supplierName ?? supplier),
-                  email_id: String(r.email_id ?? r.emailId ?? "") || undefined,
-                };
-              })
-              .filter((s): s is NonNullable<typeof s> => !!s)
+            .map((row) => {
+              const r = row as Record<string, unknown>;
+              const supplier = String(r.supplier ?? "").trim();
+              if (!supplier) return null;
+              return {
+                supplier,
+                supplier_name: String(r.supplier_name ?? r.supplierName ?? supplier),
+                email_id: String(r.email_id ?? r.emailId ?? "") || undefined,
+              };
+            })
+            .filter((s): s is NonNullable<typeof s> => !!s)
           : undefined;
       const associateSuppliers = mapSuppliers(rawSuppliers);
       const inviteSuppliers = mapSuppliers(rawInvite);
@@ -136,6 +147,9 @@ export default async function handler(
         reasonCode,
         remarks,
         createdBy,
+        validTill,
+        status: roundStatus,
+        launchNow,
         associateSuppliers,
         inviteSuppliers,
       });
@@ -143,10 +157,18 @@ export default async function handler(
       return;
     }
 
-    if (action === "activate") {
+    if (action === "activate" || action === "launch") {
       const roundName = String(body.round_name ?? body.roundName ?? "").trim();
       if (!roundName) throw new RfqQuoteRoundError("round_name is required.", 400);
       const round = await activateRfqRoundCore({ roundName, createdBy });
+      res.status(200).json({ success: true, round });
+      return;
+    }
+
+    if (action === "close") {
+      const roundName = String(body.round_name ?? body.roundName ?? "").trim();
+      if (!roundName) throw new RfqQuoteRoundError("round_name is required.", 400);
+      const round = await closeRfqRoundCore({ roundName, closedBy: createdBy });
       res.status(200).json({ success: true, round });
       return;
     }

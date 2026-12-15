@@ -101,9 +101,17 @@ export interface OnboardingRecord extends OnboardingListRow {
   }>;
   documents?: Array<{
     document_type?: string;
+    document_name?: string;
     file_url?: string;
     file_name?: string;
     uploaded_on?: string;
+    uploaded_by?: string;
+    issue_date?: string;
+    expiry_date?: string;
+    verification_status?: "Pending" | "Verified" | "Rejected";
+    verified_by?: string;
+    verified_on?: string;
+    rejection_reason?: string;
   }>;
   approvals?: Array<{
     stage?: string;
@@ -242,6 +250,8 @@ export async function listOnboardings(filters?: {
   supplier_type?: string;
   supplier_category?: string;
   search?: string;
+  limit?: number;
+  awaitingMe?: boolean;
 }) {
   const data = await callApi<{ records: OnboardingListRow[] }>("list", filters ?? {});
   return data.records ?? [];
@@ -636,8 +646,14 @@ export async function resolveOnboardingUpload(tokenOrSession: {
   );
 }
 
+export async function listSupplierGroups() {
+  const data = await callApi<{ groups: string[] }>("supplier-groups");
+  return data.groups ?? [];
+}
+
 export async function requestOnboardingChanges(payload: {
   name: string;
+  stage?: string;
   sections: string[];
   comments?: string;
   actor?: string;
@@ -647,9 +663,20 @@ export async function requestOnboardingChanges(payload: {
 
 export async function rejectOnboarding(payload: {
   name: string;
+  stage?: string;
   comments?: string;
   actor?: string;
 }) {
+  if (payload.stage) {
+    return callApi<{ success: true; record: OnboardingRecord }>(
+      `${encodeURIComponent(payload.name)}/stages/${encodeURIComponent(payload.stage)}/reject`,
+      {
+        remarks: payload.comments,
+        comments: payload.comments,
+        actor: payload.actor,
+      },
+    );
+  }
   return callApi<{ success: true; record: OnboardingRecord }>("reject", payload);
 }
 
@@ -658,8 +685,30 @@ export async function approveOnboardingStage(payload: {
   stage?: string;
   comments?: string;
   actor?: string;
+  override?: boolean;
+  supplier_group?: string;
   origin?: string;
 }) {
+  if (payload.stage) {
+    return callApi<{
+      success: true;
+      finalized: boolean;
+      record: OnboardingRecord;
+      supplier_name?: string;
+      portal_user?: string;
+      set_password_link?: string;
+    }>(
+      `${encodeURIComponent(payload.name)}/stages/${encodeURIComponent(payload.stage)}/approve`,
+      {
+        remarks: payload.comments,
+        comments: payload.comments,
+        actor: payload.actor,
+        override: payload.override,
+        supplier_group: payload.supplier_group,
+        origin: payload.origin,
+      },
+    );
+  }
   return callApi<{
     success: true;
     finalized: boolean;
@@ -668,4 +717,21 @@ export async function approveOnboardingStage(payload: {
     portal_user?: string;
     set_password_link?: string;
   }>("approve-stage", payload);
+}
+
+export async function verifyOnboardingDocument(payload: {
+  name: string;
+  document_type?: string;
+  file_url?: string;
+  status: "Verified" | "Rejected";
+  rejection_reason?: string;
+  comments?: string;
+  actor?: string;
+  issue_date?: string;
+  expiry_date?: string;
+}) {
+  return callApi<{
+    success: true;
+    record: OnboardingRecord;
+  }>("verify-document", payload);
 }

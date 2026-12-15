@@ -1,7 +1,17 @@
 import { renderToStaticMarkup } from "react-dom/server";
+<<<<<<< HEAD
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import type { AIRecommendation, SupplierAnalysisRow } from "../types/erpnext";
+
+vi.mock("react-dom", () => ({
+  createPortal: (node: unknown) => node,
+}));
+import AIAnalysisModal, { RecommendationResultsScreen, SupplierDetailPanel, SupplierLeaderboard, SupplierRankCard, sortRankedSuppliers } from "./AIAnalysisModal";
+=======
 import { describe, expect, it } from "vitest";
 import type { AIRecommendation, SupplierAnalysisRow } from "../types/erpnext";
 import { RecommendationResultsScreen, SupplierDetailPanel, SupplierLeaderboard, SupplierRankCard, sortRankedSuppliers } from "./AIAnalysisModal";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import AISupplierAnalysisPanel from "./AISupplierAnalysisPanel";
 import { findRecommendationWinner } from "../utils/aiRecommendationNormalization";
 
@@ -270,3 +280,137 @@ describe("AI evaluation display integrity", () => {
     expect(riskSection).not.toContain("Stale envelope risk");
   });
 });
+<<<<<<< HEAD
+
+describe("AIAnalysisModal comprehensive state rendering (no blank screen guarantee)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("document", {
+      body: { style: {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it("renders State A (Analysis in Progress) with truthful loading indicators and safe close", () => {
+    const html = renderToStaticMarkup(
+      <AIAnalysisModal
+        open={true}
+        loading={true}
+        loadingStep={1}
+        result={null}
+        error={null}
+        quoteAmount={null}
+        quotationCount={3}
+        creatingPO={false}
+        hasApiKey={true}
+        onClose={() => {}}
+        onRetry={() => {}}
+        onCreatePO={() => {}}
+      />
+    );
+    expect(html).toContain("AI Procurement Analysis");
+    expect(html).toContain("Evaluating supplier quotations and generating recommendations");
+    expect(html).toContain("Comparing prices");
+    expect(html).toContain("Evaluating delivery timelines");
+    expect(html).not.toContain("Recommendation Results");
+  });
+
+  it("renders State B (Analysis Successful) with commercial benchmark and top-ranked supplier", () => {
+    const a = row("A", 1, 95, 90);
+    a.grand_total = 330;
+    const b = row("B", 2, 88, 85);
+    b.grand_total = 330;
+    const c = row("C", 3, 80, 80);
+    c.grand_total = 330;
+    const analysis = result([a, b, c]);
+
+    const html = renderToStaticMarkup(
+      <AIAnalysisModal
+        open={true}
+        loading={false}
+        loadingStep={5}
+        result={analysis}
+        error={null}
+        quoteAmount={330}
+        quotationCount={3}
+        totalSuppliersCount={3}
+        analysedAt="2026-11-18T12:00:00.000Z"
+        creatingPO={false}
+        hasApiKey={true}
+        onClose={() => {}}
+        onRetry={() => {}}
+        onCreatePO={() => {}}
+      />
+    );
+    expect(html).toContain("Recommendation Results");
+    expect(html).toContain("Supplier A");
+    expect(html).toContain("AI TOP-RANKED");
+    expect(html).toContain("Quotation Coverage");
+    expect(html).toContain("3 / 3");
+    expect(html).toContain("Lowest Quote");
+    expect(html).toContain("Average Quote");
+    expect(html).toContain("Commercial Spread");
+    expect(html).toContain("Evaluated");
+  });
+
+  it("renders State C (Analysis Failed) with failure category badge, explanation, and retry CTA", () => {
+    const html = renderToStaticMarkup(
+      <AIAnalysisModal
+        open={true}
+        loading={false}
+        loadingStep={0}
+        result={null}
+        quoteAmount={null}
+        error="Unable to reach the application server. Please try again in a few seconds."
+        errorDetails={{
+          category: "BACKEND_UNAVAILABLE",
+          message: "Unable to reach the application server. Please try again in a few seconds.",
+          userFacingMessage: "Unable to reach the application server. Please try again in a few seconds.",
+          retryable: true,
+          statusCode: 502,
+          timestamp: new Date().toISOString(),
+        }}
+        quotationCount={3}
+        creatingPO={false}
+        hasApiKey={true}
+        onClose={() => {}}
+        onRetry={() => {}}
+        onCreatePO={() => {}}
+      />
+    );
+    expect(html).toContain("APPLICATION SERVER UNREACHABLE");
+    expect(html).toContain("Unable to reach the application server");
+    expect(html).toContain("Retry Analysis");
+    expect(html).toContain("Close");
+  });
+
+  it("renders State D (Fallback: Ready for Analysis) when not loading, no result, and no error — NEVER BLANK", () => {
+    const html = renderToStaticMarkup(
+      <AIAnalysisModal
+        open={true}
+        loading={false}
+        loadingStep={0}
+        result={null}
+        error={null}
+        quoteAmount={null}
+        quotationCount={3}
+        creatingPO={false}
+        hasApiKey={true}
+        onClose={() => {}}
+        onRetry={() => {}}
+        onCreatePO={() => {}}
+      />
+    );
+    expect(html).toContain("AI Procurement Analysis");
+    expect(html).toContain("Ready to analyze supplier quotations");
+    expect(html).toContain("Ready for Analysis");
+    expect(html).toContain("3 Submitted");
+    expect(html).toContain("Run AI Analysis");
+    expect(html).toContain("Close");
+    expect(html).not.toMatch(/<div class="[^"]*min-h-0 flex-1 overflow-y-auto[^"]*"><\/div>/);
+  });
+});
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

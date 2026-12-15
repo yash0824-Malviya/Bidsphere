@@ -139,6 +139,18 @@ export interface Voucher {
   history: VoucherHistoryEntry[];
   invoice?: SupplierInvoice; // supplier's invoice back
   payment?: PaymentConfirmation;
+  debit_notes?: Array<{
+    debit_note_id: string;
+    return_id: string;
+    grn_name: string;
+    po_name: string;
+    amount: number;
+    currency: string;
+    status: "Issued" | "Applied";
+    created_at: string;
+  }>;
+  debit_note_total?: number;
+  net_payable?: number;
 }
 
 export interface AppNotification {

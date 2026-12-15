@@ -139,7 +139,36 @@ function normalizeSupplierId(value: string | undefined | null): string {
     .trim()
     .replace(/^["']+|["']+$/g, "")
     .trim()
+    .replace(/\.+$/, "")
     .toLowerCase();
+}
+
+export function findCanonicalAuctionSupplier(
+  doc: { invited_suppliers?: ReverseBiddingSupplier[]; bid_items?: ReverseBidItem[] },
+  supplier: string,
+): string {
+  const normTarget = normalizeSupplierId(supplier);
+  if (!normTarget) return supplier;
+
+  const exactInvited = (doc.invited_suppliers ?? []).find(
+    (s) => s.supplier === supplier,
+  );
+  if (exactInvited?.supplier) return exactInvited.supplier;
+
+  const normInvited = (doc.invited_suppliers ?? []).find((s) =>
+    sameSupplier(s.supplier, supplier),
+  );
+  if (normInvited?.supplier) return normInvited.supplier;
+
+  const exactItem = (doc.bid_items ?? []).find((it) => it.supplier === supplier);
+  if (exactItem?.supplier) return exactItem.supplier;
+
+  const normItem = (doc.bid_items ?? []).find((it) =>
+    sameSupplier(it.supplier, supplier),
+  );
+  if (normItem?.supplier) return normItem.supplier;
+
+  return supplier;
 }
 
 /** Whether two supplier identifiers refer to the same supplier. */
@@ -1447,9 +1476,10 @@ export async function submitBid(input: SubmitBidInput): Promise<ReverseBidding> 
       ?.current_bid ?? 0;
   const reduction = previous > 0 ? previous - input.amount : 0;
 
+  const canonicalSupplier = findCanonicalAuctionSupplier(doc, input.supplier);
   const newBid: ReverseBid = {
     doctype: RB_BID_DOCTYPE,
-    supplier: input.supplier,
+    supplier: canonicalSupplier,
     bid_amount: input.amount,
     previous_rate: previous,
     reduction_amount: reduction > 0 ? reduction : 0,
@@ -1710,6 +1740,7 @@ export async function submitItemBids(
 
   // Append one immutable history row per submitted item — never overwrite or
   // supersede prior rows, so the full negotiation trail is preserved.
+  const canonicalSupplier = findCanonicalAuctionSupplier(doc, supplier);
   const newHistoryRows: ReverseBid[] = clean.map((line) => {
     const prev = prevRateByItem.get(line.item_code);
     const previous = prev?.rate ?? 0;
@@ -1717,7 +1748,7 @@ export async function submitItemBids(
     const reductionPct = previous > 0 ? (reduction / previous) * 100 : 0;
     return {
       doctype: RB_BID_DOCTYPE,
-      supplier,
+      supplier: canonicalSupplier,
       item_code: line.item_code,
       item_name: prev?.name ?? line.item_code,
       bid_amount: line.rate,
@@ -2420,58 +2451,81 @@ export interface ReverseBiddingStats {
   upcoming: ReverseBidding[];
 }
 
+let _rbStatsCache: { at: number; data: ReverseBiddingStats } | null = null;
+let _rbStatsInflight: Promise<ReverseBiddingStats> | null = null;
+const RB_STATS_TTL_MS = 30_000;
+
+export function invalidateReverseBiddingStatsCache(): void {
+  _rbStatsCache = null;
+}
+
 export async function getReverseBiddingStats(): Promise<ReverseBiddingStats> {
-  const rows = await listReverseBiddings();
   const now = Date.now();
-
-  let live = 0;
-  let scheduled = 0;
-  let completed = 0;
-  let draft = 0;
-  const savings: number[] = [];
-  const activeLows: number[] = [];
-  const upcoming: ReverseBidding[] = [];
-
-  for (const r of rows) {
-    const status = deriveAuctionStatus(r, now);
-    if (status === "Live") {
-      live += 1;
-      if (typeof r.lowest_bid === "number" && r.lowest_bid > 0) {
-        activeLows.push(r.lowest_bid);
-      }
-    } else if (status === "Scheduled") {
-      scheduled += 1;
-      upcoming.push(r);
-    } else if (status === "Completed") {
-      completed += 1;
-      const start = r.starting_price ?? 0;
-      const win = r.winner_price ?? r.lowest_bid ?? 0;
-      if (start > 0 && win > 0 && win <= start) {
-        savings.push(((start - win) / start) * 100);
-      }
-    } else if (status === "Draft") {
-      draft += 1;
-    }
+  if (_rbStatsCache && now - _rbStatsCache.at < RB_STATS_TTL_MS) {
+    return _rbStatsCache.data;
   }
+  if (_rbStatsInflight) return _rbStatsInflight;
 
-  upcoming.sort(
-    (a, b) =>
-      (parseErpDateTime(a.start_date_time) ?? Infinity) -
-      (parseErpDateTime(b.start_date_time) ?? Infinity)
-  );
+  _rbStatsInflight = (async (): Promise<ReverseBiddingStats> => {
+    const rows = await listReverseBiddings();
+    const currTime = Date.now();
 
-  return {
-    total: rows.length,
-    live,
-    scheduled,
-    completed,
-    draft,
-    avgSavingsPct: savings.length
-      ? savings.reduce((a, b) => a + b, 0) / savings.length
-      : 0,
-    lowestActiveBid: activeLows.length ? Math.min(...activeLows) : null,
-    upcoming: upcoming.slice(0, 5),
-  };
+    let live = 0;
+    let scheduled = 0;
+    let completed = 0;
+    let draft = 0;
+    const savings: number[] = [];
+    const activeLows: number[] = [];
+    const upcoming: ReverseBidding[] = [];
+
+    for (const r of rows) {
+      const status = deriveAuctionStatus(r, currTime);
+      if (status === "Live") {
+        live += 1;
+        if (typeof r.lowest_bid === "number" && r.lowest_bid > 0) {
+          activeLows.push(r.lowest_bid);
+        }
+      } else if (status === "Scheduled") {
+        scheduled += 1;
+        upcoming.push(r);
+      } else if (status === "Completed") {
+        completed += 1;
+        const start = r.starting_price ?? 0;
+        const win = r.winner_price ?? r.lowest_bid ?? 0;
+        if (start > 0 && win > 0 && win <= start) {
+          savings.push(((start - win) / start) * 100);
+        }
+      } else if (status === "Draft") {
+        draft += 1;
+      }
+    }
+
+    upcoming.sort(
+      (a, b) =>
+        (parseErpDateTime(a.start_date_time) ?? Infinity) -
+        (parseErpDateTime(b.start_date_time) ?? Infinity)
+    );
+
+    const data: ReverseBiddingStats = {
+      total: rows.length,
+      live,
+      scheduled,
+      completed,
+      draft,
+      avgSavingsPct: savings.length
+        ? savings.reduce((a, b) => a + b, 0) / savings.length
+        : 0,
+      lowestActiveBid: activeLows.length ? Math.min(...activeLows) : null,
+      upcoming: upcoming.slice(0, 5),
+    };
+
+    _rbStatsCache = { at: Date.now(), data };
+    return data;
+  })().finally(() => {
+    _rbStatsInflight = null;
+  });
+
+  return _rbStatsInflight;
 }
 
 /* ────────────────────────────────────────────────────────────────────────

@@ -171,8 +171,13 @@ async function fetchFromErpNext(
     "http://80.225.204.210:8090"
   ).replace(/\/+$/, "").replace(/\/api$/, "");
 
+<<<<<<< HEAD
+  const key = process.env.ERP_API_KEY || process.env.VITE_API_KEY || "d38c611ab48e170";
+  const secret = process.env.ERP_API_SECRET || process.env.VITE_API_SECRET || "9aac303194dc746";
+=======
   const key = process.env.ERP_API_KEY || process.env.VITE_API_KEY || "";
   const secret = process.env.ERP_API_SECRET || process.env.VITE_API_SECRET || "";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   if (!key || !secret) {
     return null;

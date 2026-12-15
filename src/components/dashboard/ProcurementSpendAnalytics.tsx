@@ -118,8 +118,8 @@ function ProcurementSpendAnalytics({
               </span>
             </div>
           )}
-          <div className="min-h-0 flex-1">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="min-h-0 flex-1 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <LineChart
                 data={monthlySpend}
                 margin={{ top: 4, right: 8, left: -12, bottom: 0 }}
@@ -178,8 +178,8 @@ function ProcurementSpendAnalytics({
         }
       >
         <div className="flex h-full items-center gap-1">
-          <div className="h-full w-[52%]">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-full w-[52%] min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <PieChart>
                 <Pie
                   data={categoryPie}
@@ -261,8 +261,8 @@ function ProcurementSpendAnalytics({
             )}
           </div>
           <div className="flex min-h-0 flex-1 items-center gap-1">
-            <div className="h-full w-[52%]">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-full w-[52%] min-w-0">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <PieChart>
                   <Pie
                     data={supplierPie}

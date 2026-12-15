@@ -437,6 +437,22 @@ export function extractSourceDepartmentMrName(mr: {
   return undefined;
 }
 
+<<<<<<< HEAD
+/**
+ * Shortfall Purchase MR spawned from a Warehouse Review of a Department MR.
+ * Extracted from `Purchase MR for shortfall: <MR-NAME>` in warehouse remarks.
+ */
+export function extractLinkedShortfallPurchaseMrName(mr: {
+  custom_warehouse_remarks?: string | null;
+  remarks?: string | null;
+}): string | undefined {
+  const remarks = String(mr.custom_warehouse_remarks ?? mr.remarks ?? "");
+  const m = remarks.match(/Purchase MR for shortfall:\s*([A-Z0-9-]+)/i);
+  return m?.[1]?.trim() || undefined;
+}
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 export function getMaterialRequestBusinessStatus(
   doc: MaterialRequestWorkflowRecord,
 ): MaterialRequestWorkflowStatus {
@@ -517,19 +533,19 @@ async function fetchMaterialRequestListRows(
           useCustomFields: mrListUsesCustomFields,
           firstRecord: rows[0]
             ? {
-                name: rows[0].name,
-                creation: rows[0].creation,
-                status: rows[0].status,
-                docstatus: rows[0].docstatus,
-              }
+              name: rows[0].name,
+              creation: rows[0].creation,
+              status: rows[0].status,
+              docstatus: rows[0].docstatus,
+            }
             : null,
           lastRecord: rows.at(-1)
             ? {
-                name: rows.at(-1)?.name,
-                creation: rows.at(-1)?.creation,
-                status: rows.at(-1)?.status,
-                docstatus: rows.at(-1)?.docstatus,
-              }
+              name: rows.at(-1)?.name,
+              creation: rows.at(-1)?.creation,
+              status: rows.at(-1)?.status,
+              docstatus: rows.at(-1)?.docstatus,
+            }
             : null,
         });
         return rows;
@@ -695,9 +711,15 @@ export async function fetchMaterialRequestWorkflow(
     const hydratedItems = skipHydrate
       ? (doc.items ?? [])
       : await hydrateMaterialRequestItemsWithAttachments(
+<<<<<<< HEAD
+        doc.name,
+        doc.items ?? [],
+      );
+=======
           doc.name,
           doc.items ?? [],
         );
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     const record = {
       ...doc,
       items: hydratedItems,
@@ -806,7 +828,7 @@ export async function listSubmittedMaterialRequestsCached(
 export async function listMaterialRequestsWorkflow(params?: {
   owner?: string;
   workflowStatus?:
-    MaterialRequestWorkflowStatus | MaterialRequestWorkflowStatus[];
+  MaterialRequestWorkflowStatus | MaterialRequestWorkflowStatus[];
   docstatus?: 0 | 1 | 2;
   materialRequestType?: "Material Issue" | "Purchase";
   limit?: number;
@@ -1181,7 +1203,11 @@ async function performMaterialRequestSubmission(
     throw new Error(`ERPNext did not return ${MR_WORKFLOW_FIELD}. Check the Material Request field configuration and permissions.`);
   }
   if (fresh.name !== name || !fresh.company || !fresh.items?.length ||
+<<<<<<< HEAD
+    fresh.items.some((item) => !item.item_code || !Number.isFinite(Number(item.qty)) || Number(item.qty) <= 0)) {
+=======
       fresh.items.some((item) => !item.item_code || !Number.isFinite(Number(item.qty)) || Number(item.qty) <= 0)) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     throw new Error(`Material Request ${name} requires a company and valid item quantities before submission.`);
   }
 
@@ -1198,6 +1224,8 @@ async function performMaterialRequestSubmission(
   });
 
   if (docstatus === 0) {
+<<<<<<< HEAD
+=======
     const hasMissingWarehouse = (fresh.items || []).some(
       (item) => !item.warehouse?.trim(),
     );
@@ -1214,12 +1242,16 @@ async function performMaterialRequestSubmission(
       };
     });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     // This site's Frappe Workflow is inactive. BidSphere's warehouse queue and
     // stock issue require native submission; submit the full ERP document and
     // business field in ONE Frappe transaction, preserving all existing items.
     await submitMaterialRequestDocument({
       ...fresh,
+<<<<<<< HEAD
+=======
       items: validatedItems,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       [MR_WORKFLOW_FIELD]: toErpBidsphereStatus(targetStatus),
     });
   } else {
@@ -1739,8 +1771,8 @@ export async function issueMaterialRequest(
   const seCompany = assertMaterialRequestIsWarehouseCompany(
     String(
       (draft as { company?: string }).company ||
-        (await fetchMaterialRequestWorkflow(name).catch(() => null))?.company ||
-        COMPANY,
+      (await fetchMaterialRequestWorkflow(name).catch(() => null))?.company ||
+      COMPANY,
     ),
   );
   (draft as { company?: string }).company = seCompany;
@@ -1754,8 +1786,8 @@ export async function issueMaterialRequest(
     warehouse:
       String(
         (draft as { from_warehouse?: string }).from_warehouse ||
-          draft.items?.[0]?.s_warehouse ||
-          "",
+        draft.items?.[0]?.s_warehouse ||
+        "",
       ) || null,
   });
 
@@ -1787,18 +1819,18 @@ export async function issueMaterialRequest(
     );
     const lines = Array.isArray(saved.items)
       ? (saved.items as Array<Record<string, unknown>>)
-          .map((item) => {
-            const issued = Math.max(0, Number(item.qty) || 0);
-            if (issued <= 0 || !item.item_code) return null;
-            return {
-              item_code: String(item.item_code),
-              item_name: String(item.item_name || item.item_code),
-              uom: String(item.uom || "Nos"),
-              required_qty: issued,
-              issued_qty: issued,
-            };
-          })
-          .filter((l): l is NonNullable<typeof l> => Boolean(l))
+        .map((item) => {
+          const issued = Math.max(0, Number(item.qty) || 0);
+          if (issued <= 0 || !item.item_code) return null;
+          return {
+            item_code: String(item.item_code),
+            item_name: String(item.item_name || item.item_code),
+            uom: String(item.uom || "Nos"),
+            required_qty: issued,
+            issued_qty: issued,
+          };
+        })
+        .filter((l): l is NonNullable<typeof l> => Boolean(l))
       : [];
     if (lines.length > 0) {
       const firstLine = Array.isArray(saved.items)
@@ -1806,8 +1838,8 @@ export async function issueMaterialRequest(
         : undefined;
       const warehouse = String(
         (saved as { from_warehouse?: string }).from_warehouse ||
-          firstLine?.s_warehouse ||
-          "",
+        firstLine?.s_warehouse ||
+        "",
       );
       await createMaterialIssueReceipt({
         stock_entry: stockEntryName,
@@ -1854,7 +1886,7 @@ export async function createWarehouseReview(
   review: WarehouseReviewRecord,
 ): Promise<WarehouseReviewRecord | null> {
   try {
-     
+
     console.log("[Warehouse Review Saved]", {
       material_request: review.material_request,
       decision: review.decision,
@@ -1877,7 +1909,7 @@ export async function createWarehouseReview(
     return res;
   } catch (err) {
     if (import.meta.env.DEV) {
-       
+
       console.warn("[createWarehouseReview] Note: Warehouse Review post skipped:", err);
     }
     return null;
@@ -2143,8 +2175,8 @@ export async function promotePurchaseMrToProcurementQueue(
         throw err2 instanceof Error
           ? err2
           : new Error(
-              "Unable to set BidSphere Status on the Purchase Material Request.",
-            );
+            "Unable to set BidSphere Status on the Purchase Material Request.",
+          );
       }
       await updateMaterialRequestWorkflowStatus(
         input.purchaseMrName,
@@ -2391,14 +2423,14 @@ export async function forwardMaterialRequestToProcurement(
           forwardedItems.length > 0
             ? forwardedItems
             : (result.items ?? []).map((it) => ({
-                item_code: it.item_code,
-                item_name: it.item_name,
-                requested_qty: Number(it.qty) || 0,
-                issued_qty: 0,
-                forward_qty: Number(it.qty) || 0,
-                uom: it.uom,
-                warehouse: it.warehouse,
-              })),
+              item_code: it.item_code,
+              item_name: it.item_name,
+              requested_qty: Number(it.qty) || 0,
+              issued_qty: 0,
+              forward_qty: Number(it.qty) || 0,
+              uom: it.uom,
+              warehouse: it.warehouse,
+            })),
       });
     } catch (err) {
       console.warn(
@@ -2460,6 +2492,33 @@ export async function markMaterialRequestRfqCreated(
       console.warn("[MR RFQ] optional custom_rfq_created_at not persisted:", err);
     }
   }
+
+  // Cross-synchronize: if this MR has a linked shortfall Purchase MR, update it too
+  const linkedPurchaseMr = extractLinkedShortfallPurchaseMrName(result);
+  if (linkedPurchaseMr && linkedPurchaseMr !== name) {
+    try {
+      await updateMaterialRequestWorkflowStatus(linkedPurchaseMr, "RFQ Created", {
+        custom_linked_rfq: rfqName,
+        custom_procurement_remarks: procurementRemarks,
+      });
+    } catch (err) {
+      console.warn("[MR RFQ] could not sync linked shortfall Purchase MR:", linkedPurchaseMr, err);
+    }
+  }
+
+  // Cross-synchronize: if this MR was created from a source Department MR, update it too
+  const sourceDeptMr = extractSourceDepartmentMrName(result);
+  if (sourceDeptMr && sourceDeptMr !== name) {
+    try {
+      await updateMaterialRequestWorkflowStatus(sourceDeptMr, "RFQ Created", {
+        custom_linked_rfq: rfqName,
+        custom_procurement_remarks: procurementRemarks,
+      });
+    } catch (err) {
+      console.warn("[MR RFQ] could not sync source Department MR:", sourceDeptMr, err);
+    }
+  }
+
   return result;
 }
 
@@ -2495,9 +2554,9 @@ export interface ProcessWarehouseDecisionResult {
   forwarded_items: WarehouseItemDecision[];
   mr: MaterialRequestWorkflowRecord;
   overall_status:
-    | "Material Issued"
-    | "Partially Issued"
-    | "Forwarded to Procurement";
+  | "Material Issued"
+  | "Partially Issued"
+  | "Forwarded to Procurement";
 }
 
 export function buildWarehouseDecisions(
@@ -2626,8 +2685,8 @@ export async function processWarehouseDecisions(
       warehouse:
         String(
           (draft as { from_warehouse?: string }).from_warehouse ||
-            draft.items?.[0]?.s_warehouse ||
-            "",
+          draft.items?.[0]?.s_warehouse ||
+          "",
         ) || null,
     });
 
@@ -2966,13 +3025,70 @@ export async function fetchProcurementQueue(opts?: {
     const link = linkedRfqFromDoc(d);
     if (link) fieldLinks.set(d.name, link);
   }
+
+  // Detect parent <-> shortfall child pairs in detailedDocs
+  const detailedByName = new Map<string, MaterialRequestWorkflowRecord>();
+  const parentToShortfallChild = new Map<string, string>();
+  const childToSourceParent = new Map<string, string>();
+
+  for (const d of detailedDocs) {
+    if (!d?.name) continue;
+    detailedByName.set(d.name, d);
+    const child = extractLinkedShortfallPurchaseMrName(d);
+    if (child) {
+      parentToShortfallChild.set(d.name, child);
+      childToSourceParent.set(child, d.name);
+    }
+    const parent = extractSourceDepartmentMrName(d);
+    if (parent) {
+      childToSourceParent.set(d.name, parent);
+      parentToShortfallChild.set(parent, d.name);
+    }
+  }
+
+  // Include any discovered paired names so active RFQs are looked up for both
+  const lookupNames = new Set<string>(detailedDocs.map((d) => d.name));
+  for (const c of parentToShortfallChild.values()) lookupNames.add(c);
+  for (const p of childToSourceParent.values()) lookupNames.add(p);
+
   const activeRfqByMr = await batchFindActiveRfqNamesForMaterialRequests(
-    detailedDocs.map((d) => d.name),
+    Array.from(lookupNames),
     fieldLinks,
   );
 
+  // Cross-propagate active RFQs between parent and child shortfall MRs
+  for (const [parentName, childName] of parentToShortfallChild.entries()) {
+    const rfq = activeRfqByMr.get(parentName) || activeRfqByMr.get(childName);
+    if (rfq) {
+      activeRfqByMr.set(parentName, rfq);
+      activeRfqByMr.set(childName, rfq);
+    }
+  }
+
   const rejected: Array<{ name: string; reason: string }> = [];
   const queue = detailedDocs.filter((mr) => {
+    // Deduplication / Consolidation:
+    // If this MR is a shortfall Purchase MR whose source Department MR is ALSO in detailedDocs,
+    // suppress the child shortfall MR so it does not appear as a duplicate procurement requirement row.
+    const parentName = childToSourceParent.get(mr.name);
+    if (parentName && detailedByName.has(parentName)) {
+      const parentDoc = detailedByName.get(parentName)!;
+      parentDoc.custom_linked_purchase_mr = mr.name;
+      rejected.push({
+        name: mr.name,
+        reason: `consolidated_with_source=${parentName}`,
+      });
+      return false;
+    }
+
+    // Attach linkage metadata:
+    const childName = parentToShortfallChild.get(mr.name);
+    if (childName) {
+      mr.custom_linked_purchase_mr = childName;
+    } else if (parentName) {
+      mr.custom_linked_source_mr = parentName;
+    }
+
     const activeRfq = activeRfqByMr.get(mr.name);
     if (activeRfq) {
       // Stamp for UI ActionCell / canCreate guards without a second round-trip.
@@ -3104,12 +3220,12 @@ export async function reconcileProcurementReadyToIssue(): Promise<string[]> {
     const needs: ForwardedNeed[] =
       shortage.length > 0
         ? shortage.map((fi) => ({
-            item_code: fi.item_code,
-            qty: Number(fi.forward_qty) || 0,
-          }))
+          item_code: fi.item_code,
+          qty: Number(fi.forward_qty) || 0,
+        }))
         : (mr.items ?? [])
-            .map((i) => ({ item_code: i.item_code, qty: Number(i.qty) || 0 }))
-            .filter((n) => n.item_code && n.qty > 0);
+          .map((i) => ({ item_code: i.item_code, qty: Number(i.qty) || 0 }))
+          .filter((n) => n.item_code && n.qty > 0);
 
     if (needs.length === 0) continue;
     mrNeeds.set(mr.name, needs);
@@ -3137,7 +3253,7 @@ export async function reconcileProcurementReadyToIssue(): Promise<string[]> {
       // preserved by not overwriting it.
       await updateMaterialRequestWorkflowStatus(mr.name, "Stock Available");
       advanced.push(mr.name);
-       
+
       console.log(
         "[MR reconcile] Forwarded quantity received in full — moved to Ready to Issue",
         {
@@ -3184,10 +3300,10 @@ export interface MaterialRequestProcurementProgress {
   issuedQty: number;
   /** Furthest milestone reached from live documents, or null when none. */
   stage:
-    | "Purchase Ordered"
-    | "Goods Received"
-    | "Material Issued"
-    | null;
+  | "Purchase Ordered"
+  | "Goods Received"
+  | "Material Issued"
+  | null;
 }
 
 async function safeChildQuery<T>(

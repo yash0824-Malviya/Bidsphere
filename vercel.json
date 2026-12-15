@@ -6,6 +6,21 @@
 
   "rewrites": [
     {
+<<<<<<< HEAD
+      "source": "/api/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/api/ai/claude",
+      "destination": "/api/ai-claude"
+    },
+    {
+      "source": "/api/ai-claude",
+      "destination": "/api/ai-claude"
+    },
+    {
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       "source": "/api/clm-monitor",
       "destination": "/api/clm-monitor"
     },

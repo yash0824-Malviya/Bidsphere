@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import type { AccessPrincipal } from "./rbacAuth.js";
 import { resolveServerRole } from "./rbacAuth.js";
 import { applyClmAction, canReadClm, clmEditableFields, clmSnapshotHash, clmStatus, ClmError, parseClmData, pendingClmApprovals, rfqClmFinanceApproved, toClmAggregate, type ClmDeps } from "./clmCore.js";
+<<<<<<< HEAD
+import type { ClmActionInput, ClmField, ClmRecord, RfqClmCreateResult, RfqClmDecisionResult, RfqClmSourceDocument, RfqClmSummary } from "../src/types/clm.js";
+=======
 import type { ClmActionInput, ClmField, ClmRecord, RfqClmCreateResult, RfqClmDecisionResult, RfqClmSourceDocument, RfqClmSummary, LegalManagerSignatoryUser, LegalSignatoryResolution } from "../src/types/clm.js";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { validateRfqContractDetails } from "../src/utils/rfqContractContext.js";
 import { collectRfqAwardDocuments } from "./rfqClmDocuments.js";
 import { rfqClmWorkflowView, rfqClmRequestWorkflowView } from "../src/utils/rfqClmWorkflow.js";
@@ -11,7 +15,10 @@ import { rfqRequestDraftValues } from "./rfqRequestDraft.js";
 import { rfqRestData, updateRfqClmRecord } from "./rfqClmRest.js";
 import { projectRfqRequestSubmission } from "./rfqRequestSubmissionProjection.js";
 import { persistedRfqAwardValue } from "./rfqAwardValue.js";
+<<<<<<< HEAD
+=======
 import { extractSourceDepartmentMrName } from "./rfqRequestDepartment.js";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 export interface RfqClmTransaction {
   rfq: string; expected_modified: string; decision: "Yes" | "No";
@@ -144,6 +151,9 @@ async function awardDepartment(rfq: ClmRecord, quotation: ClmRecord, review: Clm
     try { request = await deps.load("Material Request", name); }
     catch (error) { if (error instanceof ClmError && [403, 404].includes(error.status)) return undefined; throw error; }
     if (Number(request.docstatus) === 2 || request.company && request.company !== company) continue;
+<<<<<<< HEAD
+    const department = text(request.department) || text(request.custom_department);
+=======
     let department = text(request.department) || text(request.custom_department);
     if (!department) {
       const originName = extractSourceDepartmentMrName(request);
@@ -156,6 +166,7 @@ async function awardDepartment(rfq: ClmRecord, quotation: ClmRecord, review: Clm
         } catch {}
       }
     }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (department) candidates.add(department);
   }
   if (candidates.size !== 1) return undefined;
@@ -271,6 +282,9 @@ async function resolveAward(rfq: ClmRecord, deps: ClmDeps): Promise<Award> {
     department, contract_purpose: purpose, description, legal_review_required: 1,
     payment_terms: review?.payment_terms || quotation.payment_terms_template,
   };
+<<<<<<< HEAD
+  const { documents, warnings } = await collectRfqAwardDocuments({ rfq, quotation, review, supplier }, deps);
+=======
   const { documents, warnings } = await collectRfqAwardDocuments({
     rfq,
     quotation,
@@ -278,6 +292,7 @@ async function resolveAward(rfq: ClmRecord, deps: ClmDeps): Promise<Award> {
     supplier,
     po: validOrders.length === 1 ? validOrders[0] : undefined,
   }, deps);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const source = { ...sourceLinks, award: review?.name || quotation.name, quotation: quotation.name, supplier: supplier.name, company, department, amount: value, currency: quotation.currency, ...(approvedEstimate !== undefined ? { approved_estimated_value: approvedEstimate } : {}) };
   return { prefill: Object.fromEntries(Object.entries(prefill).filter(([, value]) => present(value))), quotation, review, documents, source, hasOrder: validOrders.length > 0, warnings: [...warnings, ...(validOrders.length > 1 ? ["Multiple Purchase Orders reference this award. Their existing quotation links remain available; no single Purchase Order was assumed."] : [])] };
 }
@@ -308,6 +323,8 @@ function executedContract(contract: ClmRecord | undefined): boolean {
     !!data.version && data.locked_hash === clmSnapshotHash("Contract", contract) && data.approvals.length > 0 && data.approvals.every(row => row.status === "Approved");
 }
 
+<<<<<<< HEAD
+=======
 export async function resolveDesignatedLegalSignatory(
   deps: Pick<ClmDeps, "load" | "list">
 ): Promise<LegalSignatoryResolution> {
@@ -404,6 +421,7 @@ export async function resolveDesignatedLegalSignatory(
   };
 }
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 async function snapshot(p: AccessPrincipal, rfqName: string, deps: RfqClmDeps) {
   assertReader(p);
   if (!text(rfqName)) throw new ClmError("An RFQ reference is required.", 400);
@@ -419,8 +437,13 @@ async function snapshot(p: AccessPrincipal, rfqName: string, deps: RfqClmDeps) {
   let recovering = operation?.version === 1 && (operation.phase === "saving" || !!operation.pending_insert);
   if ((request || contract) && rfq.contract_required !== "Yes") throw new ClmError("The RFQ contract requirement conflicts with its linked CLM record. Reconcile its saved source before proceeding.", 409);
   if (decision?.decision === "No" && (request || contract)) throw new ClmError("This RFQ has a No Contract decision and a linked CLM record. Reconcile the conflicting records.", 409);
+<<<<<<< HEAD
+  if (decision?.decision === "Yes" && (!request || decision.request !== request.name)) throw new ClmError("The saved Yes decision does not have its linked Contract Request. Repair the atomic decision before proceeding.", 409);
+  const summary: RfqClmSummary = { rfq: { name: rfqName, modified: text(rfq.modified) }, contract_required: request || contract || rfq.contract_required === "Yes" ? "Yes" : "No", decision: decision ? decision.decision as "Yes" | "No" : request || contract ? "Yes" : "Pending", can_decide: false, blocks_procurement: true, continuation_ready: false, eligible: false, reason: "", can_create: false, status: displayStatus(request, contract), request: request ? { name: text(request.name), status: clmStatus("Contract Request", request) } : undefined, contract: contract ? { name: text(contract.name), status: clmStatus("Contract", contract) } : undefined, can_open_request: !!request && canReadClm(p, "Contract Request", request), can_open_contract: !!contract && canReadClm(p, "Contract", contract), prefill: {}, required_fields: [], locked_fields: [], source_documents: [], warnings: [] };
+=======
   const contractWorkflow = contract ? rfqClmWorkflowView(contract) : undefined;
   const summary: RfqClmSummary = { rfq: { name: rfqName, modified: text(rfq.modified) }, contract_required: request || contract || rfq.contract_required === "Yes" ? "Yes" : "No", decision: decision ? decision.decision as "Yes" | "No" : request || contract ? "Yes" : "Pending", can_decide: false, blocks_procurement: true, continuation_ready: false, eligible: false, reason: "", can_create: false, status: displayStatus(request, contract), request: request ? { name: text(request.name), status: clmStatus("Contract Request", request) } : undefined, contract: contract ? { name: text(contract.name), status: clmStatus("Contract", contract), phase: contractWorkflow?.phase, stage: contractWorkflow?.stage } : undefined, can_open_request: !!request && canReadClm(p, "Contract Request", request), can_open_contract: !!contract && canReadClm(p, "Contract", contract), prefill: {}, required_fields: [], locked_fields: [], source_documents: [], warnings: [] };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (recovering || pendingAwardDecision) summary.recovery_required = true;
   summary.rfq.docstatus = rfq.docstatus == null ? undefined : Number(rfq.docstatus);
   summary.rfq.status = text(rfq.status);
@@ -485,7 +508,11 @@ async function snapshot(p: AccessPrincipal, rfqName: string, deps: RfqClmDeps) {
       if (summary.can_create || summary.can_request) {
         // A prior request-only transaction is provenance, not a completed CLM
         // creation. Convert its saved terms once through the same ERP transaction.
+<<<<<<< HEAD
+        summary.prefill = request ? Object.fromEntries(clmEditableFields("Contract Request").filter(field => present(request[field])).map(field => [field, request[field]])) : award.prefill;
+=======
         summary.prefill = request ? Object.fromEntries(clmEditableFields("Contract Request").filter(field => present(request[field])).map(field => [field, request[field]])) : { ...award.prefill };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         summary.source_documents = award.documents; summary.warnings = award.warnings;
         summary.locked_fields = request ? clmEditableFields("Contract Request").filter(field => present(request[field])) : sourceFields.filter(field => requiredSourceFields.includes(field) || present(award!.prefill[field]));
         if (initialRequest) {
@@ -496,14 +523,19 @@ async function snapshot(p: AccessPrincipal, rfqName: string, deps: RfqClmDeps) {
         }
         const fields = await deps.fields("Contract Request");
         summary.required_fields = fields.filter(field => Number(field.reqd) === 1 && !defaultFields.has(field.fieldname) && !present(summary.prefill[field.fieldname])).map(field => field.fieldname);
+<<<<<<< HEAD
+=======
         try {
           const legalResolution = await resolveDesignatedLegalSignatory(deps);
           summary.designated_legal_signatory = legalResolution;
         } catch { /* ignore */ }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       }
   } catch (error) { if (!(error instanceof Ineligible)) throw error; summary.reason = error.message; summary.eligible = false; summary.can_decide = false; summary.can_request = false; summary.can_create = false; summary.blocks_procurement = true; summary.continuation_ready = false; }
   if (initialRequest && !award) summary.reason = "A saved supplier award is required before a Contract Request can enter Procurement.";
   if (request && canInitiateRfqClm(p) && award) { summary.source_documents = award.documents; summary.warnings = award.warnings; }
+<<<<<<< HEAD
+=======
   if (contract?.custom_inteva_signatory && !summary.designated_legal_signatory) {
     try {
       const legalResolution = await resolveDesignatedLegalSignatory(deps);
@@ -529,6 +561,7 @@ async function snapshot(p: AccessPrincipal, rfqName: string, deps: RfqClmDeps) {
       summary.designated_legal_signatory = legalResolution;
     } catch { /* ignore */ }
   }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (pendingAwardDecision) {
     summary.can_request = false; summary.can_create = false; summary.can_decide = !!award?.review && canInitiateRfqClm(p);
     summary.blocks_procurement = true; summary.continuation_ready = false;
@@ -636,9 +669,13 @@ async function processRfqContractRequest(p: AccessPrincipal, input: RfqRequestIn
       const labels: Record<string, string> = { contract_value: "Contract Value", estimated_contract_value: "Estimated Contract Value", currency: "Currency" };
       throw new ClmError(`Open Contract Request ${state.request!.name} and reconcile ${omittedDraftConflicts.map(field => labels[field]).join(", ")} with the saved RFQ award before preparing this request. Your saved draft has not been changed.`, 403);
     }
+<<<<<<< HEAD
+    const payload = { ...draft, ...(input.payload || {}) }, allowed = new Set(clmEditableFields("Contract Request"));
+=======
     const rawPayload = { ...draft, ...(input.payload || {}) };
     const { custom_inteva_signatory: _omittedSignatory, ...payload } = rawPayload;
     const allowed = new Set(clmEditableFields("Contract Request"));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     for (const [field, value] of Object.entries(payload)) {
       if (!allowed.has(field) || ["supporting_document", "additional_documents"].includes(field) && present(value)) throw new ClmError(`The ${field} field cannot be supplied for RFQ Contract Request preparation.`, 403);
       if (state.summary.locked_fields.includes(field) && String(value ?? "") !== String(state.summary.prefill[field] ?? "")) throw new ClmError("Preserve the verified RFQ award source information.", 403);
@@ -691,16 +728,25 @@ async function processRfqContractRequest(p: AccessPrincipal, input: RfqRequestIn
   const contractFields = input.contract_fields;
   let reviewFields: ClmRecord = {};
   if (createContract) {
+<<<<<<< HEAD
+    if (!contractFields || typeof contractFields !== "object" || Array.isArray(contractFields) || Object.keys(contractFields).some(field => !["custom_risk_level", "custom_inteva_signatory"].includes(field))) throw new ClmError("Supply the Contract risk assessment and designated Legal Manager before creating CLM.", 422);
+    if (!["Low", "Medium", "High", "Critical"].includes(text(contractFields.custom_risk_level))) throw new ClmError("Select a valid assessed Contract risk level before Legal review.", 422);
+=======
     if (!contractFields || typeof contractFields !== "object" || Array.isArray(contractFields) || Object.keys(contractFields).some(field => !["custom_risk_level", "custom_inteva_signatory"].includes(field))) throw new ClmError("Supply the designated Legal Manager before creating CLM.", 422);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (!text(contractFields.custom_inteva_signatory)) throw new ClmError("Select the Legal Manager who will sign this Contract.", 422);
     const legalUser = await deps.load("User", text(contractFields.custom_inteva_signatory));
     const legalRoles = rows(legalUser.roles).map(row => text(row.role));
     if (Number(legalUser.enabled) !== 1 || resolveServerRole({ name: text(legalUser.name), email: text(legalUser.email || legalUser.name), erpnext_roles: legalRoles }) !== "legal") throw new ClmError("Select an enabled Legal Manager as the Contract's company signatory.", 409);
+<<<<<<< HEAD
+    reviewFields = { custom_risk_level: text(contractFields.custom_risk_level), custom_inteva_signatory: text(legalUser.name) };
+=======
     const riskLevel = text(contractFields.custom_risk_level) || "Low";
     if (contractFields.custom_risk_level && !["Low", "Medium", "High", "Critical"].includes(riskLevel)) {
       throw new ClmError("Select a valid assessed Contract risk level before Legal review.", 422);
     }
     reviewFields = { custom_risk_level: riskLevel, custom_inteva_signatory: text(legalUser.name) };
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   } else if (contractFields && Object.keys(contractFields).length) throw new ClmError("Submit the request to Procurement Team first. Legal signatory and Contract review fields belong to the later Create Contract action.", 400);
   const fields = await deps.fields("Contract Request");
   if (Number(fields.find(field => field.fieldname === "custom_rfq")?.unique) !== 1) throw new ClmError("Apply the RFQ Contract schema migration before creating a Contract Request; the unique RFQ source constraint is required.", 503);

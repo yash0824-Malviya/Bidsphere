@@ -102,8 +102,11 @@ describe("Supplier Quotation Submission & Draft Safeguards", () => {
             qty: 10,
             uom: "Nos",
             rate: 50,
+<<<<<<< HEAD
+=======
             expected_delivery_date: "2026-09-15",
             delivery_days: 15,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           },
         ],
       },
@@ -119,6 +122,8 @@ describe("Supplier Quotation Submission & Draft Safeguards", () => {
     );
   });
 
+<<<<<<< HEAD
+=======
   it("blocks submission if expected delivery date is missing upon submission", async () => {
     const apiGetMock = vi.mocked(erpnext.apiGet);
     apiGetMock.mockImplementation(async (url: string) => {
@@ -245,6 +250,7 @@ describe("Supplier Quotation Submission & Draft Safeguards", () => {
     );
   });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   it("submitSupplierQuotation is idempotent and returns cleanly if quotation is already submitted", async () => {
     const apiGetMock = vi.mocked(erpnext.apiGet);
     const apiPutMock = vi.mocked(erpnext.apiPut);

@@ -61,6 +61,11 @@ async function recordAction(action: string, body: unknown): Promise<LegalDocumen
   if (!record?.name) throw new Error("The backend did not return a persisted review record.");
   return record;
 }
+<<<<<<< HEAD
+export const getLegalReview = (name: string) =>
+  recordAction("get", { name });
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 export const recordLegalDocumentViewed = (name: string, documentKey: LegalDocKey, hash: string) =>
   recordAction("document-viewed", { name, documentKey, hash });
 export const saveLegalChecklist = (name: string, items: LegalEsignBundle["reviewChecklist"]) =>

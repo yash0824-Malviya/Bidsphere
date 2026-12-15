@@ -22,14 +22,16 @@ import {
 import type { Filter } from "./erpnext";
 import {
   computeBinAvailability,
+  computeStockOverviewKpis,
   nonNegativeQty,
   resolveInventoryStockStatus,
+  type InventoryStockStatus,
 } from "../utils/inventoryStock";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_BINS = 5000;
 
-export type InventoryStockStatus = "In Stock" | "Reorder Required" | "Out of Stock";
+export type { InventoryStockStatus };
 
 export interface InventoryStockRow {
   item_code: string;
@@ -530,7 +532,7 @@ export async function getItemStockAcrossWarehouses(
   if (by_warehouse.length === 0 && warehouses.length > 0) {
     const probe =
       opts?.preferredWarehouse &&
-      warehouses.includes(opts.preferredWarehouse)
+        warehouses.includes(opts.preferredWarehouse)
         ? opts.preferredWarehouse
         : warehouses.find((w) => /stores/i.test(w)) || warehouses[0]!;
     logInvWarn("Bin empty — get_stock_balance fallback", {
@@ -613,11 +615,14 @@ async function fetchItemsByCode(
           "safety_stock",
           "disabled",
         ],
-        filters: [
-          ["disabled", "=", 0],
-          ["item_code", "in", codes],
-        ],
-        limit_page_length: Math.max(codes.length, 1),
+        filters:
+          codes.length > 100
+            ? [["disabled", "=", 0]]
+            : [
+              ["disabled", "=", 0],
+              ["item_code", "in", codes],
+            ],
+        limit_page_length: codes.length > 100 ? 2000 : Math.max(codes.length, 1),
       }),
       ...withSilent(),
       timeout: REQUEST_TIMEOUT_MS,
@@ -667,8 +672,8 @@ export async function fetchInventorySnapshot(opts?: {
         reserved_qty: reservedQty,
         available_qty: availableQty,
         reorder_level: reorder,
-        // Status uses Current Stock (on-hand), not reserved-adjusted available.
-        status: resolveInventoryStockStatus(currentStock, reorder),
+        // Status uses Available Qty = max(0, current_stock - reserved_qty).
+        status: resolveInventoryStockStatus(availableQty, reorder),
         raw_actual_qty: rawActualQty,
         source: "bin" as const,
       };
@@ -694,20 +699,16 @@ export async function fetchInventorySnapshot(opts?: {
     rows = rows.filter((r) => r.status === opts.status);
   }
 
-  const totalAvailableQty = rows.reduce(
-    (s, r) => s + nonNegativeQty(r.available_qty),
-    0,
-  );
+  const kpiSummary = computeStockOverviewKpis(rows);
 
   const snapshot: InventorySnapshot = {
     rows,
     total: rows.length,
     kpis: {
-      totalAvailableQty,
-      lowStockCount: rows.filter((r) => r.status === "Reorder Required").length,
-      reorderRequiredCount: rows.filter((r) => r.status === "Reorder Required")
-        .length,
-      outOfStockCount: rows.filter((r) => r.status === "Out of Stock").length,
+      totalAvailableQty: kpiSummary.totalAvailableQty,
+      lowStockCount: kpiSummary.lowStockCount,
+      reorderRequiredCount: kpiSummary.lowStockCount,
+      outOfStockCount: kpiSummary.outOfStockCount,
     },
     diagnostics: {
       company: COMPANY,

@@ -46,7 +46,10 @@ const VERDICT_STYLES: Record<
   EXPENSIVE: { bg: "bg-warning-100", text: "text-warning-500" },
   AVOID: { bg: "bg-danger-100", text: "text-danger-500" },
   "QUOTE INCOMPLETE": { bg: "bg-amber-100", text: "text-amber-700" },
+<<<<<<< HEAD
+=======
   "HIGH RISK / REVIEW": { bg: "bg-rose-100", text: "text-rose-700" },
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   "NOT EVALUATED": { bg: "bg-neutral-100", text: "text-neutral-600" },
 };
 

@@ -17,6 +17,10 @@ import {
   Send,
   Truck,
   UploadCloud,
+<<<<<<< HEAD
+  Wallet,
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   Warehouse,
 } from "lucide-react";
 import {
@@ -1383,6 +1387,54 @@ export default function DepartmentUserDashboard({ greetingName: _greetingName = 
       </div>
 
       {/* ================================================================ */}
+<<<<<<< HEAD
+      {/* 5B. DEPARTMENT ANNUAL BUDGET REQUIREMENTS (STEP 1 GOVERNANCE)    */}
+      {/* ================================================================ */}
+      <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <Wallet className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Department Annual Budget Requirements (Step 1)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Annual operational requirements submitted to Finance for consolidation and ERPNext Budget preparation
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/budget/requests"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 shadow-xs"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span>Submit Budget Requirement</span>
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+          <div>
+            <span className="text-xs font-semibold text-slate-700">Governance Workflow:</span>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Department User raises requirements → Department Head reviews & validates → Finance Executive consolidates into Draft ERPNext Budget → Finance Manager approves.
+            </p>
+          </div>
+          <Link
+            to="/budget/requests"
+            className="text-xs font-semibold text-primary-600 hover:text-primary-800 whitespace-nowrap"
+          >
+            Manage Requirements in Budget Portal →
+          </Link>
+        </div>
+      </div>
+
+      {/* ================================================================ */}
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
       {/* 6. REQUEST PROCESSING PERFORMANCE                                */}
       {/* ================================================================ */}
       <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs">

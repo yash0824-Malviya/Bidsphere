@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
+<<<<<<< HEAD
+=======
   ArrowRight,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   ArrowUpRight,
   Building2,
   ChevronLeft,
@@ -12,7 +15,10 @@ import {
   Eye,
   FileSearch,
   FileText,
+<<<<<<< HEAD
+=======
   GitBranch,
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   PackageCheck,
   RefreshCw,
   ShoppingCart,
@@ -25,7 +31,10 @@ import { getSuppliers } from "../../api/supplier";
 import { fetchECRList } from "../../api/ecr";
 import { fetchBusinessCases } from "../../api/businessIntake";
 import { clmViewerKey, getClmList } from "../../api/clm";
+<<<<<<< HEAD
+=======
 import { getAllInvoices, getAllPayments } from "../../api/vouchers";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import {
   getECRCurrentStage,
   isECRActionableForRole,
@@ -131,6 +140,8 @@ export default function ProcurementTeamDashboard() {
     refetchOnWindowFocus: "always",
   });
 
+<<<<<<< HEAD
+=======
   // 7. Invoices Query
   const invoicesQuery = useQuery({
     queryKey: ["procurement-team-invoices-main"],
@@ -147,6 +158,7 @@ export default function ProcurementTeamDashboard() {
 
   const [lastUpdated, setLastUpdated] = useState<Date>(() => new Date());
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const isRefreshing =
     poQuery.isFetching ||
     grnQuery.isFetching ||
@@ -154,20 +166,29 @@ export default function ProcurementTeamDashboard() {
     suppliersQuery.isFetching ||
     ecrQuery.isFetching ||
     bcQuery.isFetching ||
+<<<<<<< HEAD
+    clmRequestsQuery.isFetching;
+
+  const handleRefresh = () => {
+=======
     invoicesQuery.isFetching ||
     paymentsQuery.isFetching ||
     clmRequestsQuery.isFetching;
 
   const handleRefresh = () => {
     setLastUpdated(new Date());
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     void poQuery.refetch();
     void grnQuery.refetch();
     void rfqQuery.refetch();
     void suppliersQuery.refetch();
     void ecrQuery.refetch();
     void bcQuery.refetch();
+<<<<<<< HEAD
+=======
     void invoicesQuery.refetch();
     void paymentsQuery.refetch();
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     if (canViewClmRequests) void clmRequestsQuery.refetch();
   };
 
@@ -177,8 +198,11 @@ export default function ProcurementTeamDashboard() {
   const suppliers = suppliersQuery.data ?? [];
   const ecrs = ecrQuery.data ?? [];
   const businessCases = bcQuery.data ?? [];
+<<<<<<< HEAD
+=======
   const invoices = invoicesQuery.data ?? [];
   const payments = paymentsQuery.data ?? [];
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   // Today ISO string for date comparisons (YYYY-MM-DD)
   const todayStr = useMemo(() => {
@@ -525,6 +549,8 @@ export default function ProcurementTeamDashboard() {
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 6);
   }, [purchaseOrders, grns, rfqs, ecrs]);
+<<<<<<< HEAD
+=======
 
   // -------------------------------------------------------------
   // PROCUREMENT PIPELINE STAGES (8-Stage Workflow Flow)
@@ -680,6 +706,7 @@ export default function ProcurementTeamDashboard() {
     paymentsQuery.isLoading,
     paymentsQuery.isError,
   ]);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   return (
     <div className="w-full box-border mx-auto max-w-[1440px] px-4 sm:px-6 md:px-8 py-6 space-y-6">
@@ -701,6 +728,9 @@ export default function ProcurementTeamDashboard() {
           </p>
         </div>
 
+<<<<<<< HEAD
+        <div className="flex items-center gap-3">
+=======
         <div className="flex flex-wrap items-center gap-4">
           <div className="text-right">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
@@ -710,6 +740,7 @@ export default function ProcurementTeamDashboard() {
               {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
             </span>
           </div>
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           <button
             type="button"
             onClick={handleRefresh}
@@ -722,6 +753,176 @@ export default function ProcurementTeamDashboard() {
       </div>
 
       {/* ================================================================ */}
+<<<<<<< HEAD
+      {/* 2. 6 PRIMARY KPI CARDS (PO-Focused Order)                        */}
+      {/* ================================================================ */}
+      {canViewClmRequests && <PendingClmRequestsCard records={clmRequestsQuery.data?.records ?? []} loading={clmRequestsQuery.isLoading} error={clmRequestsQuery.error} />}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        {/* 1. TOTAL PURCHASE ORDERS */}
+        <Link
+          to="/p2p/purchase-orders"
+          className="group flex min-h-[136px] h-[138px] flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-primary-400 hover:shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
+              TOTAL PURCHASE ORDERS
+            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600 transition group-hover:bg-primary-100">
+              <ShoppingCart className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-1">
+            <div className="text-[28px] font-bold tabular-nums text-slate-900 leading-none">
+              {poQuery.isLoading ? "—" : poMetrics.total}
+            </div>
+            <div className="mt-1.5 text-[12px] text-slate-500 truncate">
+              All purchase orders
+            </div>
+          </div>
+        </Link>
+
+        {/* 2. PENDING PO APPROVAL */}
+        <Link
+          to="/p2p/purchase-orders"
+          className="group flex min-h-[136px] h-[138px] flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
+              PENDING PO APPROVAL
+            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 transition group-hover:bg-amber-100">
+              <Clock className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-1">
+            <div className="text-[28px] font-bold tabular-nums text-amber-700 leading-none">
+              {poQuery.isLoading ? "—" : poMetrics.pendingApproval}
+            </div>
+            <div className="mt-1.5 text-[12px] text-slate-500 truncate">
+              Awaiting approval
+            </div>
+          </div>
+        </Link>
+
+        {/* 3. ACTIVE PURCHASE ORDERS */}
+        <Link
+          to="/p2p/purchase-orders"
+          className="group flex min-h-[136px] h-[138px] flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
+              ACTIVE PURCHASE ORDERS
+            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-100">
+              <PackageCheck className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-1">
+            <div className="text-[28px] font-bold tabular-nums text-emerald-700 leading-none">
+              {poQuery.isLoading ? "—" : poMetrics.active}
+            </div>
+            <div className="mt-1.5 text-[12px] text-slate-500 truncate">
+              Orders currently in progress
+            </div>
+          </div>
+        </Link>
+
+        {/* 4. PENDING GRN / DELIVERY */}
+        <Link
+          to="/p2p/grn"
+          className="group flex min-h-[136px] h-[138px] flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
+              PENDING GRN / DELIVERY
+            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition group-hover:bg-blue-100">
+              <Truck className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-1">
+            <div className="text-[28px] font-bold tabular-nums text-blue-700 leading-none">
+              {poQuery.isLoading ? "—" : poMetrics.pendingDelivery}
+            </div>
+            <div className="mt-1.5 text-[12px] text-slate-500 truncate">
+              Awaiting goods receipt
+            </div>
+          </div>
+        </Link>
+
+        {/* 5. ACTIVE RFQS */}
+        <Link
+          to="/sourcing/rfq"
+          className="group flex min-h-[136px] h-[138px] flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
+              ACTIVE RFQS
+            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 transition group-hover:bg-sky-100">
+              <FileSearch className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-1">
+            <div className="text-[28px] font-bold tabular-nums text-sky-700 leading-none">
+              {rfqQuery.isLoading ? "—" : activeRfqsCount}
+            </div>
+            <div className="mt-1.5 text-[12px] text-slate-500 truncate">
+              Sourcing in progress
+            </div>
+          </div>
+        </Link>
+
+        {/* 6. SUPPLIERS */}
+        <Link
+          to="/suppliers"
+          className="group flex min-h-[136px] h-[138px] flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
+              SUPPLIERS
+            </span>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600 transition group-hover:bg-violet-100">
+              <Building2 className="h-4 w-4" />
+            </span>
+          </div>
+          <div className="mt-1">
+            <div className="text-[28px] font-bold tabular-nums text-violet-700 leading-none">
+              {suppliersQuery.isLoading ? "—" : suppliers.length}
+            </div>
+            <div className="mt-1.5 text-[12px] text-slate-500 truncate">
+              Approved suppliers
+            </div>
+          </div>
+        </Link>
+      </div>
+
+      {/* ================================================================ */}
+      {/* 3. PRIMARY SECTION — PURCHASE ORDER CONTROL CENTER               */}
+      {/* ================================================================ */}
+      <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-5">
+        {/* Section Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5 text-primary-600" />
+              <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                PURCHASE ORDER CONTROL CENTER
+              </h2>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Track purchase orders from approval through delivery and GRN.
+            </p>
+          </div>
+          <Link
+            to="/p2p/purchase-orders"
+            className="text-xs font-semibold text-primary-600 hover:text-primary-700"
+          >
+            View all purchase orders →
+          </Link>
+        </div>
+
+=======
       {/* 2. MY PENDING ACTIONS (CLM & Contract Requests)                  */}
       {/* ================================================================ */}
       {canViewClmRequests && (
@@ -953,6 +1154,7 @@ export default function ProcurementTeamDashboard() {
           </Link>
         </div>
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         {/* PO Status Summary Chips */}
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">

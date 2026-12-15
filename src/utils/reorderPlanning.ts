@@ -2,23 +2,27 @@
  * Warehouse reorder planning — inventory status + future auto-MR hooks.
  *
  * Status rules (Current Stock / on-hand):
- * - Current Stock == 0                         → Out of Stock
- * - 0 < Current Stock <= Reorder Level          → Reorder Required
- * - Current Stock > Reorder Level               → In Stock
- * - Reorder Level not configured (≤ 0)          → In Stock when qty > 0, else Out of Stock
+ * - qty <= 0            → Out of Stock
+ * - 0 < qty < 20        → Low Stock
+ * - qty >= 20           → In Stock
  *
- * Future: items with status Reorder Required / Out of Stock can feed
+ * Future: items with status Low Stock / Out of Stock can feed
  * automatic Warehouse Material Request generation without UI changes —
  * use `listItemsEligibleForAutoReorderMr` / `isEligibleForAutoMaterialRequest`.
  */
 
+export const LOW_STOCK_THRESHOLD = 20;
+export const DEFAULT_LOW_STOCK_THRESHOLD = LOW_STOCK_THRESHOLD;
+
 export type WarehouseReorderStockStatus =
   | "In Stock"
-  | "Reorder Required"
+  | "Low Stock"
   | "Out of Stock";
 
-/** @deprecated Prefer WarehouseReorderStockStatus — kept for older "Low Stock" call sites. */
-export type LegacyLowStockStatus = "Low Stock";
+export type StockStatusFilterValue = "" | "in_stock" | "low_stock" | "out_of_stock";
+
+/** @deprecated Prefer WarehouseReorderStockStatus — kept for older "Reorder Required" call sites. */
+export type LegacyLowStockStatus = "Reorder Required";
 
 export interface ReorderPlanningInput {
   item_code: string;
@@ -57,49 +61,71 @@ export function isReorderLevelConfigured(reorderLevel: unknown): boolean {
   return nonNegativeReorderQty(reorderLevel) > 0;
 }
 
-/** Display helper — empty reorder shows "Not Configured". */
+export function resolveReorderThreshold(reorderLevel: unknown): number {
+  const level = nonNegativeReorderQty(reorderLevel);
+  return level > 0 ? level : DEFAULT_LOW_STOCK_THRESHOLD;
+}
+
+/** Display helper — empty reorder shows "20 (default)". */
 export function formatReorderLevelDisplay(
   reorderLevel: unknown,
   uom?: string,
 ): string {
   const level = nonNegativeReorderQty(reorderLevel);
-  if (level <= 0) return "Not Configured";
+  if (level <= 0) return `${DEFAULT_LOW_STOCK_THRESHOLD} (default)`;
   const unit = String(uom ?? "").trim();
   return unit ? `${level.toLocaleString()} ${unit}` : level.toLocaleString();
 }
 
 /**
- * Calculate warehouse stock status from Current Stock + Reorder Level.
- * Uses Current Stock (on-hand), not reserved-adjusted available.
+ * Single shared stock-status rule used by UI badges, backend filters, and Excel export:
+ * - qty <= 0            → Out of Stock
+ * - 0 < qty < 20        → Low Stock
+ * - qty >= 20           → In Stock
  */
+export function getStockStatus(qty: unknown): WarehouseReorderStockStatus {
+  const current = nonNegativeReorderQty(qty);
+  if (current <= 0) return "Out of Stock";
+  if (current < LOW_STOCK_THRESHOLD) return "Low Stock";
+  return "In Stock";
+}
+
+/** Alias for `getStockStatus` kept for existing call sites. */
 export function resolveReorderStockStatus(
   currentStock: unknown,
-  reorderLevel: unknown = 0,
+  _reorderLevel: unknown = 0,
 ): WarehouseReorderStockStatus {
-  const current = nonNegativeReorderQty(currentStock);
-  const reorder = nonNegativeReorderQty(reorderLevel);
-  if (current <= 0) return "Out of Stock";
-  if (reorder > 0 && current <= reorder) return "Reorder Required";
-  return "In Stock";
+  return getStockStatus(currentStock);
+}
+
+/** Shared stock-status filter predicate aligned with `getStockStatus`. */
+export function matchesStockStatusFilter(
+  currentStock: unknown,
+  filter?: StockStatusFilterValue | string,
+): boolean {
+  if (!filter) return true;
+  const status = getStockStatus(currentStock);
+  if (filter === "out_of_stock") return status === "Out of Stock";
+  if (filter === "low_stock") return status === "Low Stock";
+  if (filter === "in_stock") return status === "In Stock";
+  return true;
 }
 
 export function isBelowReorderLevel(
   currentStock: unknown,
-  reorderLevel: unknown,
+  _reorderLevel: unknown = 0,
 ): boolean {
-  const status = resolveReorderStockStatus(currentStock, reorderLevel);
-  return status === "Reorder Required" || status === "Out of Stock";
+  const status = getStockStatus(currentStock);
+  return status === "Low Stock" || status === "Out of Stock";
 }
 
-/** Highlight Reorder Level cell when stock is at/below the threshold. */
+/** Highlight Reorder Level cell when stock is below `LOW_STOCK_THRESHOLD`. */
 export function shouldHighlightReorderLevel(
   currentStock: unknown,
-  reorderLevel: unknown,
+  _reorderLevel: unknown = 0,
 ): boolean {
-  const reorder = nonNegativeReorderQty(reorderLevel);
-  if (reorder <= 0) return false;
   const current = nonNegativeReorderQty(currentStock);
-  return current <= reorder;
+  return current < LOW_STOCK_THRESHOLD;
 }
 
 export function buildReorderPlanningSnapshot(

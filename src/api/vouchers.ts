@@ -57,6 +57,8 @@ interface ErpVoucherRecord {
   items_json?: string;
   invoice_json?: string;
   payment_json?: string;
+  custom_debit_notes_json?: string;
+  custom_debit_note_total?: number;
   creation?: string;
   modified?: string;
 }
@@ -167,6 +169,20 @@ async function erpRecordToVoucher(
     }
   }
 
+  let debitNotes: Voucher["debit_notes"] = [];
+  if (doc.custom_debit_notes_json?.trim()) {
+    try {
+      debitNotes = JSON.parse(doc.custom_debit_notes_json) as Voucher["debit_notes"];
+    } catch {
+      /* ignore */
+    }
+  }
+  const debitNoteTotal = Number(
+    doc.custom_debit_note_total ??
+    (debitNotes ?? []).reduce((s, dn) => s + Number(dn.amount || 0), 0),
+  );
+  const grossAmount = doc.amount ?? 0;
+
   const hist =
     history ?? commentsToHistory(await fetchVoucherComments(doc.name));
 
@@ -178,7 +194,7 @@ async function erpRecordToVoucher(
     supplier_name: meta?.supplier_name ?? doc.supplier ?? "",
     created_by: doc.created_by ?? "Finance Team",
     created_at: doc.creation ?? new Date().toISOString(),
-    amount: doc.amount ?? 0,
+    amount: grossAmount,
     currency: doc.currency ?? "USD",
     items,
     status: erpToAppStatus(doc.status, invoice),
@@ -188,6 +204,9 @@ async function erpRecordToVoucher(
     history: hist,
     invoice,
     payment,
+    debit_notes: debitNotes,
+    debit_note_total: debitNoteTotal,
+    net_payable: Math.max(0, Math.round((grossAmount - debitNoteTotal) * 100) / 100),
   };
 }
 
@@ -478,7 +497,7 @@ export class SupplierVoucherAccessError extends Error {
 
 async function requireSupplierJwt(): Promise<string> {
   const result = await ensureSupplierAccessToken();
-  if (!result.ok) {
+  if (result.ok === false) {
     throw new SupplierVoucherAccessError(result.message, 401);
   }
   return result.token;
@@ -1033,7 +1052,7 @@ export async function markVoucherViewed(id: string): Promise<Voucher | null> {
     // Finance logout clears the mirrored shared key; without a principal the
     // interceptor omits X-Bidsphere-Access-Token → 401 → /login.
     const token = await ensureSupplierAccessToken();
-    if (!token.ok) {
+    if (token.ok === false) {
       // eslint-disable-next-line no-console
       console.warn("[Vouchers] markVoucherViewed skipped:", token.message);
       return v;

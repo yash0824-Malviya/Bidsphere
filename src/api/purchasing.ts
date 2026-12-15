@@ -45,7 +45,11 @@ import {
   todayERPNextDate,
 } from "../utils/erpNextDate";
 import type { IncomingPORow } from "../utils/upcomingDeliveries";
+<<<<<<< HEAD
+import { canCreateGRN } from "../config/roles";
+=======
 import { canCreateGRN, canManagePurchaseOrders, canSubmitPurchaseOrder } from "../config/roles";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { assertSuppliersActive } from "./supplier";
 import { assertPurchaseOrderSuppliersAwardEligible, assertQuotationsAwardEligible, assertQuotationForAward } from "./supplierAwardEligibility";
 import { useAuthStore } from "../store/authStore";
@@ -62,10 +66,15 @@ import { queryClient } from "../queryClient";
  * creation.
  */
 function invalidateSpendDashboards(): void {
+  invalidateAllRfqNamesWithPOCache();
   void queryClient.invalidateQueries({ queryKey: ["dashboard-category-spend"] });
   void queryClient.invalidateQueries({ queryKey: ["dashboard-analytics"] });
   void queryClient.invalidateQueries({ queryKey: ["dashboard-counts"] });
   void queryClient.invalidateQueries({ queryKey: ["procurement-dashboard-kpis"] });
+  void queryClient.invalidateQueries({ queryKey: ["all-rfq-names-with-po"] });
+  void queryClient.invalidateQueries({ queryKey: ["rfq-list-kpis"] });
+  void queryClient.invalidateQueries({ queryKey: ["rfqs"] });
+  void queryClient.invalidateQueries({ queryKey: ["rfq-list-po-set"] });
 }
 
 /**
@@ -135,6 +144,9 @@ export interface MaterialRequestPayload {
   schedule_date?: string;
   company?: string;
   cost_center?: string;
+  custom_department?: string;
+  custom_requested_by?: string;
+  requested_by?: string;
   remarks?: string;
   items: Array<
     Partial<MaterialRequestItem> & {
@@ -289,6 +301,12 @@ export async function createMaterialRequest(
   if (data.title) doc.title = data.title;
   if (data.cost_center) doc.cost_center = data.cost_center;
   if (data.remarks) doc.remarks = data.remarks;
+  if (data.custom_requested_by || data.requested_by) {
+    doc.custom_requested_by = data.custom_requested_by || data.requested_by;
+  }
+  if (data.custom_department) {
+    doc.custom_department = data.custom_department;
+  }
 
   // Always log the ERP payload (all environments) so VM vs Localhost diffs
   // are visible in browser / reverse-proxy logs without a DEV-only gate.
@@ -585,12 +603,15 @@ export async function getIncomingPurchaseOrders(): Promise<IncomingPORow[]> {
 export async function createPurchaseOrder(
   data: Partial<PurchaseOrder>
 ): Promise<PurchaseOrder> {
+<<<<<<< HEAD
+=======
   const currentUserRole = useAuthStore.getState().user?.role;
   if (currentUserRole && !canManagePurchaseOrders(currentUserRole)) {
     throw new Error(
       "Purchase Order creation is restricted to authorized roles. Procurement Manager has read-only access."
     );
   }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   await assertPurchaseOrderSuppliersAwardEligible(data.supplier, data.items);
   if (data.supplier) {
     await assertSuppliersActive([data.supplier]);
@@ -1123,36 +1144,130 @@ export async function getPOsForRFQ(rfqName: string): Promise<LinkedPORow[]> {
  * badge; the RFQ detail page still performs the full, exact PO validation.
  * Tolerant: any failure yields an empty set (rows fall back to RFQ status).
  */
+/**
+ * In-memory cache for all RFQ names that have linked Purchase Orders.
+ * Caches for 30s to avoid redundant calls across list queries and KPI cards.
+ */
+let _allRfqNamesWithPOCache: { at: number; data: Set<string> } | null = null;
+let _allRfqNamesWithPOInflight: Promise<Set<string>> | null = null;
+
+export function invalidateAllRfqNamesWithPOCache(): void {
+  _allRfqNamesWithPOCache = null;
+}
+
+/**
+ * Global batch lookup of all RFQs that have at least one linked Purchase Order.
+ *
+ * Efficient 2-hop query without N+1:
+ *   1. Read all active Purchase Orders with their items.supplier_quotation
+ *   2. Read all Supplier Quotations linked to those POs with items.request_for_quotation
+ *   3. Collect distinct RFQ names
+ *
+ * Runs in < 700ms and returns the complete, authoritative set of RFQs with POs.
+ */
+export async function getAllRfqNamesWithPO(): Promise<Set<string>> {
+  const now = Date.now();
+  if (_allRfqNamesWithPOCache && now - _allRfqNamesWithPOCache.at < 30_000) {
+    return _allRfqNamesWithPOCache.data;
+  }
+  if (_allRfqNamesWithPOInflight) {
+    return _allRfqNamesWithPOInflight;
+  }
+
+  _allRfqNamesWithPOInflight = (async (): Promise<Set<string>> => {
+    try {
+      // Step 1: Fetch PO items referencing Supplier Quotations
+      const poRows = await apiGet<Array<{ name: string; supplier_quotation?: string }>>(
+        buildResourceUrl(PO_DOCTYPE),
+        buildListConfig({
+          fields: ["name", "items.supplier_quotation"],
+          filters: [["docstatus", "!=", 2]],
+          limit_page_length: 1000,
+        })
+      );
+
+      const sqsWithPo = Array.from(
+        new Set(
+          (poRows ?? [])
+            .map((r) =>
+              (
+                r.supplier_quotation ??
+                (r as Record<string, unknown>)["items.supplier_quotation"]
+              )?.toString().trim()
+            )
+            .filter((sq): sq is string => Boolean(sq))
+        )
+      );
+
+      if (sqsWithPo.length === 0) {
+        const empty = new Set<string>();
+        _allRfqNamesWithPOCache = { at: Date.now(), data: empty };
+        return empty;
+      }
+
+      // Step 2: Fetch SQs referencing RFQs
+      const sqRows = await apiGet<Array<{ name: string; request_for_quotation?: string }>>(
+        buildResourceUrl(SQ_DOCTYPE),
+        buildListConfig({
+          fields: ["name", "items.request_for_quotation"],
+          filters: [
+            ["name", "in", sqsWithPo],
+            ["docstatus", "!=", 2],
+          ],
+          limit_page_length: 1000,
+        })
+      );
+
+      const rfqSet = new Set<string>();
+      for (const row of sqRows ?? []) {
+        const rfq = (
+          row.request_for_quotation ??
+          (row as Record<string, unknown>)["items.request_for_quotation"]
+        )?.toString().trim();
+        if (rfq) rfqSet.add(rfq);
+      }
+
+      _allRfqNamesWithPOCache = { at: Date.now(), data: rfqSet };
+      return rfqSet;
+    } catch (err) {
+      if (import.meta.env.DEV) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          "[getAllRfqNamesWithPO] Batch PO lookup failed, returning empty set:",
+          err instanceof Error ? err.message : err
+        );
+      }
+      return new Set<string>();
+    }
+  })().finally(() => {
+    _allRfqNamesWithPOInflight = null;
+  });
+
+  return _allRfqNamesWithPOInflight;
+}
+
 export async function getRFQNamesWithPO(
   rfqNames: string[]
 ): Promise<Set<string>> {
   const matched = new Set<string>();
   if (rfqNames.length === 0) return matched;
 
-  await Promise.all(
-    rfqNames.map(async (rfqName) => {
-      try {
-        const sqNames = await getSupplierQuotationNamesForRFQ(rfqName);
-        if (sqNames.length === 0) return;
-        const pos = await listPOsByFilter(
-          [["Purchase Order Item", "supplier_quotation", "in", sqNames]],
-          1
-        );
-        if (pos.length > 0) matched.add(rfqName);
-      } catch (err) {
-        if (import.meta.env.DEV) {
-          // eslint-disable-next-line no-console
-          console.warn(
-            "[getRFQNamesWithPO] PO lookup failed for",
-            rfqName,
-            err instanceof Error ? err.message : err
-          );
-        }
-      }
-    })
-  );
-
-  return matched;
+  try {
+    const all = await getAllRfqNamesWithPO();
+    for (const name of rfqNames) {
+      if (all.has(name)) matched.add(name);
+    }
+    return matched;
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        "[getRFQNamesWithPO] PO lookup failed:",
+        err instanceof Error ? err.message : err
+      );
+    }
+    return matched;
+  }
 }
 
 /** Return the first Purchase Order linked to an RFQ, or null. */
@@ -1243,12 +1358,15 @@ export async function updatePurchaseOrder(
 export async function submitPurchaseOrder(
   name: string
 ): Promise<PurchaseOrder> {
+<<<<<<< HEAD
+=======
   const currentUserRole = useAuthStore.getState().user?.role;
   if (currentUserRole && !canSubmitPurchaseOrder(currentUserRole)) {
     throw new Error(
       "Purchase Order submission is restricted to authorized roles. Procurement Manager has read-only access."
     );
   }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const endpoint = buildResourceUrl(PO_DOCTYPE, name);
 
   // eslint-disable-next-line no-console

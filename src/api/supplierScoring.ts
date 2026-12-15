@@ -82,11 +82,32 @@ export function validateScoringWeights(
  */
 export async function getScoringConfig(): Promise<SupplierScoringConfig> {
   try {
-    return await apiGet<SupplierScoringConfig>(
+    const config = await apiGet<SupplierScoringConfig>(
       buildResourceUrl(DOCTYPE, DOCTYPE),
       withSilent()
     );
-  } catch {
+    if (
+      config &&
+      typeof config.price_weight === "number" &&
+      typeof config.delivery_weight === "number" &&
+      typeof config.quality_weight === "number" &&
+      typeof config.reliability_weight === "number"
+    ) {
+      return config;
+    }
+    return {
+      ...config,
+      name: DOCTYPE,
+      price_weight: config?.price_weight ?? DEFAULT_SCORING_WEIGHTS.price_weight,
+      delivery_weight: config?.delivery_weight ?? DEFAULT_SCORING_WEIGHTS.delivery_weight,
+      quality_weight: config?.quality_weight ?? DEFAULT_SCORING_WEIGHTS.quality_weight,
+      reliability_weight: config?.reliability_weight ?? DEFAULT_SCORING_WEIGHTS.reliability_weight,
+    };
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[SupplierScoring] Warning: Could not retrieve '${DOCTYPE}' from ERPNext (${err instanceof Error ? err.message : String(err)}). Using fallback defaults.`
+    );
     return {
       name: DOCTYPE,
       ...DEFAULT_SCORING_WEIGHTS,

@@ -165,8 +165,8 @@ function SpendByCategoryWidget() {
           <CategoryEmptyState />
         ) : (
           <div className="flex h-full min-h-[280px] flex-col gap-4 lg:flex-row lg:items-center">
-            <div className="relative mx-auto h-[240px] w-full max-w-[280px] shrink-0 lg:mx-0 lg:flex-1">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="relative mx-auto h-[240px] w-full min-w-0 max-w-[280px] shrink-0 lg:mx-0 lg:flex-1">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <PieChart>
                   <Pie
                     data={chartData}

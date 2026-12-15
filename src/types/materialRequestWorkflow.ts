@@ -253,6 +253,10 @@ export interface MaterialRequestWorkflowFields {
   custom_linked_rfq?: string;
   custom_requested_by?: string;
   custom_admin_remarks?: string;
+  /** Linked shortfall Purchase MR created by Warehouse Review for this request. */
+  custom_linked_purchase_mr?: string;
+  /** Source Department MR that this shortfall Purchase MR was created from. */
+  custom_linked_source_mr?: string;
   /**
    * Forward-to-procurement audit fields. Optional/best-effort — persisted only
    * when provisioned in ERPNext. The canonical marker for "forwarded" remains

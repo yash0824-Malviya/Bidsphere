@@ -1,8 +1,14 @@
 import fetch from "node-fetch";
 
+<<<<<<< HEAD
+const ERP_URL = "http://80.225.204.210:8090";
+const API_KEY = "d38c611ab48e170";
+const API_SECRET = "9aac303194dc746";
+=======
 const ERP_URL = process.env.VITE_ERP_BASE_URL || "http://80.225.204.210:8090";
 const API_KEY = process.env.VITE_ERP_API_KEY || "";
 const API_SECRET = process.env.VITE_ERP_API_SECRET || "";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 const PROXY_URL = "http://localhost:5175/api/ai/claude";
 
 async function erpGet(endpoint) {

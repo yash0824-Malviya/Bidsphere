@@ -10,7 +10,6 @@ import {
   listItemCodes,
   updateItemMaster,
 } from "../../../api/itemMaster";
-import { getItemGroups } from "../../../api/sourcing";
 import { getWarehouses } from "../../../api/bom";
 import SearchableSelect, {
   type SearchableOption,
@@ -30,6 +29,7 @@ import {
 import type { MaterialRequestProcurementType } from "../../../types/materialRequestWorkflow";
 import { MATERIAL_REQUEST_PROCUREMENT_TYPES } from "../../../types/materialRequestWorkflow";
 import UomSelect from "../../../components/UomSelect";
+import WarehouseCategorySelector from "../../../components/warehouse/WarehouseCategorySelector";
 import { isValidImportUom, normalizeToEnterpriseUom } from "../../../config/uomMaster";
 
 interface FormState {
@@ -103,12 +103,6 @@ export default function ItemMasterFormPage() {
     enabled: isEditMode,
   });
 
-  const groupsQuery = useQuery({
-    queryKey: ["item-groups"],
-    queryFn: () => getItemGroups(),
-    staleTime: 5 * 60_000,
-  });
-
   const warehousesQuery = useQuery({
     queryKey: ["item-master-warehouses"],
     queryFn: getWarehouses,
@@ -156,15 +150,6 @@ export default function ItemMasterFormPage() {
         ? procurementCategoryFilterOptions(form.procurement_type)
         : [],
     [form.procurement_type],
-  );
-
-  const groupOptions = useMemo<SearchableOption[]>(
-    () =>
-      (groupsQuery.data ?? []).map((g) => ({
-        value: g.name,
-        label: g.item_group_name || g.name,
-      })),
-    [groupsQuery.data],
   );
 
   const warehouseOptions = useMemo<SearchableOption[]>(
@@ -243,6 +228,12 @@ export default function ItemMasterFormPage() {
     mutationFn: async () => {
       if (!form.procurement_type) {
         throw new Error("Procurement Type is required (Direct or Indirect).");
+      }
+      if (
+        form.reorder_level.trim() !== "" &&
+        (!Number.isFinite(Number(form.reorder_level)) || Number(form.reorder_level) < 0)
+      ) {
+        throw new Error("Reorder Level must be a number >= 0.");
       }
       const payload = {
         item_name: form.item_name.trim(),
@@ -453,23 +444,13 @@ export default function ItemMasterFormPage() {
           </section>
 
           <section className="grid gap-4 border-t border-slate-100 pt-6 md:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Item Group *
-              </label>
-              <SearchableSelect
+            <div className="md:col-span-2">
+              <WarehouseCategorySelector
                 value={form.item_group}
-                onChange={(v: string) => setField("item_group", v)}
-                options={groupOptions}
-                placeholder="Select item group"
+                onChange={(v) => setField("item_group", v)}
+                error={showErrors ? errors.item_group : undefined}
+                required
               />
-              <p className="mt-1 text-xs text-slate-500">
-                Item group hierarchy — separate from Procurement
-                Category. Item Groups never appear in the Category dropdown.
-              </p>
-              {showErrors && errors.item_group && (
-                <p className="mt-1 text-xs text-rose-600">{errors.item_group}</p>
-              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">

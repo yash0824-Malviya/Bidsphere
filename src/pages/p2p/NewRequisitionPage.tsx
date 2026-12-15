@@ -17,6 +17,7 @@ import { ErpNextDatePicker } from "../../components/ui";
 import { formatCurrency, todayIso } from "../../utils/format";
 import { assertERPNextDate } from "../../utils/erpNextDate";
 import { generateId } from "../../utils/id";
+import { useAuthStore } from "../../store/authStore";
 
 interface DraftItem {
   id: string;
@@ -41,6 +42,7 @@ function newDraftItem(): DraftItem {
 export default function NewRequisitionPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
 
   const [title, setTitle] = useState("");
   const [requiredBy, setRequiredBy] = useState(todayIso());
@@ -84,6 +86,7 @@ export default function NewRequisitionPage() {
       schedule_date: scheduleIso,
       cost_center: costCenter || undefined,
       company: ENV_DEFAULTS.company || undefined,
+      custom_requested_by: user?.full_name || user?.email || "Department User",
       remarks: title.trim() || undefined,
       items: items
         .filter((i) => i.item_code && i.qty > 0)

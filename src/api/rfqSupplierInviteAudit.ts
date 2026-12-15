@@ -114,6 +114,73 @@ export function getPendingInvitationSupplierIds(rfqName: string): Set<string> {
   return ids;
 }
 
+export function ensureInitialRoundInvitations(input: {
+  rfqName: string;
+  suppliers: Array<{ supplier: string; supplier_name?: string; email_id?: string }>;
+  invitedBy?: string;
+  invitedAt?: string;
+}): RfqSupplierInviteAuditEntry[] {
+  const existing = readRfqInviteAudit(input.rfqName);
+  const round1Entries = existing.filter((e) => e.invitation_round === 1);
+  if (round1Entries.length > 0) return existing;
+
+  const now = input.invitedAt || new Date().toISOString();
+  const invBy = input.invitedBy || "Procurement";
+  const newEntries: RfqSupplierInviteAuditEntry[] = input.suppliers.map((s, idx) => {
+    const supplierKey = (s.supplier || `supp-${idx}`).trim();
+    const suppName = s.supplier_name || supplierKey;
+    const invId = `${input.rfqName}-${supplierKey.toLowerCase()}-R1`;
+    return {
+      invitationId: invId,
+      rfqId: input.rfqName,
+      supplierId: supplierKey,
+      supplier: supplierKey,
+      supplier_name: suppName,
+      supplierName: suppName,
+      user_email: s.email_id,
+      invited_by: invBy,
+      invitedBy: invBy,
+      invited_at: now,
+      invitedAt: now,
+      status: "Pending",
+      invitation_round: 1,
+    };
+  });
+
+  const next = [...newEntries, ...existing];
+  try {
+    localStorage.setItem(AUDIT_LIST_KEY(input.rfqName), JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  return next;
+}
+
+export function updateRfqInviteStatus(
+  rfqName: string,
+  supplier: string,
+  status: "Pending" | "Quoted" | "Declined" | "Awarded" | "Closed",
+  roundNumber?: number
+): void {
+  const entries = readRfqInviteAudit(rfqName);
+  const normSupp = supplier.trim().toLowerCase();
+  let updated = false;
+  const next = entries.map((e) => {
+    if (e.supplier.trim().toLowerCase() === normSupp && (!roundNumber || e.invitation_round === roundNumber)) {
+      updated = true;
+      return { ...e, status };
+    }
+    return e;
+  });
+  if (updated) {
+    try {
+      localStorage.setItem(AUDIT_LIST_KEY(rfqName), JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export async function logRfqSupplierInviteAudit(input: {
   rfqName: string;
   supplier: string;

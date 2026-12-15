@@ -1,3 +1,10 @@
+<<<<<<< HEAD
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { clmError, clmRecordRoute, clmViewerKey, createRfqContractRequest, getClmDetail, getClmMetadata, getRfqClmSummary, saveRfqRequestDraft, submitRfqClmRequest, type ClmDetail, type ClmField, type RfqClmSummary } from "../../api/clm";
+=======
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +27,7 @@ import {
 } from "../../api/clm";
 import { getSupplierQuotation } from "../../api/sourcing";
 import type { SQItem } from "../../types/erpnext";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { canPrepareRfqContract } from "../../utils/rfqContractPermissions";
 import { canAccessPath, normalizeAppRole } from "../../config/roles";
 import { useAuthStore } from "../../store/authStore";
@@ -28,9 +36,12 @@ import { rfqClmRequestWorkflowView, rfqClmWorkflowView } from "../../utils/rfqCl
 import ClmFields, { CLM_BUTTON, CLM_PRIMARY } from "./ClmFields";
 import { RfqSourceDocuments } from "./ClmSourceTraceability";
 import { contractSourceDocuments } from "./ClmDocuments";
+<<<<<<< HEAD
+=======
 import ContractWorkflowStepper from "./ContractWorkflowStepper";
 import ContractPdfPreviewModal, { type ContractPreviewDocument } from "./ContractPdfPreviewModal";
 import { uploadFileToERPNextDetailed } from "../../api/legalDocsStorage";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
 const termFields: ClmField[] = [
   { fieldname: "contract_type", label: "Contract Type", fieldtype: "Select", options: RFQ_CONTRACT_TYPES.join("\n") },
@@ -43,6 +54,13 @@ const termFields: ClmField[] = [
   { fieldname: "estimated_contract_value", label: "Estimated Contract Value", fieldtype: "Currency" },
 ];
 const termNames = termFields.map(field => field.fieldname);
+<<<<<<< HEAD
+const reviewLabels: Record<string, string> = { custom_risk_level: "Assessed Contract Risk", custom_inteva_signatory: "Legal Manager Signatory" };
+const string = (value: unknown) => value === undefined || value === null ? "" : String(value).trim();
+const terms = (record: Record<string, unknown>) => Object.fromEntries(termNames.map(name => [name, record[name] ?? ""]));
+const hasValue = (value: unknown) => value !== undefined && value !== null && string(value) !== "";
+
+=======
 const reviewLabels: Record<string, string> = {
   custom_inteva_signatory: "Legal Manager Signatory",
 };
@@ -188,6 +206,7 @@ export function getTermFieldsForType(type: string): ClmField[] {
   ];
 }
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 /** The summary API resolves the RFQ's persisted award; draft/quotation values cannot override it. */
 function withAwardValues(values: Record<string, unknown>, summary: RfqClmSummary | undefined): Record<string, unknown> {
   const source = summary?.source?.award ? summary.source : undefined;
@@ -200,6 +219,10 @@ function withAwardValues(values: Record<string, unknown>, summary: RfqClmSummary
 }
 
 /** Validate entered terms against the saved award without replacing the user's draft. */
+<<<<<<< HEAD
+export function procurementRequestCreateErrors(values: Record<string, unknown>, summary: RfqClmSummary | undefined): Record<string, string> {
+  const errors = validateRfqContractDetails(values);
+=======
 export function procurementRequestCreateErrors(
   values: Record<string, unknown>,
   summary: RfqClmSummary | undefined,
@@ -212,10 +235,26 @@ export function procurementRequestCreateErrors(
   const errors = validateRfqContractDetails(values);
   const type = string(values.contract_type) || "Supply / Procurement Contract";
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   if (!summary?.source?.award) errors.award = "A saved supplier award is required before Contract creation.";
   if (!string(summary?.prefill.supplier)) errors.supplier = "A winning supplier is required before Contract creation.";
   if (!string(summary?.prefill.custom_supplier_quotation)) errors.quotation = "A winning supplier quotation is required before Contract creation.";
   if (summary?.contract_required !== "Yes" || summary.decision !== "Yes") errors.contract_required = "Contract Required must be Yes on the saved RFQ.";
+<<<<<<< HEAD
+  for (const field of ["contract_value", "estimated_contract_value"]) {
+    const label = field === "contract_value" ? "Contract Value" : "Estimated Contract Value";
+    if (!hasValue(values[field]) || !Number.isFinite(Number(values[field])) || Number(values[field]) < 0) errors[field] = `${label} must be a valid non-negative amount.`;
+    else if ((field === "contract_value" || summary?.locked_fields.includes(field)) && hasValue(summary?.prefill[field]) && Number(values[field]) !== Number(summary?.prefill[field])) {
+      errors[field] = field === "contract_value"
+        ? `Contract Value must match the saved award amount (${string(summary?.prefill.currency)} ${string(summary?.prefill[field])}).`
+        : `Estimated Contract Value must match the approved estimate (${string(summary?.prefill.currency)} ${string(summary?.prefill[field])}).`;
+    }
+  }
+  if (!string(values.currency)) errors.currency = "Currency is required.";
+  else if (string(summary?.prefill.currency) && string(values.currency) !== string(summary?.prefill.currency)) errors.currency = `Currency must match the saved award (${string(summary?.prefill.currency)}).`;
+  if (!string(values.custom_risk_level)) errors.custom_risk_level = "Assessed Contract Risk is required.";
+  if (!string(values.custom_inteva_signatory)) errors.custom_inteva_signatory = "Legal Manager Signatory is required.";
+=======
 
   // Commercial amounts are mandatory for all types except pure confidentiality (NDA)
   if (type !== "NDA") {
@@ -269,10 +308,17 @@ export function procurementRequestCreateErrors(
     }
   }
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   return errors;
 }
 
 function Information({ label, value, error }: { label: string; value: unknown; error?: string }) {
+<<<<<<< HEAD
+  return <div className="min-w-0"><dt className="text-xs font-semibold text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">{hasValue(value) ? string(value) : "—"}</dd>{error && <p role="alert" className="mt-1 text-xs text-rose-700">{error}</p>}</div>;
+}
+
+export default function ProcurementRequestWorkspace({ detail, onSaved }: { detail: ClmDetail; onSaved: (detail: ClmDetail) => void }) {
+=======
   return (
     <div className="min-w-0">
       <dt className="text-xs font-semibold text-slate-500">{label}</dt>
@@ -295,11 +341,26 @@ export default function ProcurementRequestWorkspace({
   detail: ClmDetail;
   onSaved: (detail: ClmDetail) => void;
 }) {
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const qc = useQueryClient();
   const rawRole = useAuthStore(state => state.user?.role);
   const role = normalizeAppRole(rawRole);
   const [saved, setSaved] = useState(detail);
   const [values, setValues] = useState<Record<string, unknown>>(() => terms(detail.record));
+<<<<<<< HEAD
+  const [reviews, setReviews] = useState<Record<string, unknown>>({ custom_risk_level: "", custom_inteva_signatory: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState<"save" | "create" | "">("");
+  const [createdContract, setCreatedContract] = useState("");
+  const working = useRef(false); const dirty = useRef(false);
+  useEffect(() => {
+    if (detail.record.name !== saved.record.name || !dirty.current) { setSaved(detail); setValues(terms(detail.record)); }
+    if (detail.record.name !== saved.record.name) { dirty.current = false; setErrors({}); setError(""); setNotice(""); setCreatedContract(""); setReviews({ custom_risk_level: "", custom_inteva_signatory: "" }); }
+  }, [detail]);
+  const record = saved.record; const rfq = string(record.custom_rfq);
+=======
   const [extraTerms, setExtraTerms] = useState<Record<string, string>>(() => ({
     payment_terms: string(detail.record.payment_terms || detail.record.custom_payment_terms) || "Net 30",
     delivery_terms: string(detail.record.delivery_terms || detail.record.custom_delivery_terms) || "DAP - Delivered at Place",
@@ -370,10 +431,29 @@ export default function ProcurementRequestWorkspace({
 
   const record = saved.record;
   const rfq = string(record.custom_rfq);
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   const workflow = rfqClmRequestWorkflowView(record);
   const summaryKey = ["clm", "rfq-contract", rfq, clmViewerKey()];
   const query = useQuery({ queryKey: summaryKey, queryFn: () => getRfqClmSummary(rfq), enabled: !!rfq, staleTime: 15_000 });
   const metadata = useQuery({ queryKey: ["clm", "metadata", clmViewerKey()], queryFn: getClmMetadata, staleTime: 60_000 });
+<<<<<<< HEAD
+  const context = query.data;
+  const matches = !!context && context.rfq.name === rfq && context.request?.name === record.name;
+  const displayedValues = withAwardValues(values, matches ? context : undefined);
+  const readOnlyTerms = ["contract_value", "currency", ...(matches && hasValue(context?.source?.approved_estimated_value) ? ["estimated_contract_value"] : [])];
+  const existingContract = string(record.custom_contract) || createdContract || string(matches ? context?.contract?.name : "");
+  const resuming = matches && context?.recovery_required === true;
+  const contractQuery = useQuery({ queryKey: ["clm", "detail", "Contract", existingContract, false, clmViewerKey()], queryFn: () => getClmDetail("Contract", existingContract), enabled: !!existingContract && !resuming && (context?.can_open_contract === true || !!createdContract), staleTime: 15_000 });
+  const contractWorkflow = contractQuery.data ? rfqClmWorkflowView(contractQuery.data.record) : undefined;
+  const handedOff = !!existingContract && !resuming && (!!createdContract || matches && context?.contract?.name === existingContract);
+  const editable = canPrepareRfqContract(rawRole) && saved.rfq_request_draft_editable === true && !existingContract;
+  const canCreate = canPrepareRfqContract(rawRole) && (!existingContract || resuming) && (editable || matches && !!context?.can_create);
+  const reviewFields = (metadata.data?.fields.Contract || []).filter(field => field.fieldname in reviewLabels).map(field => ({ ...field, label: reviewLabels[field.fieldname], reqd: 1 }));
+  const missingReviewFields = Object.keys(reviewLabels).filter(name => !reviewFields.some(field => field.fieldname === name));
+  const supplier = matches ? context?.prefill.supplier || workflow?.supplier : workflow?.supplier || record.supplier;
+  const award = matches ? context?.source?.award || workflow?.award : workflow?.award;
+  const documents = [...new Map([...contractSourceDocuments(record), ...(matches ? context?.source_documents || [] : [])].filter(document => document.source_doctype !== "Request for Quotation" || document.source_name === rfq).map(document => [document.file_id, document])).values()];
+=======
   const legalSignatoryQuery = useQuery({
     queryKey: ["clm", "legal-signatory", clmViewerKey()],
     queryFn: getDesignatedLegalSignatory,
@@ -532,11 +612,89 @@ export default function ProcurementRequestWorkspace({
       });
     }
   }
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   function refreshLists() {
     void qc.invalidateQueries({ queryKey: ["clm", "list"] });
     void qc.invalidateQueries({ queryKey: ["rfq", rfq] });
   }
+<<<<<<< HEAD
+  function acceptDetail(next: ClmDetail) {
+    if (next.record.name !== record.name || next.record.custom_rfq !== rfq) throw new Error("The contract service returned a different Request. Refresh before continuing.");
+    setSaved(next); dirty.current = false; setValues(terms(next.record)); onSaved(next); refreshLists();
+  }
+  async function saveDraft() {
+    if (working.current || !editable) return;
+    working.current = true; setBusy("save"); setError(""); setNotice(""); setErrors({});
+    try {
+      const fresh = await getRfqClmSummary(rfq); assertContext(fresh); qc.setQueryData(summaryKey, fresh);
+      const latestValues = withAwardValues(values, fresh);
+      if (!hasValue(latestValues.contract_value) || !Number.isFinite(Number(latestValues.contract_value)) || Number(latestValues.contract_value) < 0 || !string(latestValues.currency)) throw new Error(fresh.reason || "The saved supplier award amount and currency could not be verified. Retry loading the award.");
+      setValues(latestValues);
+      const result = await saveRfqRequestDraft({ name: record.name, expected_modified: string(record.modified), payload: terms(latestValues) });
+      acceptDetail(result); setNotice("Draft saved. The Request remains with Procurement Team.");
+    } catch (cause) { setError(clmError(cause)); }
+    finally { working.current = false; setBusy(""); }
+  }
+  function assertContext(summary: RfqClmSummary) {
+    if (summary.rfq.name !== rfq || summary.request?.name !== record.name) throw new Error("The RFQ does not reference this Contract Request. Refresh before continuing.");
+  }
+  async function createContract() {
+    if (working.current || !canCreate) return;
+    working.current = true; setBusy("create"); setError(""); setNotice("");
+    try {
+      let fresh = await getRfqClmSummary(rfq); assertContext(fresh); qc.setQueryData(summaryKey, fresh);
+      if (fresh.contract && !fresh.recovery_required) { setCreatedContract(fresh.contract.name); setNotice("Contract already exists."); return; }
+      let latestValues = withAwardValues(values, fresh); setValues(latestValues);
+      const nextErrors = procurementRequestCreateErrors({ ...latestValues, ...reviews }, fresh);
+      if (missingReviewFields.length) nextErrors.review = "Required Contract review fields are unavailable. Retry loading the Contract fields.";
+      setErrors(nextErrors);
+      if (Object.keys(nextErrors).length) return;
+      if (!(fresh.request_needs_details && fresh.can_request || fresh.can_create)) throw new Error(fresh.reason || "This saved Request is not ready for Contract creation.");
+      if (editable) {
+        acceptDetail(await saveRfqRequestDraft({ name: record.name, expected_modified: string(record.modified), payload: terms(latestValues) }));
+        fresh = await getRfqClmSummary(rfq); assertContext(fresh); qc.setQueryData(summaryKey, fresh);
+        if (fresh.contract && !fresh.recovery_required) { setCreatedContract(fresh.contract.name); setNotice("Contract already exists."); return; }
+        latestValues = withAwardValues(latestValues, fresh); setValues(latestValues);
+        const changedErrors = procurementRequestCreateErrors({ ...latestValues, ...reviews }, fresh);
+        setErrors(changedErrors); if (Object.keys(changedErrors).length) return;
+      }
+      if (fresh.request_needs_details) {
+        const prepared = await submitRfqClmRequest({ rfq, expected_modified: fresh.rfq.modified, payload: terms(latestValues) });
+        assertContext(prepared.summary); fresh = prepared.summary; qc.setQueryData(summaryKey, fresh);
+        // Preparation persists the same Request; refresh its revision before any retry.
+        acceptDetail(await getClmDetail("Contract Request", record.name));
+      }
+      if (!fresh.can_create) throw new Error(fresh.reason || "The saved Request is not ready for Contract creation.");
+      const result = await createRfqContractRequest({ rfq, expected_modified: fresh.rfq.modified, payload: {}, contract_fields: reviews });
+      assertContext(result.summary);
+      const contract = result.summary.contract?.name;
+      if (!contract || result.contract?.record.name !== contract || result.summary.recovery_required) throw new Error("ERPNext did not confirm a complete linked Contract handoff. Refresh the Request before retrying.");
+      qc.setQueryData(summaryKey, result.summary); setCreatedContract(contract); refreshLists();
+      acceptDetail(await getClmDetail("Contract Request", record.name));
+      setNotice(result.created ? "Contract created and sent to Legal Review." : "Contract already exists.");
+      toast.success(result.created ? "Contract created and sent to Legal Review." : "Contract already exists.");
+    } catch (cause) { setError(clmError(cause)); }
+    finally { working.current = false; setBusy(""); }
+  }
+
+  return <div className="min-w-0 space-y-5" aria-label="Procurement Contract Request workspace">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Request Header"><h2 className="text-base font-semibold text-slate-900">Contract Request</h2><dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4"><Information label="Contract Request ID" value={record.name} /><Information label="Status" value={handedOff ? "Contract Created" : workflow?.status || record.request_status} /><Information label="Current Stage" value={handedOff ? contractWorkflow?.stage || context?.status : workflow?.stage || (matches ? context?.request?.current_stage : "")} /><Information label="Assigned Role" value={handedOff ? contractWorkflow?.owner || "Loading Contract assignment…" : workflow?.owner || (resuming ? "Procurement Team" : "")} /></dl></section>
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="RFQ Information"><h2 className="text-base font-semibold text-slate-900">RFQ Information</h2><dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2"><Information label="RFQ Reference" value={rfq} /><Information label="Department" value={record.department || workflow?.department} /><Information label="Requester" value={record.requester || workflow?.requester} /><Information label="Contract Required" value={workflow?.contractRequired || (matches ? context?.contract_required : "—")} error={errors.contract_required} /></dl></section>
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Supplier and Award"><h2 className="text-base font-semibold text-slate-900">Supplier / Award</h2><dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2"><Information label="Supplier" value={supplier || "Pending Award"} error={errors.supplier} /><Information label="Award" value={award || "Pending"} error={errors.award} /><Information label="Winning Quotation" value={matches ? context?.prefill.custom_supplier_quotation || "Pending" : "Pending"} error={errors.quotation} />{matches && hasValue(context?.prefill.contract_value) && <Information label="Award Value" value={`${string(context?.prefill.currency)} ${string(context?.prefill.contract_value)}`} />}</dl>
+      {query.isLoading && <p role="status" className="mt-3 text-sm text-slate-500">Loading saved award information…</p>}
+      {query.isError && <div role="alert" className="mt-3 text-sm text-rose-700">{clmError(query.error)}<button type="button" className={`${CLM_BUTTON} ml-3`} onClick={() => void query.refetch()}>Retry award</button></div>}
+      {context && !matches && <p role="alert" className="mt-3 text-sm text-rose-700">The RFQ does not reference this Contract Request. Refresh before continuing.</p>}
+      {matches && context?.reason && <p className="mt-3 text-sm text-slate-600">{context.reason}</p>}
+    </section>
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Contract Details"><h2 className="text-base font-semibold text-slate-900">Contract Details</h2><p className="mb-4 mt-1 text-sm text-slate-500">Contract Value and Currency come from the saved final supplier award. Complete the remaining terms before creating the Contract.</p><fieldset disabled={!!busy || !editable} className="min-w-0"><ClmFields fields={termFields} doctype="Contract Request" values={displayedValues} onChange={next => { dirty.current = true; setValues(withAwardValues(next, matches ? context : undefined)); }} editableFields={termNames} readOnlyFields={readOnlyTerms} errors={errors} /></fieldset></section>
+    {canCreate && <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Required Contract review"><h2 className="text-base font-semibold text-slate-900">Contract Review Details</h2><p className="mb-4 mt-1 text-sm text-slate-500">Required for Contract creation. Legal Review starts after creation succeeds.</p>{metadata.isLoading ? <p role="status" className="text-sm text-slate-500">Loading review fields…</p> : metadata.isError || missingReviewFields.length ? <div role="alert" className="text-sm text-rose-700">{metadata.isError ? clmError(metadata.error) : "Required Contract review fields are unavailable."}<button type="button" className={`${CLM_BUTTON} ml-3`} onClick={() => void metadata.refetch()}>Retry fields</button></div> : <fieldset disabled={!!busy} className="min-w-0"><ClmFields fields={reviewFields} doctype="Contract" values={reviews} onChange={setReviews} editableFields={Object.keys(reviewLabels)} errors={errors} /></fieldset>}{errors.review && <p role="alert" className="mt-2 text-sm text-rose-700">{errors.review}</p>}</section>}
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Supporting Documents"><h2 className="text-base font-semibold text-slate-900">Supporting Documents</h2>{documents.length ? <div className="mt-3"><RfqSourceDocuments rfq={rfq} documents={documents} canOpenSource={canAccessPath(role || "", `/sourcing/rfq/${encodeURIComponent(rfq)}`)} /></div> : <p className="mt-3 text-sm text-slate-500">No supporting documents are currently linked to this RFQ or award.</p>}</section>
+    {error && <p role="alert" className="whitespace-pre-wrap break-words rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+    {notice && <p role="status" className="break-words rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{notice}</p>}
+    <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">{existingContract && <><span className="break-words text-sm text-slate-600">Contract: {existingContract}</span>{handedOff && <Link className={CLM_PRIMARY} to={clmRecordRoute("Contract", existingContract)}>View Contract</Link>}</>}{editable && <button type="button" className={CLM_BUTTON} disabled={!!busy} onClick={() => void saveDraft()}>{busy === "save" ? "Saving…" : "Save Draft"}</button>}{canCreate && <button type="button" className={CLM_PRIMARY} disabled={!!busy || query.isLoading || !matches || metadata.isLoading || metadata.isError} onClick={() => void createContract()}>{busy === "create" ? "Creating…" : resuming ? "Resume Contract creation" : "Create Contract"}</button>}</footer>
+  </div>;
+=======
 
   function acceptDetail(next: ClmDetail) {
     if (next.record.name !== record.name || next.record.custom_rfq !== rfq) {
@@ -2133,4 +2291,5 @@ export default function ProcurementRequestWorkspace({
       )}
     </div>
   );
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 }

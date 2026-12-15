@@ -16,6 +16,7 @@ import {
   buildListConfig,
   buildResourceUrl,
   COMPANY,
+  getExactCount,
   isDocNotFoundError,
   withSilent,
   type Filter,
@@ -1790,12 +1791,20 @@ export async function getRfiStats(): Promise<{
   closed: number;
   total: number;
 }> {
-  const all = await listRfis();
+  const [draft, published, underReview, closed, total] = await Promise.allSettled([
+    getExactCount(RFI_DOCTYPE, [["status", "=", "Draft"]]),
+    getExactCount(RFI_DOCTYPE, [["status", "=", "Published"]]),
+    getExactCount(RFI_DOCTYPE, [["status", "=", "Under Review"]]),
+    getExactCount(RFI_DOCTYPE, [["status", "=", "Closed"]]),
+    getExactCount(RFI_DOCTYPE),
+  ]);
+  const val = (r: PromiseSettledResult<number>, fallback = 0): number =>
+    r.status === "fulfilled" ? r.value : fallback;
   return {
-    draft: all.filter((r) => r.status === "Draft").length,
-    published: all.filter((r) => r.status === "Published").length,
-    underReview: all.filter((r) => r.status === "Under Review").length,
-    closed: all.filter((r) => r.status === "Closed").length,
-    total: all.length,
+    draft: val(draft),
+    published: val(published),
+    underReview: val(underReview),
+    closed: val(closed),
+    total: val(total),
   };
 }

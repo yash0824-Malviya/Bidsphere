@@ -16,6 +16,7 @@ import {
   apiPut,
   buildListConfig,
   buildResourceUrl,
+  COMPANY,
   ENV_DEFAULTS,
   withSilent,
   type Filter,
@@ -659,17 +660,29 @@ export async function getFinishedProductsOverview(): Promise<
 export interface WarehouseOption {
   name: string;
   warehouse_name?: string;
+  company?: string;
+  disabled?: 0 | 1;
 }
 
-/** Active (non-group) warehouses for the BOM component "Warehouse" selector. */
+/** Format warehouse dropdown option with full ERPNext name (including suffix) and company. */
+export function formatWarehouseOptionLabel(
+  wh: { name: string; company?: string },
+  fallbackCompany = COMPANY,
+): string {
+  const company = wh.company?.trim() || fallbackCompany;
+  return company ? `${wh.name} (${company})` : wh.name;
+}
+
+/** Active (non-group) warehouses for the configured company. */
 export async function getWarehouses(): Promise<WarehouseOption[]> {
   try {
     const rows = await apiGet<WarehouseOption[]>(
       buildResourceUrl(WAREHOUSE_DOCTYPE),
       withSilent(
         buildListConfig({
-          fields: ["name", "warehouse_name"],
+          fields: ["name", "warehouse_name", "company", "disabled"],
           filters: [
+            ["company", "=", COMPANY],
             ["is_group", "=", 0],
             ["disabled", "=", 0],
           ],

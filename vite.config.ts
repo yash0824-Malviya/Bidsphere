@@ -40,6 +40,10 @@ import {
 } from "./api/proxyRequestGuard.ts";
 import { buildEngineerEcrReadScope } from "./api/ecrReadScope.ts";
 import { assertRfqPurchaseOrderRequest, listPurchaseOrderLegalReviews } from "./api/rfqPurchaseOrderGuard.ts";
+<<<<<<< HEAD
+import { assertPurchaseReceiptWrite } from "./api/grnGuard.ts";
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { assertSupplierAwardEligible, assertSupplierSelectionRequest } from "./api/supplierAwardEligibilityGuard.ts";
 import { isRfqDocumentMutation, normalizeRfqContractRequirementRequest } from "./api/rfqContractRequirementGuard.ts";
 import { assertRfqClmBranchRequest } from "./api/rfqClmBranchGuard.ts";
@@ -119,7 +123,7 @@ function authSessionDevMiddleware(): Plugin {
     } catch (err) {
       const status =
         (err as { status?: number })?.status &&
-        Number.isInteger((err as { status?: number }).status)
+          Number.isInteger((err as { status?: number }).status)
           ? (err as { status: number }).status
           : 500;
       const message =
@@ -336,7 +340,7 @@ function supplierVoucherDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             (err as { status?: number })?.status &&
-            Number.isInteger((err as { status?: number }).status)
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -636,9 +640,9 @@ function stockCheckDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             err &&
-            typeof err === "object" &&
-            "status" in err &&
-            Number.isInteger((err as { status?: number }).status)
+              typeof err === "object" &&
+              "status" in err &&
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -742,6 +746,7 @@ function recommendSuppliersDevMiddleware(): Plugin {
             ? body.item_groups
             : [];
           const result = await core.runRecommendSuppliers({
+            procurement_type: String(body.procurement_type ?? "").trim() || undefined,
             procurement_category: String(body.procurement_category ?? "").trim(),
             commodity: String(body.commodity ?? "").trim(),
             item_groups: itemGroupsRaw
@@ -758,9 +763,9 @@ function recommendSuppliersDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             err &&
-            typeof err === "object" &&
-            "status" in err &&
-            Number.isInteger((err as { status?: number }).status)
+              typeof err === "object" &&
+              "status" in err &&
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -778,6 +783,307 @@ function recommendSuppliersDevMiddleware(): Plugin {
             message,
             ...(fieldErrors ? { field_errors: fieldErrors } : {}),
           }));
+        }
+      });
+    },
+  };
+}
+
+function warehouseAndTransferDevMiddleware(): Plugin {
+  return {
+    name: "warehouse-and-transfer-dev-middleware",
+    configureServer(server) {
+      server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next) => {
+        const url = req.url ?? "";
+        const pathOnly = url.split("?")[0] || "";
+        if (pathOnly !== "/api/warehouses" && pathOnly !== "/api/stock-transfer") {
+          next();
+          return;
+        }
+        if (req.method === "OPTIONS") {
+          res.statusCode = 204;
+          res.end();
+          return;
+        }
+        try {
+          const rbac = (await server.ssrLoadModule("/api/rbacAuth.ts")) as typeof import("./api/rbacAuth");
+          const whCore = (await server.ssrLoadModule("/api/warehousesCore.ts")) as typeof import("./api/warehousesCore");
+          const stCore = (await server.ssrLoadModule("/api/stockTransferCore.ts")) as typeof import("./api/stockTransferCore");
+
+          const headers: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(req.headers)) headers[k] = v;
+          const principal = rbac.requireInternalAuth(headers);
+          const qs = new URLSearchParams(url.includes("?") ? url.slice(url.indexOf("?") + 1) : "");
+
+          let body: Record<string, unknown> = {};
+          if (req.method && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+            const chunks: Buffer[] = [];
+            for await (const chunk of req) chunks.push(chunk as Buffer);
+            const raw = Buffer.concat(chunks).toString("utf8");
+            body = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
+          }
+
+          res.setHeader("Content-Type", "application/json");
+
+          if (pathOnly === "/api/warehouses") {
+            const store = whCore.createErpWarehouseStore();
+            if (req.method === "GET") {
+              if (qs.get("types") === "1") {
+                const types = (await store.listWarehouseTypes?.()) ?? [];
+                res.statusCode = 200;
+                res.end(JSON.stringify({ data: types }));
+                return;
+              }
+              const out = await whCore.listWarehousesPaged(store, {
+                search: qs.get("search") ?? "",
+                status: (qs.get("status") ?? "") as "Active" | "Inactive" | "",
+                company: qs.get("company") ?? "",
+                page: Number(qs.get("page") ?? 1),
+                page_size: Number(qs.get("page_size") ?? 20),
+              });
+              res.statusCode = 200;
+              res.end(JSON.stringify(out));
+              return;
+            }
+            if (req.method === "POST") {
+              const data = await whCore.createWarehouse(store, principal, {
+                code: String(body.code ?? ""),
+                name: String(body.name ?? ""),
+                type: body.type !== undefined ? String(body.type) : undefined,
+                address: String(body.address ?? ""),
+                status: (body.status as "Active" | "Inactive") ?? "Active",
+              });
+              res.statusCode = 201;
+              res.end(JSON.stringify({ data }));
+              return;
+            }
+            if (req.method === "PUT" || req.method === "PATCH") {
+              const id = String(body.id ?? qs.get("id") ?? "");
+              if (body.action === "deactivate") {
+                const out = await whCore.deleteOrDeactivateWarehouse(store, principal, id, "deactivate");
+                res.statusCode = 200;
+                res.end(JSON.stringify({ data: out.warehouse }));
+                return;
+              }
+              const data = await whCore.updateWarehouse(store, principal, {
+                id,
+                code: body.code !== undefined ? String(body.code) : undefined,
+                name: body.name !== undefined ? String(body.name) : undefined,
+                type: body.type !== undefined ? String(body.type) : undefined,
+                address: body.address !== undefined ? String(body.address) : undefined,
+                status: body.status !== undefined ? (String(body.status) as "Active" | "Inactive") : undefined,
+              });
+              res.statusCode = 200;
+              res.end(JSON.stringify({ data }));
+              return;
+            }
+            if (req.method === "DELETE") {
+              const id = String(qs.get("id") ?? body.id ?? "");
+              const out = await whCore.deleteOrDeactivateWarehouse(store, principal, id, "delete");
+              res.statusCode = 200;
+              res.end(JSON.stringify(out));
+              return;
+            }
+          }
+
+          if (pathOnly === "/api/stock-transfer") {
+            const store = stCore.createErpStockTransferStore();
+            if (req.method === "GET") {
+              const out = await stCore.listStockTransfersPaged(store, {
+                search: qs.get("search") ?? "",
+                status: (qs.get("status") ?? "") as "Draft" | "Completed" | "Cancelled" | "",
+                warehouse: qs.get("warehouse") ?? "",
+                page: Number(qs.get("page") ?? 1),
+                page_size: Number(qs.get("page_size") ?? 20),
+              });
+              res.statusCode = 200;
+              res.end(JSON.stringify(out));
+              return;
+            }
+            if (req.method === "POST") {
+              const action = String(body.action ?? "create");
+              if (action === "complete") {
+                const data = await stCore.completeStockTransfer(store, principal, String(body.id ?? ""));
+                res.statusCode = 200;
+                res.end(JSON.stringify({ data }));
+                return;
+              }
+              if (action === "cancel") {
+                const data = await stCore.updateOrCancelStockTransfer(store, principal, String(body.id ?? ""), "cancel");
+                res.statusCode = 200;
+                res.end(JSON.stringify({ data }));
+                return;
+              }
+              const data = await stCore.createStockTransfer(store, principal, {
+                from_warehouse_id: String(body.from_warehouse_id ?? ""),
+                to_warehouse_id: String(body.to_warehouse_id ?? ""),
+                transfer_date: String(body.transfer_date ?? ""),
+                remarks: String(body.remarks ?? ""),
+                items: Array.isArray(body.items) ? (body.items as Array<{ item_id: string; item_name?: string; quantity: number; uom?: string }>) : [],
+                complete_immediately: Boolean(body.complete_immediately),
+              });
+              res.statusCode = 201;
+              res.end(JSON.stringify({ data }));
+              return;
+            }
+            if (req.method === "PUT" || req.method === "PATCH") {
+              const id = String(body.id ?? qs.get("id") ?? "");
+              const data = await stCore.updateOrCancelStockTransfer(store, principal, id, "update", {
+                from_warehouse_id: body.from_warehouse_id !== undefined ? String(body.from_warehouse_id) : undefined,
+                to_warehouse_id: body.to_warehouse_id !== undefined ? String(body.to_warehouse_id) : undefined,
+                transfer_date: body.transfer_date !== undefined ? String(body.transfer_date) : undefined,
+                remarks: body.remarks !== undefined ? String(body.remarks) : undefined,
+                items: Array.isArray(body.items) ? (body.items as Array<{ item_id: string; item_name?: string; quantity: number; uom?: string }>) : undefined,
+              });
+              res.statusCode = 200;
+              res.end(JSON.stringify({ data }));
+              return;
+            }
+          }
+
+          res.statusCode = 405;
+          res.end(JSON.stringify({ error: "Method not allowed" }));
+        } catch (err) {
+          const status = (err as { status?: number })?.status ?? 500;
+          const message = err instanceof Error ? err.message : "Request failed";
+          res.statusCode = status;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ error: message }));
+        }
+      });
+    },
+  };
+}
+
+function purchaseReturnDevMiddleware(): Plugin {
+  return {
+    name: "purchase-return-dev-middleware",
+    configureServer(server) {
+      server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next) => {
+        const url = req.url ?? "";
+        const pathOnly = url.split("?")[0] || "";
+        if (pathOnly !== "/api/purchase-return") {
+          next();
+          return;
+        }
+        if (req.method === "OPTIONS") {
+          res.statusCode = 204;
+          res.end();
+          return;
+        }
+        try {
+          const rbac = (await server.ssrLoadModule("/api/rbacAuth.ts")) as typeof import("./api/rbacAuth");
+          const core = (await server.ssrLoadModule("/api/purchaseReturnCore.ts")) as typeof import("./api/purchaseReturnCore");
+          const headers: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(req.headers)) headers[k] = v;
+          const principal = rbac.requireAnyAuth(headers);
+
+          if (req.method === "GET") {
+            const qs = new URLSearchParams(url.includes("?") ? url.slice(url.indexOf("?") + 1) : "");
+            const id = String(qs.get("id") ?? "").trim();
+            const grn = String(qs.get("grn") ?? "").trim();
+            const supplier = String(qs.get("supplier") ?? "").trim();
+            let data: unknown = null;
+            if (id) {
+              const doc = await core.getPurchaseReturnDetail(id);
+              if (!core.supplierOwnsReturn(principal, String((doc as Record<string, unknown>).supplier ?? ""), String((doc as Record<string, unknown>).supplier_name ?? ""))) {
+                throw new rbac.RbacError("You do not have permission to view this return.", 403);
+              }
+              data = doc;
+            } else if (grn) {
+              const rows = await core.listPurchaseReturnsForGrn(grn);
+              data = principal.typ === "supplier"
+                ? rows.filter((r) => core.supplierOwnsReturn(principal, String((r as Record<string, unknown>).supplier ?? ""), String((r as Record<string, unknown>).supplier_name ?? "")))
+                : rows;
+            } else if (supplier) {
+              if (principal.typ === "supplier" && !core.supplierOwnsReturn(principal, supplier, supplier)) {
+                throw new rbac.RbacError("You do not have permission to view another supplier's returns.", 403);
+              }
+              data = await core.listPurchaseReturnsForSupplier(supplier);
+            }
+            if (!data) {
+              res.statusCode = 400;
+              res.setHeader("Content-Type", "application/json");
+              res.end(JSON.stringify({ message: "Provide id, grn, or supplier query parameter." }));
+              return;
+            }
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify({ data }));
+            return;
+          }
+
+          if (req.method === "POST") {
+            const chunks: Buffer[] = [];
+            for await (const chunk of req) chunks.push(chunk as Buffer);
+            const raw = Buffer.concat(chunks).toString("utf8");
+            const body = (raw ? JSON.parse(raw) : {}) as Record<string, unknown>;
+            const action = String(body.action ?? "create").trim();
+            const supplierActions = new Set(["accept_replace", "accept_refund", "dispute", "ask_info", "confirm_received"]);
+            const warehouseActions = new Set(["mark_dispatched", "accept_dispute", "reject_dispute", "complete_replacement"]);
+
+            if (supplierActions.has(action)) {
+              if (principal.typ !== "supplier") {
+                throw new rbac.RbacError("Only the supplier may perform this action.", 403);
+              }
+              const data = await core.transitionPurchaseReturn(principal, {
+                return_name: String(body.return_name ?? ""),
+                actor: principal.supplier || principal.email || "Supplier",
+                role: "supplier",
+                action: action as "accept_replace" | "accept_refund" | "dispute" | "ask_info" | "confirm_received",
+                comment: body.comment ? String(body.comment) : undefined,
+                replacement_qty: body.replacement_qty != null ? Number(body.replacement_qty) : undefined,
+                replacement_date: body.replacement_date ? String(body.replacement_date) : undefined,
+                dispute_reason: body.dispute_reason ? String(body.dispute_reason) : undefined,
+                dispute_attachments: Array.isArray(body.dispute_attachments) ? (body.dispute_attachments as Array<{ name: string; file_url: string }>) : undefined,
+              });
+              res.statusCode = 200;
+              res.setHeader("Content-Type", "application/json");
+              res.end(JSON.stringify({ data }));
+              return;
+            }
+
+            const internal = rbac.requireInternalAuth(headers);
+            rbac.requireRoles(internal, ["warehouse", "procurement", "admin"]);
+
+            if (warehouseActions.has(action)) {
+              const data = await core.transitionPurchaseReturn(internal, {
+                return_name: String(body.return_name ?? ""),
+                actor: internal.email || internal.sub || "Warehouse Manager",
+                role: internal.role || "warehouse",
+                action: action as "mark_dispatched" | "accept_dispute" | "reject_dispute" | "complete_replacement",
+                comment: body.comment ? String(body.comment) : undefined,
+                dispatch_info: body.dispatch_info as { date: string; transporter: string; tracking_number: string } | undefined,
+                replacement_grn_name: body.replacement_grn_name ? String(body.replacement_grn_name) : undefined,
+                accepted_qty: body.accepted_qty != null ? Number(body.accepted_qty) : undefined,
+              });
+              res.statusCode = 200;
+              res.setHeader("Content-Type", "application/json");
+              res.end(JSON.stringify({ data }));
+              return;
+            }
+
+            const data = await core.createPurchaseReturn(internal, {
+              grn_name: String(body.grn_name ?? ""),
+              items: Array.isArray(body.items) ? (body.items as Parameters<typeof core.createPurchaseReturn>[1]["items"]) : [],
+              notes: body.notes ? String(body.notes) : undefined,
+              attachments: Array.isArray(body.attachments) ? (body.attachments as Array<{ name: string; file_url: string }>) : undefined,
+              response_due_days: body.response_due_days != null ? Number(body.response_due_days) : undefined,
+            });
+            res.statusCode = 201;
+            res.setHeader("Content-Type", "application/json");
+            res.end(JSON.stringify({ data }));
+            return;
+          }
+
+          res.statusCode = 405;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ message: "Method Not Allowed" }));
+        } catch (err) {
+          const status = err && typeof err === "object" && "status" in err && Number.isInteger((err as { status?: number }).status) ? (err as { status: number }).status : 500;
+          res.statusCode = status;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ message: err instanceof Error ? err.message : "Purchase Return failed." }));
         }
       });
     },
@@ -885,9 +1191,9 @@ function rfqSupplierInviteDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             err &&
-            typeof err === "object" &&
-            "status" in err &&
-            Number.isInteger((err as { status?: number }).status)
+              typeof err === "object" &&
+              "status" in err &&
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -1020,19 +1326,19 @@ function rfqQuoteRoundDevMiddleware(): Plugin {
             const mapSuppliers = (rows: unknown) =>
               Array.isArray(rows)
                 ? rows
-                    .map((row: Record<string, unknown>) => {
-                      const supplier = String(row.supplier ?? "").trim();
-                      if (!supplier) return null;
-                      return {
-                        supplier,
-                        supplier_name: String(
-                          row.supplier_name ?? row.supplierName ?? supplier,
-                        ),
-                        email_id:
-                          String(row.email_id ?? row.emailId ?? "") || undefined,
-                      };
-                    })
-                    .filter((item): item is NonNullable<typeof item> => item !== null)
+                  .map((row: Record<string, unknown>) => {
+                    const supplier = String(row.supplier ?? "").trim();
+                    if (!supplier) return null;
+                    return {
+                      supplier,
+                      supplier_name: String(
+                        row.supplier_name ?? row.supplierName ?? supplier,
+                      ),
+                      email_id:
+                        String(row.email_id ?? row.emailId ?? "") || undefined,
+                    };
+                  })
+                  .filter((item): item is NonNullable<typeof item> => item !== null)
                 : undefined;
             const result = await core.createNextRfqRoundCore({
               rfqName,
@@ -1141,9 +1447,9 @@ function reverseBiddingNamingDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             err &&
-            typeof err === "object" &&
-            "status" in err &&
-            Number.isInteger((err as { status?: number }).status)
+              typeof err === "object" &&
+              "status" in err &&
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -1212,9 +1518,9 @@ function reverseBiddingSubmitDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             err &&
-            typeof err === "object" &&
-            "status" in err &&
-            Number.isInteger((err as { status?: number }).status)
+              typeof err === "object" &&
+              "status" in err &&
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -1264,7 +1570,7 @@ function poShipmentDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             (err as { status?: number })?.status &&
-            Number.isInteger((err as { status?: number }).status)
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -1420,8 +1726,8 @@ function bomDevMiddleware(): Plugin {
               action === "temporary-items-approve"
                 ? await (tempCore.approveTemporaryItem as (n: string) => Promise<unknown>)(name)
                 : await (
-                    tempCore.rejectTemporaryItem as (n: string, r?: string) => Promise<unknown>
-                  )(name, typeof body.reason === "string" ? body.reason : undefined);
+                  tempCore.rejectTemporaryItem as (n: string, r?: string) => Promise<unknown>
+                )(name, typeof body.reason === "string" ? body.reason : undefined);
             res.statusCode = 200;
             res.setHeader("Content-Type", "application/json");
             res.end(JSON.stringify({ success: true, item }));
@@ -1434,7 +1740,7 @@ function bomDevMiddleware(): Plugin {
         } catch (err) {
           const status =
             (err as { status?: number })?.status &&
-            Number.isInteger((err as { status?: number }).status)
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -1458,8 +1764,8 @@ function supplierOnboardingDevMiddleware(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next) => {
         const url = req.url ?? "";
-        const match = /^\/api\/supplier-onboarding\/([^/?]+)/.exec(url);
-        if (!match) {
+        const pathOnly = url.split("?")[0] || "";
+        if (pathOnly !== "/api/supplier-onboarding" && !pathOnly.startsWith("/api/supplier-onboarding/")) {
           next();
           return;
         }
@@ -1469,9 +1775,54 @@ function supplierOnboardingDevMiddleware(): Plugin {
           return;
         }
 
-        const action = match[1];
+        const stageMatch = /^\/api\/supplier-onboarding\/([^/]+)\/stages\/([^/]+)\/(approve|reject)\/?$/.exec(
+          pathOnly,
+        );
+        const subMatch = /^\/api\/supplier-onboarding\/([^/?]+)/.exec(pathOnly);
+        let action = stageMatch
+          ? stageMatch[3] === "approve"
+            ? "stage-approve"
+            : "stage-reject"
+          : subMatch?.[1]
+            ? decodeURIComponent(subMatch[1])
+            : req.method === "GET"
+              ? "list"
+              : "";
+        const stageIdParam = stageMatch ? decodeURIComponent(stageMatch[1]) : undefined;
+        const stageKeyParam = stageMatch ? decodeURIComponent(stageMatch[2]) : undefined;
+
+        const KNOWN_DEV_ACTIONS = new Set([
+          "list-categories", "supplier-groups", "sync-stages", "stats", "list", "get", "create", "save-draft",
+          "generate-link", "generate-account", "get-by-token", "supplier-save-draft",
+          "supplier-submit", "resolve-upload", "portal-login", "portal-access-token",
+          "portal-profile", "portal-save-draft", "portal-submit", "portal-comment",
+          "portal-forgot-password", "portal-reset-password-otp", "portal-change-password",
+          "portal-security", "portal-change-pin", "portal-logout-others",
+          "discussion-list", "discussion-send", "discussion-mark-read", "discussion-resolve",
+          "request-changes", "reject", "approve-stage", "verify-document",
+          "stage-approve", "stage-reject",
+        ]);
+        const isRestGetById =
+          req.method === "GET" &&
+          action &&
+          !KNOWN_DEV_ACTIONS.has(action) &&
+          !action.startsWith("legacy-pin-");
+        const restGetId = isRestGetById ? action : undefined;
+        if (isRestGetById) action = "get";
+
         try {
           const core = await server.ssrLoadModule("/api/supplierOnboardingCore.ts");
+          const rbacMod = await server.ssrLoadModule("/api/rbacAuth.ts");
+          let internalPrincipal: { role: string; email?: string; sub?: string } | null = null;
+          const access = rbacMod.rolesForOnboardingAction(action);
+          if (access !== "public" && access !== "portal") {
+            const headers: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(req.headers)) headers[k] = v;
+            const principal = rbacMod.requireInternalAuth(headers);
+            rbacMod.requireRoles(principal, access);
+            internalPrincipal = principal;
+          }
+
           const chunks: Buffer[] = [];
           if (req.method !== "GET") {
             for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -1490,6 +1841,18 @@ function supplierOnboardingDevMiddleware(): Plugin {
                 ),
               };
               break;
+            case "supplier-groups":
+              payload = {
+                success: true,
+                groups: await core.listSupplierGroups(),
+              };
+              break;
+            case "sync-stages":
+              payload = {
+                success: true,
+                ...(await core.syncOnboardingCurrentStages()),
+              };
+              break;
             case "stats":
               payload = { success: true, stats: await core.getStats() };
               break;
@@ -1505,11 +1868,18 @@ function supplierOnboardingDevMiddleware(): Plugin {
                     query.supplier_category) as string | undefined,
                   search: (body.search || query.search) as string | undefined,
                   limit: body.limit ? Number(body.limit) : undefined,
+                  awaitingMe:
+                    body.awaitingMe === true ||
+                    query.awaitingMe === "true" ||
+                    query.awaitingMe === "1",
+                  actorRole: internalPrincipal?.role,
                 }),
               };
               break;
             case "get":
-              payload = await core.getOnboarding(String(body.name || ""));
+              payload = await core.getOnboarding(
+                restGetId || String(body.name || query.name || ""),
+              );
               break;
             case "create":
               payload = await core.createOnboarding(body);
@@ -1557,8 +1927,8 @@ function supplierOnboardingDevMiddleware(): Plugin {
               const rbac = await server.ssrLoadModule("/api/rbacAuth.ts");
               const rawSupplier = String(
                 loginResult?.linked_supplier ||
-                  loginResult?.company_name ||
-                  "",
+                loginResult?.company_name ||
+                "",
               ).trim();
               const supplier =
                 stripWrappingQuotes(rawSupplier) || "supplier";
@@ -1801,13 +2171,40 @@ function supplierOnboardingDevMiddleware(): Plugin {
               break;
             }
             case "request-changes":
-              payload = await core.requestChanges(body);
+              payload = await core.requestChanges({
+                name: String(body.name || ""),
+                stage: body.stage ? String(body.stage) : undefined,
+                sections: Array.isArray(body.sections) ? (body.sections as string[]) : [],
+                comments: String(body.remarks ?? body.comments ?? ""),
+                actor: String(body.actor || internalPrincipal?.email || internalPrincipal?.sub || ""),
+                actorRole: internalPrincipal?.role,
+              });
               break;
             case "reject":
-              payload = await core.rejectOnboarding(body);
+            case "stage-reject":
+              payload = await core.rejectOnboarding({
+                name: stageIdParam || String(body.name || ""),
+                stage: stageKeyParam || (body.stage ? String(body.stage) : undefined),
+                comments: String(body.remarks ?? body.comments ?? ""),
+                actor: String(body.actor || internalPrincipal?.email || internalPrincipal?.sub || ""),
+                actorRole: internalPrincipal?.role,
+              });
               break;
             case "approve-stage":
-              payload = await core.approveStage(body);
+            case "stage-approve":
+              payload = await core.approveStage({
+                name: stageIdParam || String(body.name || ""),
+                stage: stageKeyParam || (body.stage ? String(body.stage) : undefined),
+                comments: String(body.remarks ?? body.comments ?? ""),
+                actor: String(body.actor || internalPrincipal?.email || internalPrincipal?.sub || ""),
+                actorRole: internalPrincipal?.role,
+                override: Boolean(body.override),
+                supplier_group: body.supplier_group ? String(body.supplier_group) : undefined,
+                origin: body.origin ? String(body.origin) : undefined,
+              });
+              break;
+            case "verify-document":
+              payload = await core.verifyDocument(body);
               break;
             default:
               res.statusCode = 404;
@@ -1827,7 +2224,7 @@ function supplierOnboardingDevMiddleware(): Plugin {
           const status = friendly?.status
             ? friendly.status
             : (err as { status?: number })?.status &&
-                Number.isInteger((err as { status?: number }).status)
+              Number.isInteger((err as { status?: number }).status)
               ? (err as { status: number }).status
               : 500;
           const message =
@@ -1976,8 +2373,8 @@ function fileProxyDevMiddleware(
                 } catch (aclErr) {
                   const status =
                     aclErr &&
-                    typeof aclErr === "object" &&
-                    "status" in aclErr
+                      typeof aclErr === "object" &&
+                      "status" in aclErr
                       ? Number((aclErr as { status?: number }).status) || 403
                       : 403;
                   res.statusCode =
@@ -2058,16 +2455,16 @@ function fileProxyDevMiddleware(
               }) => Promise<void>;
             }) => Promise<
               | {
-                  ok: true;
-                  status: number;
-                  buffer: Buffer;
-                  contentType: string;
-                }
+                ok: true;
+                status: number;
+                buffer: Buffer;
+                contentType: string;
+              }
               | {
-                  ok: false;
-                  status: number;
-                  body: { success: false; message: string; status: number };
-                }
+                ok: false;
+                status: number;
+                body: { success: false; message: string; status: number };
+              }
             >;
           };
 
@@ -2126,6 +2523,11 @@ function fileProxyDevMiddleware(
             }
             return payload.data;
           };
+<<<<<<< HEAD
+          const rawFileId = query.get("file_id") || query.get("fileId");
+          let fileId = typeof rawFileId === "string" ? rawFileId : undefined;
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           if (rfpContext) {
             try {
               const file = await rfpAccess.resolveRfpResponseFile({
@@ -2778,6 +3180,16 @@ function payablesRbacDevMiddleware(): Plugin {
             });
           }
 
+<<<<<<< HEAD
+          await assertPurchaseReceiptWrite({
+            apiPath,
+            method,
+            body,
+            loadDocument: loadErpDocument,
+          });
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           await assertRfqPurchaseOrderRequest({ apiPath, method, principal, body, query: guardedQuery }, {
             loadDocument: loadErpDocument,
             listReviews: listPurchaseOrderLegalReviews,
@@ -2811,14 +3223,14 @@ function payablesRbacDevMiddleware(): Plugin {
               internal,
               ["GET", "HEAD"].includes(method)
                 ? [
-                    "engineer",
-                    "engineering",
-                    "operations",
-                    "quality",
-                    "program_manager",
-                    "procurement_team",
-                    "procurement",
-                  ]
+                  "engineer",
+                  "engineering",
+                  "operations",
+                  "quality",
+                  "program_manager",
+                  "procurement_team",
+                  "procurement",
+                ]
                 : ["procurement_team", "procurement"],
             );
             if (!["GET", "HEAD"].includes(method)) {
@@ -3707,13 +4119,73 @@ function ecrWorkflowActionDevMiddleware(): Plugin {
   };
 }
 
+<<<<<<< HEAD
+function healthDevMiddleware(proxyTarget: string): Plugin {
+  return {
+    name: "health-dev-middleware",
+    configureServer(server) {
+      server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next) => {
+        const url = req.url ?? "";
+        const pathOnly = url.split("?")[0].replace(/\/+$/, "");
+        if (pathOnly !== "/api/health") {
+          next();
+          return;
+        }
+        if (req.method === "OPTIONS") {
+          res.statusCode = 204;
+          res.end();
+          return;
+        }
+        const startTime = Date.now();
+        let erpStatus: "connected" | "unreachable" = "unreachable";
+        let erpLatencyMs = -1;
+        try {
+          const pingRes = await fetch(`${proxyTarget}/api/method/ping`, {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(5000),
+          });
+          erpLatencyMs = Date.now() - startTime;
+          if (pingRes.ok) {
+            erpStatus = "connected";
+          }
+        } catch {
+          erpLatencyMs = Date.now() - startTime;
+        }
+
+        const isHealthy = erpStatus === "connected";
+        res.statusCode = isHealthy ? 200 : 503;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            status: isHealthy ? "healthy" : "degraded",
+            service: "bidsphere-backend",
+            environment: "development",
+            timestamp: new Date().toISOString(),
+            erpnext: {
+              url: proxyTarget,
+              status: erpStatus,
+              latency_ms: erpLatencyMs,
+            },
+          })
+        );
+      });
+    },
+  };
+}
+
+=======
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 function aiClaudeDevMiddleware(): Plugin {
   return {
     name: "ai-claude-dev-middleware",
     configureServer(server) {
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next) => {
         const url = req.url ?? "";
+<<<<<<< HEAD
+        const pathOnly = url.split("?")[0].replace(/\/+$/, "");
+=======
         const pathOnly = url.split("?")[0];
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         if (pathOnly !== "/api/ai/claude" && pathOnly !== "/api/ai-claude") {
           next();
           return;
@@ -3730,6 +4202,8 @@ function aiClaudeDevMiddleware(): Plugin {
           return;
         }
         try {
+<<<<<<< HEAD
+=======
           // Keep Anthropic credentials in sync with latest .env in dev server
           const currentEnv = loadEnv(server.config.mode || "development", server.config.root || process.cwd(), "");
           if (currentEnv.ANTHROPIC_API_KEY) {
@@ -3742,6 +4216,7 @@ function aiClaudeDevMiddleware(): Plugin {
             process.env.ANTHROPIC_WORKSPACE_ID = currentEnv.ANTHROPIC_WORKSPACE_ID;
           }
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
           const chunks: Buffer[] = [];
           for await (const chunk of req) chunks.push(chunk as Buffer);
           const raw = Buffer.concat(chunks).toString("utf8");
@@ -3756,6 +4231,37 @@ function aiClaudeDevMiddleware(): Plugin {
           res.end(JSON.stringify({ success: true, ...result }));
         } catch (err) {
           const message = err instanceof Error ? err.message : "Claude request failed.";
+<<<<<<< HEAD
+          const category =
+            err && typeof err === "object" && "category" in err && typeof (err as { category: unknown }).category === "string"
+              ? (err as { category: string }).category
+              : "AI_PROVIDER_UNAVAILABLE";
+          const statusCode =
+            err && typeof err === "object" && "statusCode" in err && typeof (err as { statusCode: unknown }).statusCode === "number"
+              ? (err as { statusCode: number }).statusCode
+              : 500;
+          const retryable =
+            err && typeof err === "object" && "retryable" in err
+              ? Boolean((err as { retryable: unknown }).retryable)
+              : false;
+          const technicalDetails =
+            err && typeof err === "object" && "technicalDetails" in err && typeof (err as { technicalDetails: unknown }).technicalDetails === "string"
+              ? (err as { technicalDetails: string }).technicalDetails
+              : undefined;
+
+          res.statusCode = statusCode;
+          res.setHeader("Content-Type", "application/json");
+          res.end(
+            JSON.stringify({
+              success: false,
+              category,
+              message,
+              statusCode,
+              retryable,
+              technicalDetails,
+            })
+          );
+=======
           const statusCode = err && typeof err === "object" && "statusCode" in err && typeof err.statusCode === "number"
             ? err.statusCode
             : 500;
@@ -3766,6 +4272,7 @@ function aiClaudeDevMiddleware(): Plugin {
             message,
             ...(err && typeof err === "object" && "errorType" in err ? { errorType: err.errorType } : {}),
           }));
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
         }
       });
     },
@@ -3802,6 +4309,31 @@ export default defineConfig(({ mode }) => {
     env.BIDSPHERE_SESSION_SECRET ||
     erpApiSecret ||
     "bidsphere-dev-session-secret";
+<<<<<<< HEAD
+  const resolvedAnthropicKey = (
+    env.ANTHROPIC_API_KEY ||
+    process.env.ANTHROPIC_API_KEY ||
+    ""
+  ).trim();
+  process.env.ANTHROPIC_API_KEY = resolvedAnthropicKey;
+
+  const resolvedAiModel = (
+    env.AI_MODEL ||
+    process.env.AI_MODEL ||
+    env.ANTHROPIC_MODEL ||
+    process.env.ANTHROPIC_MODEL ||
+    "claude-haiku-5-5"
+  ).trim();
+  process.env.AI_MODEL = resolvedAiModel;
+  process.env.ANTHROPIC_MODEL = resolvedAiModel;
+
+  const resolvedAnthropicWorkspace = (
+    env.ANTHROPIC_WORKSPACE_ID ||
+    process.env.ANTHROPIC_WORKSPACE_ID ||
+    ""
+  ).trim();
+  process.env.ANTHROPIC_WORKSPACE_ID = resolvedAnthropicWorkspace;
+=======
   process.env.ANTHROPIC_API_KEY =
     env.ANTHROPIC_API_KEY ||
     process.env.ANTHROPIC_API_KEY ||
@@ -3814,6 +4346,7 @@ export default defineConfig(({ mode }) => {
     env.ANTHROPIC_WORKSPACE_ID ||
     process.env.ANTHROPIC_WORKSPACE_ID ||
     "";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 
   const demoMfaEnabled =
     env.APP_ENV === "demo" ||
@@ -3841,6 +4374,7 @@ export default defineConfig(({ mode }) => {
     cacheDir: "node_modules/.vite/bidsphere",
     plugins: [
       react(),
+      healthDevMiddleware(proxyTarget),
       authSessionDevMiddleware(),
       aiClaudeDevMiddleware(),
       fileLinkCopyDevMiddleware(),
@@ -3857,6 +4391,8 @@ export default defineConfig(({ mode }) => {
       erpServerDateDevMiddleware(),
       stockCheckDevMiddleware(),
       recommendSuppliersDevMiddleware(),
+      warehouseAndTransferDevMiddleware(),
+      purchaseReturnDevMiddleware(),
       rfqSupplierInviteDevMiddleware(),
       rfqQuoteRoundDevMiddleware(),
       reverseBiddingNamingDevMiddleware(),
@@ -3938,8 +4474,14 @@ export default defineConfig(({ mode }) => {
           timeout: 30_000,
           proxyTimeout: 30_000,
           bypass: (req) => {
+<<<<<<< HEAD
+            const path = (req.url ?? "").split("?")[0].replace(/\/+$/, "");
+            if (
+              path === "/api/health" ||
+=======
             const path = (req.url ?? "").split("?")[0];
             if (
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
               path === "/api/ai/claude" ||
               path === "/api/ai-claude" ||
               path.startsWith("/api/ai/claude/")
@@ -4036,6 +4578,7 @@ export default defineConfig(({ mode }) => {
                     error:
                       "Unable to reach the application server. Please try again in a few seconds.",
                     exc_type: "ProxyUpstreamError",
+                    category: "BACKEND_UNAVAILABLE",
                   }),
                 );
               }

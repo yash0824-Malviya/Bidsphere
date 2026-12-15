@@ -416,11 +416,17 @@ def _new_award_contract(request, rfq, award, actor, contract_fields):
     if request.get("docstatus") == 2 or request.get("request_status") not in ("Draft", "Approved"):
         _fail("The existing Contract Request must be Draft or Approved before creating its Contract. Resolve its current review first.")
     source = _validate_request_routing(request)
+<<<<<<< HEAD
+    setup = _object(contract_fields, "Contract creation fields")
+    if set(setup) != {"custom_risk_level", "custom_inteva_signatory"} or not isinstance(setup.get("custom_risk_level"), str) or setup["custom_risk_level"] not in {"Low", "Medium", "High", "Critical"} or not isinstance(setup.get("custom_inteva_signatory"), str) or not _text(setup.get("custom_inteva_signatory")):
+        _fail("Select the assessed Contract risk level and designated Legal Manager before creating the RFQ CLM.")
+=======
     setup = dict(_object(contract_fields, "Contract creation fields"))
     if "custom_risk_level" not in setup or not setup["custom_risk_level"]:
         setup["custom_risk_level"] = "Low"
     if set(setup) != {"custom_risk_level", "custom_inteva_signatory"} or not isinstance(setup.get("custom_risk_level"), str) or setup["custom_risk_level"] not in {"Low", "Medium", "High", "Critical"} or not isinstance(setup.get("custom_inteva_signatory"), str) or not _text(setup.get("custom_inteva_signatory")):
         _fail("Select the designated Legal Manager before creating the RFQ CLM.")
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
     _require_legal_user(_text(setup["custom_inteva_signatory"]))
     mapping = {"custom_contract_title": "contract_purpose", "custom_contract_type": "contract_type", "contract_terms": "description",
                "start_date": "contract_start_date", "end_date": "contract_end_date", "custom_contract_value": "contract_value", "custom_currency": "currency",

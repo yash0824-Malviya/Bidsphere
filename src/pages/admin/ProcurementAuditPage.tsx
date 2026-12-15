@@ -284,6 +284,7 @@ const ROLE_COLORS: Record<string, string> = {
   "Legal Reviewer": "bg-violet-50 text-violet-700",
   "Warehouse Manager": "bg-amber-50 text-amber-700",
   Administrator: "bg-rose-50 text-rose-700",
+  Admin: "bg-rose-50 text-rose-700",
   System: "bg-neutral-100 text-neutral-500",
   Procurement: "bg-blue-50 text-blue-700",
   Finance: "bg-emerald-50 text-emerald-700",

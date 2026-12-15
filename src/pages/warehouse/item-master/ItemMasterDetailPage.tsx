@@ -184,7 +184,7 @@ export default function ItemMasterDetailPage() {
             <dd className="mt-1">
               <ReorderStockStatusBadge
                 status={resolveReorderStockStatus(
-                  item.current_stock,
+                  item.available_qty,
                   item.reorder_level,
                 )}
               />
@@ -211,10 +211,10 @@ export default function ItemMasterDetailPage() {
             value={
               item.standard_rate > 0
                 ? item.standard_rate.toLocaleString(undefined, {
-                    style: "currency",
-                    currency: "INR",
-                    maximumFractionDigits: 2,
-                  })
+                  style: "currency",
+                  currency: "INR",
+                  maximumFractionDigits: 2,
+                })
                 : "—"
             }
           />

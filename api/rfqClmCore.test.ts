@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
+<<<<<<< HEAD
+import { assertRfqClmReadyForProcurement, canInitiateRfqClm, canReadRfqClm, createRfqContractRequest, recordRfqContractRequest, decideRfqContractRequirement, getRfqClmSummary, guardRfqContractRequestSave, type RfqClmDeps } from "./rfqClmCore";
+=======
 import { assertRfqClmReadyForProcurement, canInitiateRfqClm, canReadRfqClm, createRfqContractRequest, recordRfqContractRequest, decideRfqContractRequirement, getRfqClmSummary, guardRfqContractRequestSave, resolveDesignatedLegalSignatory, type RfqClmDeps } from "./rfqClmCore";
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
 import { applyClmAction, canReadClm, clmSnapshotHash, ClmError, parseClmData, toClmAggregate } from "./clmCore";
 import { resolveServerRole, type AccessPrincipal, type AppRole } from "./rbacAuth";
 import type { ClmActionName, ClmField, ClmRecord } from "../src/types/clm";
@@ -245,6 +249,8 @@ describe("RFQ to existing Contract Request", () => {
     expect(m.deps.decide).not.toHaveBeenCalled(); expect(m.deps.create).not.toHaveBeenCalled();
     expect(m.docs).toEqual(before);
   });
+<<<<<<< HEAD
+=======
   it("creates the Contract without requiring custom_risk_level and defaults risk level to Low", async () => {
     const m = await requestOnlyFixture();
     const result = await createRfqContractRequest(team, { rfq: "RFQ-1", expected_modified: "r2", payload: details, contract_fields: { custom_inteva_signatory: "legal@test.example" } }, m.deps);
@@ -253,6 +259,7 @@ describe("RFQ to existing Contract Request", () => {
     expect(result.contract!.record.custom_risk_level).toBe("Low");
     expect(result.contract!.record.custom_inteva_signatory).toBe("legal@test.example");
   });
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18
   it.each([{ enabled: 0, roles: [{ role: "Legal Manager" }] }, { enabled: 1, roles: [{ role: "Finance Manager" }] }])("rejects an unavailable or non-Legal signatory without saving: %j", async patch => {
     const m = await requestOnlyFixture(); m.put("User", { ...m.get("User", "legal@test.example"), ...patch });
     await expect(m.create(details, "r2")).rejects.toThrow("enabled Legal Manager");
@@ -764,6 +771,8 @@ describe("RFQ post-award conditional CLM branch", () => {
     await expect(assertRfqClmReadyForProcurement("RFQ-1", old.deps, { allowHistoricalOrder: true })).rejects.toThrow("conflicts");
   });
 });
+<<<<<<< HEAD
+=======
 
 describe("Automatic Legal Manager Signatory Resolution", () => {
   it("resolves the unique enabled Legal Manager from active user directory", async () => {
@@ -820,3 +829,4 @@ describe("Automatic Legal Manager Signatory Resolution", () => {
   });
 });
 
+>>>>>>> ad5faa0d47e6f40789c6843b6e350b55b8036c18

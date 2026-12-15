@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { resolveRequesterDisplayName } from "../utils/materialRequestRequester";
 
 import {
   normalizeWorkflowStatus,
@@ -275,8 +276,8 @@ function logErpListQuery(input: {
     // eslint-disable-next-line no-console
     console.error(
       `[Warehouse ERP query] INVALID FIELD on DocType "${input.doctype}". ` +
-        `Requested fields=${JSON.stringify(input.fields)}. ` +
-        `Remove the field from the list query (Material Request uses custom_department, not department).`,
+      `Requested fields=${JSON.stringify(input.fields)}. ` +
+      `Remove the field from the list query (Material Request uses custom_department, not department).`,
       payload,
     );
   }
@@ -412,7 +413,7 @@ export async function getPendingMaterialRequests(): Promise<WarehouseMaterialReq
       name: mr.name,
       company: String(mr.company || COMPANY || "").trim(),
       department: mr.custom_department || mr.department || "General",
-      requested_by: mr.custom_requested_by || mr.owner || "System",
+      requested_by: resolveRequesterDisplayName(mr.custom_requested_by, mr.owner),
       request_date: mr.transaction_date || mr.modified?.split("T")[0] || "",
       required_date: mr.schedule_date || "",
       priority: mr.custom_priority || "Medium",
@@ -525,39 +526,39 @@ export async function getWarehouseProcurementRequiredRequests(): Promise<
     const items: WarehouseMaterialRequestItem[] =
       forwardedItems.length > 0
         ? forwardedItems.map((fi) => {
-            const required = fi.requested_qty ?? fi.forward_qty ?? 0;
-            const available =
-              fi.issued_qty ?? Math.max(0, required - (fi.forward_qty ?? 0));
-            return {
-              item_code: fi.item_code,
-              description: fi.item_name ?? fi.item_code,
-              required_qty: required,
-              available_qty: available,
-              uom: fi.uom ?? "Nos",
-              warehouse: fi.warehouse || undefined,
-              status:
-                available >= required
-                  ? ("Available" as const)
-                  : available > 0
-                    ? ("Partial Stock" as const)
-                    : ("Out of Stock" as const),
-            };
-          })
+          const required = fi.requested_qty ?? fi.forward_qty ?? 0;
+          const available =
+            fi.issued_qty ?? Math.max(0, required - (fi.forward_qty ?? 0));
+          return {
+            item_code: fi.item_code,
+            description: fi.item_name ?? fi.item_code,
+            required_qty: required,
+            available_qty: available,
+            uom: fi.uom ?? "Nos",
+            warehouse: fi.warehouse || undefined,
+            status:
+              available >= required
+                ? ("Available" as const)
+                : available > 0
+                  ? ("Partial Stock" as const)
+                  : ("Out of Stock" as const),
+          };
+        })
         : (mr.items || []).map((item: any) => ({
-            item_code: item.item_code,
-            description: item.description || item.item_name || item.item_code,
-            required_qty: item.qty || 0,
-            available_qty: 0,
-            uom: item.uom || "Nos",
-            warehouse: item.warehouse || undefined,
-            status: "Out of Stock" as const,
-          }));
+          item_code: item.item_code,
+          description: item.description || item.item_name || item.item_code,
+          required_qty: item.qty || 0,
+          available_qty: 0,
+          uom: item.uom || "Nos",
+          warehouse: item.warehouse || undefined,
+          status: "Out of Stock" as const,
+        }));
 
     return {
       name: mr.name,
       company: String(mr.company || COMPANY || "").trim(),
       department: mr.custom_department || mr.department || "General",
-      requested_by: mr.custom_requested_by || mr.owner || "System",
+      requested_by: resolveRequesterDisplayName(mr.custom_requested_by, mr.owner),
       request_date: mr.transaction_date || mr.modified?.split("T")[0] || "",
       required_date: mr.schedule_date || "",
       priority: mr.custom_priority || "Medium",
@@ -635,7 +636,7 @@ export async function getMaterialRequestDetail(
     name: mr.name,
     company: String(mr.company || COMPANY || "").trim(),
     department: mr.custom_department || mr.department || "General",
-    requested_by: mr.custom_requested_by || mr.owner || "System",
+    requested_by: resolveRequesterDisplayName(mr.custom_requested_by, mr.owner),
     request_date: mr.transaction_date || mr.modified?.split("T")[0] || "",
     required_date: mr.schedule_date || "",
     priority: mr.custom_priority || "Medium",
@@ -1101,7 +1102,7 @@ export async function getForwardedRequests(): Promise<WarehouseForwardedRequest[
         department: mr.custom_department || mr.department || "General",
         forwarded_date: mr.modified?.split("T")[0] || mr.transaction_date || "",
         forwarded_at: mr.modified || mr.transaction_date || "",
-        forwarded_by: mr.custom_requested_by || mr.owner || "System",
+        forwarded_by: resolveRequesterDisplayName(mr.custom_requested_by, mr.owner),
         rfq_status: rfqId ? ("RFQ Sent" as const) : ("Pending RFQ" as const),
         rfq_id: rfqId,
       };
@@ -1297,8 +1298,8 @@ export type MockStateMode = "success" | "empty" | "loading" | "error";
 export function getMockStateMode(): MockStateMode {
   return "success";
 }
-export function setMockStateMode(_mode: MockStateMode) {}
-export function resetMockData() {}
+export function setMockStateMode(_mode: MockStateMode) { }
+export function resetMockData() { }
 
 export interface ItemStockBreakdownRow {
   warehouse: string;

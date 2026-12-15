@@ -1161,14 +1161,15 @@ export async function getBudgetUtilization(budgetName: string): Promise<BudgetUt
   }
   debugNumericField("utilization.actual_expense", actualExpense);
 
-  const remainingBudget = Math.max(budgetAmount - actualExpense, 0);
+  // Available Budget = Approved Budget − Actual Spend − Open Commitments
+  const availableBudget = Math.max(budgetAmount - actualExpense - reservedBudget, 0);
+  const remainingBudget = availableBudget;
+  const totalCommittedAndConsumed = actualExpense + reservedBudget;
   const utilizationPct =
-    budgetAmount > 0 ? Math.round((actualExpense / budgetAmount) * 100) : 0;
+    budgetAmount > 0 ? Math.round((totalCommittedAndConsumed / budgetAmount) * 100) : 0;
 
   // Forecast: current consumption plus open commitments.
-  const forecastExpense = actualExpense + reservedBudget;
-  const forecastUtilizationPct =
-    budgetAmount > 0 ? Math.round((forecastExpense / budgetAmount) * 100) : 0;
+  const forecastUtilizationPct = utilizationPct;
 
   return {
     budgetName: budget.name,
@@ -1179,7 +1180,7 @@ export async function getBudgetUtilization(budgetName: string): Promise<BudgetUt
     remainingBudget,
     utilizationPct,
     forecastUtilizationPct,
-    availableBudget: remainingBudget,
+    availableBudget,
     reservedBudget,
   };
 }
@@ -1189,9 +1190,11 @@ export async function getBudgetUtilization(budgetName: string): Promise<BudgetUt
 export interface RfqBudgetSummary {
   /** Total approved/active budget in scope. */
   allocated: number;
-  /** Actual expense + committed spend already consumed. */
+  /** Actual expense already consumed (Purchase Invoices). */
   consumed: number;
-  /** allocated − consumed (never negative). */
+  /** Open PO commitments (Purchase Orders not yet fully billed). */
+  reserved: number;
+  /** allocated − consumed − reserved (never negative). */
   available: number;
   utilizationPct: number;
   matchedBudgetNames: string[];
@@ -1214,6 +1217,7 @@ function emptyBudgetSummary(opts: {
   return {
     allocated: 0,
     consumed: 0,
+    reserved: 0,
     available: 0,
     utilizationPct: 0,
     matchedBudgetNames: [],
@@ -1290,9 +1294,10 @@ export async function getRfqBudgetSummary(opts: {
 
     const allocated = utils.reduce((s, u) => s + u.budgetAmount, 0);
     const consumed = utils.reduce((s, u) => s + u.actualExpense, 0);
-    const available = Math.max(allocated - consumed, 0);
+    const reserved = utils.reduce((s, u) => s + (u.reservedBudget || 0), 0);
+    const available = Math.max(allocated - consumed - reserved, 0);
     const utilizationPct =
-      allocated > 0 ? Math.round((consumed / allocated) * 100) : 0;
+      allocated > 0 ? Math.round(((consumed + reserved) / allocated) * 100) : 0;
 
     logErpBudget("RFQ budget summary", {
       company,
@@ -1302,12 +1307,14 @@ export async function getRfqBudgetSummary(opts: {
       matched: matched.length,
       allocated,
       consumed,
+      reserved,
       available,
     });
 
     return {
       allocated,
       consumed,
+      reserved,
       available,
       utilizationPct,
       matchedBudgetNames: matched.map((b) => b.name),
@@ -1338,9 +1345,10 @@ export async function getActiveBudgetPool(): Promise<{
 
   const totalBudget = utilizations.reduce((s, u) => s + u.budgetAmount, 0);
   const actualExpense = utilizations.reduce((s, u) => s + u.actualExpense, 0);
-  const remainingBudget = Math.max(totalBudget - actualExpense, 0);
+  const reservedBudget = utilizations.reduce((s, u) => s + (u.reservedBudget || 0), 0);
+  const remainingBudget = Math.max(totalBudget - actualExpense - reservedBudget, 0);
   const utilizationPct =
-    totalBudget > 0 ? Math.round((actualExpense / totalBudget) * 100) : 0;
+    totalBudget > 0 ? Math.round(((actualExpense + reservedBudget) / totalBudget) * 100) : 0;
 
   return { totalBudget, actualExpense, remainingBudget, utilizationPct, budgets: utilizations };
 }
